@@ -73,6 +73,7 @@ from marcus.core.models import (
     Step,
 )
 from marcus.core.queues import queue_for
+from marcus.core.rgroup_labels import as_label
 from marcus.core.rgroups import ordered_labels
 from marcus.core.settings import fake_enabled, get_settings
 
@@ -925,7 +926,13 @@ def _after_rgroups(session: Session, paper: Paper, step: Step, result: dict) -> 
         return []  # the prediction is gone: nothing to store
     row, asked = found
     mine, others = drawing_labels(session, step.segment_id, asked)
-    if not _ordered_subset(result["labels"], ordered_labels([*mine, *others])):
+    # labels only the drawing's captions name ("22c (R1 = OCH3, R² = H)" where the engines
+    # misread R1; curator test 2026-11-30): R-group labels, not asked for
+    from_captions = [str(lab) for lab in result.get("caption_labels") or []]
+    if not all(as_label(lab) == lab for lab in from_captions):
+        raise BadResult("rgroups: a caption label is no R-group label")
+    asked_for = [lab for lab in result["labels"] if lab not in from_captions]
+    if not _ordered_subset(asked_for, ordered_labels([*mine, *others])):
         raise BadResult("rgroups: the result is for other labels than were asked for")
     now = _now()
     row.labels = result["labels"]

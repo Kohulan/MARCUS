@@ -216,6 +216,7 @@ def test_request_is_the_trained_one(stub):
         ],
         "truncated": False,
         "ms": out["ms"],
+        "caption_labels": [],
     }
     assert isinstance(out["ms"], int) and out["ms"] >= 0
 
@@ -283,6 +284,7 @@ def test_a_captions_values_are_its_rows_over_the_models(stub):
     pid = _paper(page=2, doc=doc)
     out = read_scaffold(get_reader(), pid, 2, ["R2"], (100, 300, 400, 530))
     assert out["labels"] == ["R2", "R1"]
+    assert out["caption_labels"] == ["R1"]  # the pipeline accepts it as the captions' own
     assert out["rows"] == [
         {"compound": "22c", "groups": {"R2": "H", "R1": "OCH3"}},
         {"compound": "22b", "groups": {"R2": "H", "R1": "H"}},

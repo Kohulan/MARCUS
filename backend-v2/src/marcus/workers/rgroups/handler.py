@@ -136,9 +136,11 @@ def read_scaffold(
             log.info("paper %s page %d: %d of %d rows are another series's (own: %s)",
                      paper_id, page, len(rows) - len(kept), len(rows), sorted(own))  # fmt: skip
         rows = kept
+    asked = list(labels)
     if captions:
         rows, labels = with_captions(rows, labels, captions)
     return {
+        "caption_labels": [lab for lab in labels if lab not in asked],
         "model": reader.model,
         "model_version": reader.version,
         "labels": labels,
