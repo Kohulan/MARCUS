@@ -480,6 +480,15 @@ describe("Build structures (Markush Phase 3)", () => {
     await waitFor(() => expect(screen.getByRole("button", { name: "Edit" })).toBeEnabled());
   });
 
+  it("an edited table with every row deleted says so, not 'none found'", async () => {
+    vi.spyOn(api, "getPaperRgroups").mockResolvedValue(list(true, extraction()));
+    vi.spyOn(api, "getRgroupRows").mockResolvedValue({ rows: [], edited: true });
+    show();
+    expect(await screen.findByText("Every row was deleted. Reset brings back the reading.")).toBeInTheDocument();
+    expect(screen.queryByText("No R-group definitions found on the page.")).toBeNull();
+    expect(screen.queryByRole("button", { name: BUILD })).toBeNull();
+  });
+
   it("edited rows show as such and can be reset to the reading", async () => {
     vi.spyOn(api, "getPaperRgroups").mockResolvedValue(list(true, extraction()));
     vi.spyOn(api, "getRgroupRows").mockResolvedValue({

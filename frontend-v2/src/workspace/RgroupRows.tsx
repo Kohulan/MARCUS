@@ -261,7 +261,11 @@ export default function RgroupRows({
         </div>
       )}
       {draft === null && rows !== null && rows.length === 0 && (
-        <p className="rg__note">No R-group definitions found on the page.</p>
+        <p className="rg__note">
+          {edited !== null
+            ? "Every row was deleted. Reset brings back the reading."
+            : "No R-group definitions found on the page."}
+        </p>
       )}
       {rows !== null && extraction?.truncated && (
         <p className="rg__note">Cut short: later rows are missing.</p>
