@@ -60,18 +60,38 @@ describe("coconutByInchikey", () => {
     expect(f).toHaveBeenCalledTimes(1);
   });
 
-  it("the 7th search in a minute waits for the first to be a minute old", async () => {
+  it("the 6th search in a minute waits for the first to be a minute old", async () => {
     vi.useFakeTimers();
     const f = vi.fn().mockImplementation(() => Promise.resolve(hits("CNP1")));
     vi.stubGlobal("fetch", f);
-    expect(SEARCHES_PER_MINUTE).toBe(6);
-    const keys = Array.from({ length: 7 }, (_, i) => `KEY${String(i).padStart(11, "A")}-UHFFFAOYSA-N`);
+    expect(SEARCHES_PER_MINUTE).toBe(5);
+    const keys = Array.from({ length: 6 }, (_, i) => `KEY${String(i).padStart(11, "A")}-UHFFFAOYSA-N`);
     const done = keys.map((k) => coconutByInchikey(k));
     await vi.advanceTimersByTimeAsync(1000);
-    expect(f).toHaveBeenCalledTimes(6);
+    expect(f).toHaveBeenCalledTimes(5);
     await vi.advanceTimersByTimeAsync(60_000);
-    expect(f).toHaveBeenCalledTimes(7);
+    expect(f).toHaveBeenCalledTimes(6);
     await Promise.all(done);
+  });
+
+  it("searches made in another tab count (one budget per browser)", async () => {
+    vi.useFakeTimers();
+    const now = Date.now();
+    localStorage.setItem("marcus.coconutSearches", JSON.stringify([now, now, now, now, now]));
+    const f = vi.fn().mockImplementation(() => Promise.resolve(hits("CNP1")));
+    vi.stubGlobal("fetch", f);
+    const done = coconutByInchikey(KEY);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(f).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(f).toHaveBeenCalledTimes(1);
+    await done;
+    localStorage.removeItem("marcus.coconutSearches");
+  });
+
+  it("an answer of a shape COCONUT never gives is a failed check, not 'not in COCONUT'", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockImplementation(() => Promise.resolve(json({ message: "maintenance" }))));
+    expect(await coconutByInchikey(KEY)).toBeNull();
   });
 
   it("links a COCONUT compound page", () => {

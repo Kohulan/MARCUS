@@ -518,6 +518,21 @@ describe("batch form: a synthetic duplicate (final review)", () => {
   });
 });
 
+describe("batch form: Check all that fails (curator follow-up)", () => {
+  it("says it stopped when a search fails", async () => {
+    resetCoconutChecks();
+    sessionStorage.setItem(TOKEN_KEY, TOKEN);
+    stubFetch(async () => new Response("{}", { status: 429 }));
+    renderForm([
+      { segmentId: "s1", n: 1, smiles: "CCO", name: "A", inchikey: "AAAAAAAAAAAAAA-UHFFFAOYSA-N" },
+      { segmentId: "s2", n: 2, smiles: "CCN", name: "B", inchikey: "BBBBBBBBBBBBBB-UHFFFAOYSA-N" },
+    ]);
+    fireEvent.click(screen.getByRole("button", { name: "Check all in COCONUT" }));
+    expect(await screen.findByText("Check stopped: COCONUT did not answer. Try again later.")).toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe("CoconutLogin", () => {
   it("logs in and hands the token back; the password is not logged", async () => {
     const log = vi.spyOn(console, "log");

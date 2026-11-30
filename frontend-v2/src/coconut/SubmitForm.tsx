@@ -190,14 +190,27 @@ export default function SubmitForm({
   // "Check all in COCONUT" (curator test 2026-11-30): the rows still to ask, one search at a
   // time (lookup/coconutInchikey keeps to its budget); a failed one stops it
   const checkable = shown.filter((s) => s.inchikey);
-  const [checking, setChecking] = useState<number | null>(null);
+  const [checking, setChecking] = useState<{ at: number; of: number } | null>(null);
+  const [checkStopped, setCheckStopped] = useState(false);
+  // closing the form ends Check all (no search after it is gone)
+  const formOpen = useRef(true);
+  useEffect(() => {
+    formOpen.current = true;
+    return () => {
+      formOpen.current = false;
+    };
+  }, []);
   async function checkAll() {
+    setCheckStopped(false);
     const todo = checkable.filter((s) => !knownHit(s.inchikey!));
-    for (let i = 0; i < todo.length; i++) {
-      setChecking(i + 1);
-      if ((await coconutByInchikey(todo[i]!.inchikey!)) === null) break;
+    for (let i = 0; i < todo.length && formOpen.current; i++) {
+      setChecking({ at: i + 1, of: todo.length });
+      if ((await coconutByInchikey(todo[i]!.inchikey!)) === null) {
+        if (formOpen.current) setCheckStopped(true);
+        break;
+      }
     }
-    setChecking(null);
+    if (formOpen.current) setChecking(null);
   }
   const gone = structures.filter((s) => removed.has(s.segmentId));
   const toSend = shown.filter((s) => !held(s.segmentId) || again.has(s.segmentId));
@@ -473,8 +486,13 @@ export default function SubmitForm({
                   disabled={sending || checking !== null}
                   onClick={() => void checkAll()}
                 >
-                  {checking !== null ? `Checking ${checking} of ${checkable.length}…` : "Check all in COCONUT"}
+                  {checking !== null ? `Checking ${checking.at} of ${checking.of}…` : "Check all in COCONUT"}
                 </GlassButton>
+              )}
+              {checkStopped && (
+                <span className="coconut-check" role="status">
+                  Check stopped: COCONUT did not answer. Try again later.
+                </span>
               )}
             </div>
             <div className="coconut-structures__head" aria-hidden="true">
