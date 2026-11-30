@@ -4,8 +4,8 @@
 // Every value is model text: rendered as React text only, and marked as output to check.
 import { useQueryClient } from "@tanstack/react-query";
 import { useContext, useState } from "react";
-import { api, errorText } from "../api/client";
-import { refreshPaper } from "../api/queries";
+import { api, errorText, isBoxChanged } from "../api/client";
+import { keys, refreshPaper } from "../api/queries";
 import type { BuildFailure, RgroupRow } from "../api/types";
 import { GlassButton } from "../ui/GlassButton";
 import {
@@ -113,16 +113,25 @@ export default function RgroupRows({
       setDraft(null);
     } catch (err) {
       setProblem(`Not saved: ${errorText(err)}`);
+      if (isBoxChanged(err)) boxChanged();
     } finally {
       setSaving(false);
     }
   }
+  /** Redrawn in another tab: the table and the paper are read again; the draft was for the old crop. */
+  function boxChanged() {
+    setDraft(null);
+    void client.invalidateQueries({ queryKey: keys.rgroupRows(segmentId) });
+    if (paperId !== null) refreshPaper(client, paperId);
+  }
+
   async function resetRows() {
     setProblem(null);
     try {
       await reset();
     } catch (err) {
       setProblem(`Not reset: ${errorText(err)}`);
+      if (isBoxChanged(err)) boxChanged();
     }
   }
 
@@ -142,12 +151,13 @@ export default function RgroupRows({
     setProblem(null);
     setBuilding(true);
     try {
-      const out = await api.buildStructures(segmentId);
+      const out = await api.buildStructures(segmentId, box);
       setBuiltOn(out.scaffold_engine ?? null);
       setDiffer(out.readings_differ === true);
       if (paperId !== null) refreshPaper(client, paperId);
     } catch (err) {
       setProblem(`Not built: ${errorText(err)}`);
+      if (isBoxChanged(err)) boxChanged();
     } finally {
       setBuilding(false);
     }

@@ -633,6 +633,24 @@ describe("focus mode", () => {
     },
   );
 
+  it.each([
+    ["e", "Edit structure"],
+    ["c", /Compare engines/],
+  ] as const)(
+    "a dialog (%s) whose structure's box is redrawn in another tab closes (it showed the old crop)",
+    async (key, dialogName) => {
+      putSpy();
+      renderAt(paper([segment("s1"), segment("s2")]), "?s=s1&focus=1");
+      await focusRegion();
+      press(key);
+      await screen.findByRole("dialog", { name: dialogName });
+      act(() => {
+        client.setQueryData(keys.paper(ID), paper([segment("s1", { bbox: [9, 9, 99, 99] }), segment("s2")]));
+      });
+      await waitFor(() => expect(screen.queryByRole("dialog", { name: dialogName })).toBeNull());
+    },
+  );
+
   it("an edited structure opens with its curated SMILES and molfile; C still opens Compare", async () => {
     putSpy();
     renderAt(

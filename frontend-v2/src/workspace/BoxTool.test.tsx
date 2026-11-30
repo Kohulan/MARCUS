@@ -91,6 +91,24 @@ describe("useBoxActions", () => {
   });
 });
 
+describe("useBoxActions after a redraw", () => {
+  it("the cached card takes the new box at once (no false box_changed from this tab)", async () => {
+    const client = new QueryClient();
+    client.setQueryData(keys.paper("p1"), {
+      id: "p1",
+      segments: [{ id: "s1", page: 0, idx: 0, bbox: [5, 5, 50, 50], curation: null, predictions: [] }],
+    });
+    vi.spyOn(api, "redrawBox").mockResolvedValue({ id: "s1", page: 0, idx: 0, bbox: [10, 10, 60, 60] });
+    vi.spyOn(api, "getPaper").mockImplementation(() => new Promise(() => undefined));
+    const { result } = renderHook(() => useBoxActions("p1", () => undefined), {
+      wrapper: ({ children }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>,
+    });
+    await result.current.redraw("s1", [10, 10, 60, 60], [5, 5, 50, 50]);
+    const cached = client.getQueryData<{ segments: { bbox: number[] }[] }>(keys.paper("p1"))!;
+    expect(cached.segments[0]!.bbox).toEqual([10, 10, 60, 60]);
+  });
+});
+
 describe("useBoxDrawing", () => {
   const sel = (id: string, bbox: number[]): SelectedBox => ({
     segmentId: id,

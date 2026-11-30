@@ -67,17 +67,32 @@ export function resetCoconutChecks(): void {
   queue = Promise.resolve();
 }
 
-/** Waits until one more search fits in the last minute's budget, and books it. In order. */
-function slot(): Promise<void> {
+/** Books one search in the browser's budget when it fits: 0, else how long to wait (ms). The
+ *  read and the write happen under one Web Lock where the browser has them, so two tabs never
+ *  both take the last place; a little jitter keeps tabs that wait on one stamp apart. */
+async function claim(): Promise<number> {
+  const book = () => {
+    const now = Date.now();
+    const stamps = readStamps(now);
+    if (stamps.length < SEARCHES_PER_MINUTE) {
+      writeStamps([...stamps, now]);
+      return 0;
+    }
+    return WINDOW_MS - (now - stamps[0]!) + 50 + Math.floor(Math.random() * 250);
+  };
+  const locks = typeof navigator !== "undefined" ? navigator.locks : undefined;
+  return locks?.request ? locks.request("marcus-coconut-searches", book) : book();
+}
+
+/** Waits until one more search fits in the last minute's budget, and books it. In order. A
+ *  check given up meanwhile (`signal`) books nothing and rejects. */
+function slot(signal?: AbortSignal): Promise<void> {
   const mine = queue.then(async () => {
     for (;;) {
-      const now = Date.now();
-      const stamps = readStamps(now);
-      if (stamps.length < SEARCHES_PER_MINUTE) {
-        writeStamps([...stamps, now]);
-        return;
-      }
-      await new Promise((r) => setTimeout(r, WINDOW_MS - (now - stamps[0]!) + 50));
+      if (signal?.aborted) throw new DOMException("given up", "AbortError");
+      const wait = await claim();
+      if (wait === 0) return;
+      await new Promise((r) => setTimeout(r, wait));
     }
   });
   queue = mine.catch(() => undefined);
@@ -86,7 +101,11 @@ function slot(): Promise<void> {
 
 /** The COCONUT ids an InChIKey search finds; null when it failed. */
 async function search(query: string, signal?: AbortSignal): Promise<string[] | null> {
-  await slot();
+  try {
+    await slot(signal);
+  } catch {
+    return null; // given up while waiting
+  }
   let body: unknown;
   try {
     body = await fetchJson(

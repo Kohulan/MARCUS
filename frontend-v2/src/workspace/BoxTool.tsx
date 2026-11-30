@@ -7,7 +7,7 @@ import { useCallback, useEffect, useRef, useState, type PointerEvent } from "rea
 import { GlassButton } from "../ui/GlassButton";
 import { api, ApiError, errorText, isBoxChanged } from "../api/client";
 import { keys, refreshPaper } from "../api/queries";
-import type { SegmentOut } from "../api/types";
+import type { PaperDetail, SegmentOut } from "../api/types";
 import { useToast } from "../ui/Toasts";
 import { boxStyle } from "./pageBox";
 import type { CardState } from "./cardState";
@@ -117,12 +117,18 @@ export function useBoxActions(paperId: string, reconnect: () => void) {
   );
   const redraw = useCallback(
     (segmentId: string, bbox: Bbox, seen: readonly number[] | null = null) =>
-      api.redrawBox(segmentId, bbox, seen).then(() => {
+      api.redrawBox(segmentId, bbox, seen).then((out) => {
+        // this tab's cards show the new box at once (a save right after sends it, not the old)
+        client.setQueryData<PaperDetail>(keys.paper(paperId), (old) =>
+          old
+            ? { ...old, segments: old.segments.map((s) => (s.id === segmentId ? { ...s, bbox: out.bbox } : s)) }
+            : old,
+        );
         // the server dropped the old crop's edited R-group rows
         void client.invalidateQueries({ queryKey: keys.rgroupRows(segmentId) });
         done();
       }, fail),
-    [client, done, fail],
+    [client, paperId, done, fail],
   );
   const remove = useCallback((segmentId: string) => api.deleteBox(segmentId).then(done, fail), [done, fail]);
   return { add, redraw, remove };

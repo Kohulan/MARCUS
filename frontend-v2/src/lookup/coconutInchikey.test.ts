@@ -94,6 +94,41 @@ describe("coconutByInchikey", () => {
     expect(await coconutByInchikey(KEY)).toBeNull();
   });
 
+  it("with storage blocked, the tab keeps its own count", async () => {
+    vi.useFakeTimers();
+    vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+      throw new Error("blocked");
+    });
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new Error("blocked");
+    });
+    const f = vi.fn().mockImplementation(() => Promise.resolve(hits("CNP1")));
+    vi.stubGlobal("fetch", f);
+    const keys = Array.from({ length: 6 }, (_, i) => `KEY${String(i).padStart(11, "B")}-UHFFFAOYSA-N`);
+    const done = keys.map((k) => coconutByInchikey(k));
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(f).toHaveBeenCalledTimes(5);
+    await vi.advanceTimersByTimeAsync(61_000);
+    await Promise.all(done);
+    vi.restoreAllMocks();
+  });
+
+  it("a check given up while it waits for its turn sends nothing", async () => {
+    vi.useFakeTimers();
+    const now = Date.now();
+    localStorage.setItem("marcus.coconutSearches", JSON.stringify([now, now, now, now, now]));
+    const f = vi.fn().mockImplementation(() => Promise.resolve(hits("CNP1")));
+    vi.stubGlobal("fetch", f);
+    const stop = new AbortController();
+    const done = coconutByInchikey(KEY, stop.signal);
+    await vi.advanceTimersByTimeAsync(1000);
+    stop.abort();
+    await vi.advanceTimersByTimeAsync(61_000);
+    expect(await done).toBeNull();
+    expect(f).not.toHaveBeenCalled();
+    localStorage.removeItem("marcus.coconutSearches");
+  });
+
   it("links a COCONUT compound page", () => {
     expect(coconutCompoundUrl("CNP0228556.0")).toBe("https://coconut.naturalproducts.net/compounds/CNP0228556.0");
   });

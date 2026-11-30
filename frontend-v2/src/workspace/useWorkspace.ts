@@ -24,7 +24,12 @@ const isFocusPushed = (state: unknown) =>
 const NO_STEPS: StepOut[] = [];
 
 /** Compare engines or the structure editor, open on one segment (rendered once, by the frame). */
-export type WorkspaceDialog = { kind: "compare" | "edit"; segmentId: string };
+export type WorkspaceDialog = {
+  kind: "compare" | "edit";
+  segmentId: string;
+  /** The segment's box when it opened: a redraw since (another tab) closes it. */
+  box?: string | undefined;
+};
 
 export type Workspace = {
   /** Undefined only before the first answer (Workspace mounts this once the paper is in). */
@@ -103,12 +108,22 @@ export function useWorkspace(id: string): Workspace {
   );
 
   const [open, setOpen] = useState<WorkspaceDialog | null>(null);
-  const dialog = open && segments.some((s) => s.id === open.segmentId) ? open : null;
+  // gone with its segment, and with its box: a dialog on the old crop never saves on a new one
+  const pinned = open ? segments.find((s) => s.id === open.segmentId) : undefined;
+  const dialog =
+    open && pinned && (open.box === undefined || open.box === pinned.bbox.join(",")) ? open : null;
+  const segmentsRef = useRef(segments);
+  segmentsRef.current = segments;
+  const boxOf = (segmentId: string) =>
+    segmentsRef.current.find((s) => s.id === segmentId)?.bbox.join(",");
   const openCompare = useCallback(
-    (segmentId: string) => setOpen({ kind: "compare", segmentId }),
+    (segmentId: string) => setOpen({ kind: "compare", segmentId, box: boxOf(segmentId) }),
     [],
   );
-  const openEditor = useCallback((segmentId: string) => setOpen({ kind: "edit", segmentId }), []);
+  const openEditor = useCallback(
+    (segmentId: string) => setOpen({ kind: "edit", segmentId, box: boxOf(segmentId) }),
+    [],
+  );
   const closeDialog = useCallback(() => setOpen(null), []);
 
   const view: WorkspaceView = params.get("view") === "paper" ? "paper" : "review";

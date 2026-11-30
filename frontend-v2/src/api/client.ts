@@ -319,8 +319,8 @@ export const api = {
   /** Remove a box the curator drew. */
   deleteBox: (segmentId: string) => request<void>(`/segments/${enc(segmentId)}`, { method: "DELETE" }),
   /** Markush Phase 3: build each R-group row of the scaffold into its own structure. */
-  buildStructures: (segmentId: string) =>
-    request<BuildOut>(`/segments/${enc(segmentId)}/build`, { method: "POST" }),
+  buildStructures: (segmentId: string, box: readonly number[] | null = null) =>
+    request<BuildOut>(`/segments/${enc(segmentId)}/build${boxQuery(box)}`, { method: "POST" }),
   /** Pick mode: read one box with the three engines. */
   readSegment: (segmentId: string) =>
     request<ReadAccepted>(`/segments/${enc(segmentId)}/read`, { method: "POST" }),

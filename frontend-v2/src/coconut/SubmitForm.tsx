@@ -194,10 +194,14 @@ export default function SubmitForm({
   const [checkStopped, setCheckStopped] = useState(false);
   // closing the form ends Check all (no search after it is gone)
   const formOpen = useRef(true);
+  const stopChecks = useRef(new AbortController());
   useEffect(() => {
     formOpen.current = true;
+    const stop = new AbortController();
+    stopChecks.current = stop;
     return () => {
       formOpen.current = false;
+      stop.abort(); // a search still waiting for its turn is not sent
     };
   }, []);
   async function checkAll() {
@@ -205,7 +209,7 @@ export default function SubmitForm({
     const todo = checkable.filter((s) => !knownHit(s.inchikey!));
     for (let i = 0; i < todo.length && formOpen.current; i++) {
       setChecking({ at: i + 1, of: todo.length });
-      if ((await coconutByInchikey(todo[i]!.inchikey!)) === null) {
+      if ((await coconutByInchikey(todo[i]!.inchikey!, stopChecks.current.signal)) === null) {
         if (formOpen.current) setCheckStopped(true);
         break;
       }
