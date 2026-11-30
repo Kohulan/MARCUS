@@ -58,6 +58,7 @@ from marcus.core.models import (
     InheritedStatus,
     NaturalMark,
     Owner,
+    Paper,
     Prediction,
     RgroupExtraction,
     Step,
@@ -346,6 +347,8 @@ async def put_curation(
     db: AsyncSession = Depends(get_db),
 ) -> CurationOut:
     segment, paper = await get_owned_segment(db, owner, segment_id, with_labels=True)
+    # the paper lock a box redraw takes (marcus.core.boxes): a decision never lands mid-redraw
+    await db.execute(select(Paper.id).where(Paper.id == paper.id).with_for_update())
     # ?shown_prediction_id=: the prediction the card showed, frozen with a decision on it
     # (marcus.api.decisions); it must be this segment's own.
     if (
