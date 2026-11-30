@@ -853,3 +853,22 @@ def test_migration_0026_curator_features_up_down(migrated_db):
         assert not any(t in names for t in tables)
     finally:
         command.upgrade(cfg, "head")
+
+
+def test_migration_0027_drawn_originals_up_down(migrated_db):
+    """0027: drawn_segments keeps a redrawn segmenter box's first box, crop and drawing flag
+    (nullable: a new drawn box has none); the downgrade drops them."""
+    _assert_test_database()
+    cfg = alembic_config()
+    from marcus.core.db import get_sync_engine
+
+    engine = get_sync_engine()
+    cols = {"orig_bbox", "orig_sha256", "orig_check_drawing"}
+    try:
+        command.upgrade(cfg, "head")
+        found = {c["name"]: c for c in inspect(engine).get_columns("drawn_segments")}
+        assert cols <= set(found) and all(found[c]["nullable"] for c in cols)
+        command.downgrade(cfg, "0026")
+        assert not cols & _columns(engine, "drawn_segments")
+    finally:
+        command.upgrade(cfg, "head")

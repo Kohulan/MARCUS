@@ -730,26 +730,30 @@ def _store_seg_cache(session: Session, paper: Paper, seg_version: str) -> None:
             Segment.bbox,
             Segment.image_sha256,
             DrawingFlag.segment_id.is_not(None).label("check_drawing"),
+            DrawnSegment.segment_id.is_not(None).label("drawn"),
+            DrawnSegment.orig_bbox,
+            DrawnSegment.orig_sha256,
+            DrawnSegment.orig_check_drawing,
         )
         .outerjoin(DrawingFlag, DrawingFlag.segment_id == Segment.id)
-        .where(
-            Segment.paper_id == paper.id,
-            ~built_clause(),  # built: not the segmenter's
-            ~exists().where(DrawnSegment.segment_id == Segment.id),  # drawn by the curator
-        )
+        .outerjoin(DrawnSegment, DrawnSegment.segment_id == Segment.id)
+        .where(Segment.paper_id == paper.id, ~built_clause())  # built: not the segmenter's
         .order_by(Segment.page, Segment.idx)
     ).all()
+    # what the segmenter found: a box the curator drew new stays out, a redrawn one goes in
+    # with its first box, crop and flag (drawn_segments, marcus.core.boxes)
     payload = {
         "pages": paper.pages,
         "segments": [
             {
                 "page": g.page,
                 "idx": g.idx,
-                "bbox": list(g.bbox),
-                "image_sha256": g.image_sha256,
-                "check_drawing": g.check_drawing,
+                "bbox": list(g.orig_bbox if g.drawn else g.bbox),
+                "image_sha256": g.orig_sha256 if g.drawn else g.image_sha256,
+                "check_drawing": bool(g.orig_check_drawing) if g.drawn else g.check_drawing,
             }
             for g in segments
+            if not g.drawn or g.orig_bbox is not None
         ],
     }
     session.execute(

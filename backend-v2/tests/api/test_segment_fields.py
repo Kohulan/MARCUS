@@ -27,7 +27,9 @@ async def test_inchikey_is_the_shown_structures(app, async_db_session):
     segs = await _segments(app, token, seeded.paper_id)
     assert segs[s0]["inchikey"] == ETHANOL  # the shown prediction's ("CCO")
     async with make_client(app, token) as c:
-        r = await c.put(f"/api/v2/segments/{s0}/curation", json={"status": "unchecked", "smiles": "c1ccccc1"})
+        r = await c.put(
+            f"/api/v2/segments/{s0}/curation", json={"status": "unchecked", "smiles": "c1ccccc1"}
+        )
     assert r.status_code == 200
     segs = await _segments(app, token, seeded.paper_id)
     assert segs[s0]["inchikey"] == BENZENE  # the curated structure's
@@ -62,3 +64,37 @@ def test_natural_shown_own_then_main_then_scaffold():
     assert natural_shown(b, marks, None, c) is False  # built: its scaffold's
     assert natural_shown(c, marks, a, None) is False  # its own wins
     assert natural_shown(d, marks, None, None) is None
+
+
+async def test_an_uncurated_card_takes_its_predictions_stored_key(
+    app, async_db_session, monkeypatch
+):
+    """The shown prediction's stored InChIKey is used as it is: no chem trip for it (only curated
+    structures, and old predictions without a key, are computed)."""
+    from sqlalchemy import update
+
+    from marcus.api import read
+    from marcus.core.models import Prediction
+
+    db = async_db_session
+    alice, token = await new_owner(db)
+    seeded = await seed_paper(db, alice)
+    await db.execute(
+        update(Prediction)
+        .where(Prediction.segment_id.in_(seeded.segment_ids))
+        .values(inchikey="STORED-KEY-N")
+    )
+    await db.commit()
+    asked: list[int] = []
+    real = read.CHEM.run
+
+    async def counting(fn, *args):
+        if fn is read.inchikeys:
+            asked.append(len(args[0]))
+        return await real(fn, *args)
+
+    monkeypatch.setattr(read, "_KEYS", read.OrderedDict())
+    monkeypatch.setattr(read.CHEM, "run", counting)
+    segs = await _segments(app, token, seeded.paper_id)
+    assert {s["inchikey"] for s in segs.values()} == {"STORED-KEY-N"}
+    assert asked == []

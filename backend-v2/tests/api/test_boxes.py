@@ -405,3 +405,65 @@ async def test_a_bulk_curation_locks_the_paper_first(app, async_db_session):
     finally:
         event.remove(engine, "before_cursor_execute", spy)
     assert any("FROM papers" in q and "FOR UPDATE" in q and "segments" not in q for q in seen)
+
+
+# --- follow-ups (2026-11-30) ----------------------------------------------------------------
+
+
+async def test_a_status_copied_from_the_main_figure_does_not_block_a_redraw(app, async_db_session):
+    """An inherited status is no decision on this card (it shows as To check while it does not
+    hold): a redraw is allowed and ends it (the new crop must be decided on its own)."""
+    from marcus.core.models import InheritedStatus
+
+    db = async_db_session
+    token, seeded = await _seeded(db)
+    seg, main = seeded.segment_ids
+    cur = await db.scalar(select(Curation).where(Curation.segment_id == seg))
+    cur.status = "accepted"
+    db.add(InheritedStatus(segment_id=seg, main_id=main))
+    await db.commit()
+    resp = await _redraw(app, token, seg, [100, 100, 300, 300])
+    assert resp.status_code == 200, resp.text
+    status = await db.scalar(_fresh(select(Curation.status).where(Curation.segment_id == seg)))
+    assert status == "unchecked"
+    gone = await db.scalar(_fresh(select(InheritedStatus).where(InheritedStatus.segment_id == seg)))
+    assert gone is None
+
+
+async def test_a_redrawn_box_keeps_the_segmenters_box_for_the_cache(app, async_db_session):
+    """The segmentation cache holds what the segmenter found: a redrawn box goes in with its
+    first box and crop (a new drawn box stays out)."""
+    db = async_db_session
+    token, seeded = await _seeded(db)
+    resp = await _redraw(app, token, seeded.segment_ids[0], [100, 100, 300, 300])
+    assert resp.status_code == 200
+    resp = await _redraw(app, token, seeded.segment_ids[0], [120, 120, 320, 320])
+    assert resp.status_code == 200  # a second redraw keeps the first box as the original
+    resp = await _add(app, token, seeded.paper_id, [400, 400, 600, 600])
+    assert resp.status_code == 201
+
+    def store(s):
+        s.query(SegCache).filter(SegCache.paper_id == seeded.paper_id).delete()
+        _store_seg_cache(s, s.get(Paper, seeded.paper_id), "segv-test")
+        return s.query(SegCache).filter(SegCache.paper_id == seeded.paper_id).one().payload
+
+    payload = await db.run_sync(store)
+    got = {g["idx"]: (g["bbox"], g["image_sha256"]) for g in payload["segments"]}
+    assert got == {0: ([0, 0, 10, 10], "0" * 64), 1: ([5, 5, 50, 60], "1" * 64)}
+
+
+async def test_add_box_takes_a_crop_cut_before_the_lock(app, async_db_session):
+    """The route cuts the crop in a thread before it locks the paper; the core then only writes
+    rows (no image work under the lock)."""
+    from marcus.core.boxes import add_box
+
+    db = async_db_session
+    _, seeded = await _seeded(db)
+    storage.page_image_path(seeded.paper_id, 0).unlink()  # no page file: the core must not read it
+    seg = await db.run_sync(
+        lambda s: add_box(
+            s, seeded.paper_id, 0, [100, 100, 300, 300], crop=("a" * 64, (1000, 1400))
+        )
+    )
+    await db.commit()
+    assert seg.image_sha256 == "a" * 64 and seg.idx == 900

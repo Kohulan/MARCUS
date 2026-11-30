@@ -273,8 +273,11 @@ async def build_structures(
     # the curator's edited rows first (curator test 2026-11-30), else the shown reading's
     edited = await db.get(CuratedRgroupRows, segment.id)
     extraction = await db.get(RgroupExtraction, shown.id) if shown is not None else None
-    if edited is not None and edited.rows:
+    if edited is not None:
+        # the curator's rows, also none at all (every row deleted is their answer)
         rows = list(edited.rows)
+        if not rows:
+            raise HTTPException(status_code=409, detail="no_rows")
     elif extraction is not None and extraction.status == "done" and extraction.rows:
         rows = list(extraction.rows)
     else:
