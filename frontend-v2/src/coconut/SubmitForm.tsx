@@ -471,15 +471,26 @@ export default function SubmitForm({
                       {s.compound_id ? <span className="coconut-row__id">{s.compound_id}</span> : null}
                     </span>
                     <StructureCell structure={s} name={row.name} />
-                    <input
-                      className="coconut-input coconut-row__name"
-                      aria-label={`Name for structure ${s.n}`}
-                      aria-required={!out}
-                      placeholder="Name"
-                      value={row.name}
-                      disabled={sending}
-                      onChange={(e) => setRow(id, { name: e.target.value })}
-                    />
+                    <div className="coconut-row__fields">
+                      <input
+                        className="coconut-input coconut-row__name"
+                        aria-label={`Name for structure ${s.n}`}
+                        aria-required={!out}
+                        placeholder="Name"
+                        value={row.name}
+                        disabled={sending}
+                        onChange={(e) => setRow(id, { name: e.target.value })}
+                      />
+                      {/* this structure's organism; empty: the paper's (curator test 2026-11-30) */}
+                      <input
+                        className="coconut-input coconut-row__organism"
+                        aria-label={`Organism for structure ${s.n}`}
+                        placeholder={fields.organisms[0]?.name ? `Organism: ${fields.organisms[0].name}` : "Organism (as the paper)"}
+                        value={row.organism?.name ?? ""}
+                        disabled={sending}
+                        onChange={(e) => setRowOrganism(id, { name: e.target.value })}
+                      />
+                    </div>
                     <span className="coconut-row__state">
                       {wasSent || isUnknown ? (
                         <>

@@ -376,7 +376,7 @@
   top: 52px;
   z-index: 1;
   display: grid;
-  grid-template-columns: 76px 184px minmax(0, 1fr) 150px 64px; /* the name takes the room */
+  grid-template-columns: 76px 296px minmax(0, 1fr) 150px 64px; /* the name takes the room */
   column-gap: 14px;
   padding: 8px 14px 8px 20px;
   border-bottom: 1px solid var(--line);
@@ -401,7 +401,7 @@
 
 .coconut-row {
   display: grid;
-  grid-template-columns: 76px 184px minmax(0, 1fr) 150px 64px; /* the name takes the room */
+  grid-template-columns: 76px 296px minmax(0, 1fr) 150px 64px; /* the name takes the room */
   align-items: center;
   column-gap: 14px;
   padding: 8px 14px 8px 20px;
@@ -442,6 +442,14 @@
   padding: 4px;
   background-color: #fff;
   border: 1px solid var(--hair);
+}
+
+/* Name over this structure's organism. */
+.coconut-row__fields {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
 }
 
 /* The compound ID printed by the drawing, beside the [nn] tag. */
@@ -783,7 +791,7 @@
 
   .coconut-structures__head,
   .coconut-row {
-    grid-template-columns: 68px 150px minmax(0, 1fr) 124px 44px;
+    grid-template-columns: 68px 244px minmax(0, 1fr) 124px 44px;
     column-gap: 12px;
     padding-left: 16px;
     padding-right: 12px;
@@ -799,6 +807,11 @@
 
   .coconut-row__drawing {
     width: 136px;
+    height: 92px;
+  }
+
+  .coconut-row__crop {
+    width: 92px;
     height: 92px;
   }
 

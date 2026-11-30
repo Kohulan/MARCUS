@@ -1013,6 +1013,45 @@ describe("SubmitForm: organisms per structure and side form drafts", () => {
   });
 });
 
+describe("SubmitForm: the row shows its organism (curator test 2026-11-30)", () => {
+  it("each row has its organism field without opening More; typed there, it is that row's", async () => {
+    sessionStorage.setItem(TOKEN_KEY, TOKEN);
+    stubFetch(okServer());
+    const drafts = new Map([
+      [
+        "s1",
+        {
+          paper: {
+            title: "x", doi: "10.1/x", evidence: "e", comment: "",
+            organisms: [{ name: "Glycine max", parts: "", location: "", ecosystems: "" }],
+          },
+          fields: { name: "Ethanol", structuralComments: "" },
+        },
+      ],
+    ]);
+    render(
+      <SubmitForm
+        paper={{ id: "p1", title: "A paper", doi: "10.1/x" }}
+        structures={structures.slice(0, 2)}
+        drafts={drafts}
+        onClose={() => {}}
+      />,
+    );
+    expect(within(row("01")).getByLabelText("Organism for structure 1")).toHaveValue("Glycine max");
+    const second = within(row("02")).getByLabelText("Organism for structure 2");
+    expect(second).toHaveValue("");
+    fireEvent.change(second, { target: { value: "Salix alba" } });
+    const sheet = screen.getByRole("group", { name: "Paper" });
+    fireEvent.change(within(sheet).getByLabelText("Title"), { target: { value: "T" } });
+    fireEvent.click(screen.getByRole("button", { name: "Send 2 to COCONUT" }));
+    expect(await screen.findByText("Report 1")).toBeInTheDocument();
+    const sent = calls.flatMap((c) => bodyOf(c).mutate.map((m) => m.attributes));
+    const organismOf = (a: ReportCreate) =>
+      a.suggested_changes.new_molecule_data.references[0]!.organisms.map((o) => o.name);
+    expect(sent.map(organismOf)).toEqual([["Glycine max"], ["Salix alba"]]);
+  });
+});
+
 describe("SubmitForm closing", () => {
   function escape() {
     fireEvent.keyDown(screen.getByRole("dialog", { hidden: true }), { key: "Escape" });
