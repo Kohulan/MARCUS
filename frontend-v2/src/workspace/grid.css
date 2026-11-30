@@ -577,3 +577,8 @@
   font-size: 13px;
   color: var(--text-2);
 }
+
+/* "In COCONUT?" on an accepted card (curator test 2026-11-30). */
+.card__coconut {
+  margin: 0;
+}

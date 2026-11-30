@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { resetCoconutChecks } from "../lookup/coconutInchikey";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   buildReport,
@@ -463,6 +464,30 @@ describe("batch form: the same molecule twice (curator test 2026-11-30)", () => 
     expect(screen.getByRole("button", { name: "Send 2 to COCONUT" })).toBeInTheDocument();
     fireEvent.click(within(removed).getByRole("button", { name: "Put back [03]" }));
     expect(screen.getByLabelText("Name for structure 3")).toBeInTheDocument();
+  });
+});
+
+describe("batch form: In COCONUT? (curator test 2026-11-30)", () => {
+  it("each row with an InChIKey can be checked; Check all checks every row one by one", async () => {
+    resetCoconutChecks();
+    sessionStorage.setItem(TOKEN_KEY, TOKEN);
+    const search = vi.fn((_url: string, init?: RequestInit) => {
+      const q = JSON.parse(String(init?.body)) as { query: string };
+      const ids = q.query === "AAAAAAAAAAAAAA-UHFFFAOYSA-N" ? ["CNP1"] : [];
+      return Promise.resolve(new Response(JSON.stringify({ data: { data: ids.map((identifier) => ({ identifier })) } })));
+    });
+    stubFetch(async (url, init) => search(String(url), init));
+    renderForm([
+      { segmentId: "s1", n: 1, smiles: "CCO", name: "A", inchikey: "AAAAAAAAAAAAAA-UHFFFAOYSA-N" },
+      { segmentId: "s2", n: 2, smiles: "CCN", name: "B", inchikey: "BBBBBBBBBBBBBB-UHFFFAOYSA-N" },
+      { segmentId: "s3", n: 3, smiles: "CCC", name: "C" },
+    ]);
+    expect(within(row("01")).getByRole("button", { name: "In COCONUT? [01]" })).toBeInTheDocument();
+    expect(within(row("03")).queryByRole("button", { name: /In COCONUT/ })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Check all in COCONUT" }));
+    expect(await within(row("01")).findByRole("link", { name: "In COCONUT: CNP1" })).toBeInTheDocument();
+    expect(await within(row("02")).findByText("Not in COCONUT")).toBeInTheDocument();
+    expect(search).toHaveBeenCalledTimes(3); // [01] exact; [02] full key, then its first block
   });
 });
 

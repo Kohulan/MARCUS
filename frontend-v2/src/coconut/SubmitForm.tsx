@@ -38,6 +38,8 @@ import type {
 } from "./types";
 import "./coconut.css";
 import { sameAsText } from "../workspace/duplicates";
+import { coconutByInchikey, knownHit } from "../lookup/coconutInchikey";
+import CoconutCheck from "./CoconutCheck";
 
 export type SubmitFormProps = {
   /** The paper: its id keys the "already sent" record; title and DOI fill the form. */
@@ -181,6 +183,18 @@ export default function SubmitForm({
   const rowOf = (id: string): StructureFields => rows[id] ?? { name: "", structuralComments: "" };
   const held = (id: string) => sent.has(id) || unknown.has(id);
   const shown = structures.filter((s) => !removed.has(s.segmentId));
+  // "Check all in COCONUT" (curator test 2026-11-30): the rows still to ask, one search at a
+  // time (lookup/coconutInchikey keeps to its budget); a failed one stops it
+  const checkable = shown.filter((s) => s.inchikey);
+  const [checking, setChecking] = useState<number | null>(null);
+  async function checkAll() {
+    const todo = checkable.filter((s) => !knownHit(s.inchikey!));
+    for (let i = 0; i < todo.length; i++) {
+      setChecking(i + 1);
+      if ((await coconutByInchikey(todo[i]!.inchikey!)) === null) break;
+    }
+    setChecking(null);
+  }
   const gone = structures.filter((s) => removed.has(s.segmentId));
   const toSend = shown.filter((s) => !held(s.segmentId) || again.has(s.segmentId));
   const pickedShown = shown.filter((s) => picked.has(s.segmentId));
@@ -447,6 +461,17 @@ export default function SubmitForm({
               >
                 {pickedShown.length > 0 ? `Remove selected (${pickedShown.length})` : "Remove selected"}
               </GlassButton>
+              {checkable.length > 0 && (
+                <GlassButton
+                  tint="clear"
+                  size="sm"
+                  label="Check all in COCONUT"
+                  disabled={sending || checking !== null}
+                  onClick={() => void checkAll()}
+                >
+                  {checking !== null ? `Checking ${checking} of ${checkable.length}…` : "Check all in COCONUT"}
+                </GlassButton>
+              )}
             </div>
             <div className="coconut-structures__head" aria-hidden="true">
               <span className="mono-label">Structure</span>
@@ -507,6 +532,7 @@ export default function SubmitForm({
                         disabled={sending}
                         onChange={(e) => setRowOrganism(id, { name: e.target.value })}
                       />
+                      <CoconutCheck inchikey={s.inchikey} tag={structureTag(s.n)} />
                     </div>
                     <span className="coconut-row__state">
                       {wasSent || isUnknown ? (

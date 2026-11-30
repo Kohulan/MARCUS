@@ -75,6 +75,11 @@ describe("COCONUT side form draft (opened again)", () => {
 });
 
 describe("COCONUT side form", () => {
+  it("offers In COCONUT? for a structure with an InChIKey (curator test 2026-11-30)", () => {
+    render(panel({ ...SEG, inchikey: "RYYVLZVUVIJVGH-UHFFFAOYSA-N" }));
+    expect(screen.getByRole("button", { name: "In COCONUT? [02]" })).toBeInTheDocument();
+  });
+
   it("is filled, and asks for the login at its end without a token", () => {
     vi.spyOn(coconutApi, "getToken").mockReturnValue(null);
     show();

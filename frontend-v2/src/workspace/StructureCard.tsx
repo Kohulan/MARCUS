@@ -38,6 +38,7 @@ import RgroupRows from "./RgroupRows";
 import RgroupTag from "./RgroupTag";
 import { rgroupTag } from "./rgroups";
 import StructureActions, { type StructureActionsProps } from "./StructureActions";
+import CoconutCheck from "../coconut/CoconutCheck";
 import { sameAsText } from "./duplicates";
 import "./grid.css";
 
@@ -339,6 +340,11 @@ function StructureCard({
         )}
         {alsoOn !== null && <p className="card__also">{alsoOn}</p>}
         {sameAs.length > 0 && <p className="card__reason">{sameAsText(sameAs)}</p>}
+        {state === "accepted" && segment.inchikey ? (
+          <p className="card__coconut">
+            <CoconutCheck inchikey={segment.inchikey} tag={tag} />
+          </p>
+        ) : null}
         {segment.compound_id && (segment.same_id_pages?.length ?? 0) > 0 && (
           <p className="card__reason">
             {sameIdText(segment.compound_id, segment.same_id_pages!)}

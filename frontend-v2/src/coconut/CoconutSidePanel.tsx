@@ -18,6 +18,7 @@ import {
   submitReports,
   unknownIds,
 } from "./coconutApi";
+import CoconutCheck from "./CoconutCheck";
 import CoconutDrawing from "./CoconutDrawing";
 import CoconutLogin from "./CoconutLogin";
 import {
@@ -179,6 +180,9 @@ export default function CoconutSidePanel({
         name={fields.name}
         smiles={structure?.smiles}
       />
+      <p className="coconut-side__check">
+        <CoconutCheck inchikey={segment.inchikey} tag={tag} />
+      </p>
       {heldReason !== null ? (
         <p className="coconut-side__held">{heldReason}</p>
       ) : (

@@ -75,4 +75,6 @@ export type SubmitStructure = {
   cropUrl?: string;
   /** The [nn] numbers of the other structures of the same molecule (duplicatesOf). */
   sameAs?: number[];
+  /** The InChIKey of the structure sent ("In COCONUT?"); null or absent: none. */
+  inchikey?: string | null;
 };

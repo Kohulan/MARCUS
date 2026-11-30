@@ -420,6 +420,18 @@ describe("Paper view", () => {
     expect(screen.queryByText("Same as [02]")).toBeNull();
   });
 
+  it("an accepted card offers In COCONUT? (curator test 2026-11-30)", async () => {
+    const accepted = { status: "accepted" as const, smiles: null, molfile: null, note: null };
+    renderAt(
+      paper([
+        segment("s1", { page: 0, inchikey: "KEY-A", curation: accepted }),
+        segment("s2", { page: 0, idx: 1, inchikey: "KEY-B" }),
+      ]),
+    );
+    expect(await screen.findByRole("button", { name: "In COCONUT? [01]" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "In COCONUT? [02]" })).toBeNull();
+  });
+
   it("a ready page zooms on its own (curator test 2026-11-30)", async () => {
     renderAt(paper([segment("s1", { page: 0 })]));
     const img = await screen.findByRole("img", { name: "Page 1" });

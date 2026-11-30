@@ -197,6 +197,11 @@ describe("coconutStructures: the starting fields, as the side form starts them",
     expect(list.send.map((s) => s.name)).toEqual(["Tolypocladene A", "Compound 2", ""]);
   });
 
+  it("carries the InChIKey of the structure sent (curator test 2026-11-30)", () => {
+    const list = coconutStructures([{ ...segment("s1", { status: "accepted" }), inchikey: "K" }], "decimer");
+    expect(list.send[0]?.inchikey).toBe("K");
+  });
+
   it("names the other structures of the same molecule (curator test 2026-11-30)", () => {
     const list = coconutStructures(
       [

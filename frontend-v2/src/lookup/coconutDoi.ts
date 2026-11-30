@@ -4,12 +4,13 @@
 import { COCONUT_API } from "../coconut/coconutApi";
 import { fetchJson, isRecord } from "./fetchJson";
 
-const SEARCH = `${COCONUT_API}/search`;
+export const SEARCH = `${COCONUT_API}/search`;
 export const COCONUT_PAGE_SIZE = 20;
 
 export type CoconutDoiCount = { count: number; more: boolean; url: string };
 
-function rows(body: unknown): unknown[] {
+/** The rows of a COCONUT search answer, whatever shape it takes (also coconutInchikey). */
+export function rows(body: unknown): unknown[] {
   if (Array.isArray(body)) return body;
   if (!isRecord(body)) return [];
   const data = body.data;
@@ -19,7 +20,8 @@ function rows(body: unknown): unknown[] {
   return [];
 }
 
-function identifier(row: unknown): string | null {
+/** A row's COCONUT identifier ("CNP0228556.0"); null without one. */
+export function identifier(row: unknown): string | null {
   if (!isRecord(row)) return null;
   for (const key of ["id", "coconut_id", "identifier"]) {
     const v = row[key];
