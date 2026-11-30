@@ -496,17 +496,30 @@ function CardActions({
       />
     );
   }
-  if (state === "accepted" && onCoconut) {
+  if (state === "accepted" || state === "rejected") {
+    // Undo: back to To check (curator test 2026-11-30)
     return (
-      <GlassButton
-        tint="clear"
-        size="sm"
-        label={`COCONUT form ${tag}`}
-        expanded={coconutOpen}
-        onClick={() => onCoconut(segmentId)}
-      >
-        COCONUT
-      </GlassButton>
+      <>
+        {state === "accepted" && onCoconut && (
+          <GlassButton
+            tint="clear"
+            size="sm"
+            label={`COCONUT form ${tag}`}
+            expanded={coconutOpen}
+            onClick={() => onCoconut(segmentId)}
+          >
+            COCONUT
+          </GlassButton>
+        )}
+        <GlassButton
+          tint="clear"
+          size="sm"
+          label={`Undo ${tag}`}
+          onClick={() => onDecide(segmentId, "unchecked")}
+        >
+          Undo
+        </GlassButton>
+      </>
     );
   }
   if (state === "not-read") {

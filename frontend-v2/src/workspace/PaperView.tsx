@@ -121,8 +121,9 @@ export default function PaperView({
     (segmentId: string, status: CurationStatus) => {
       decide(segmentId, status);
       if (status === "accepted") onSide(segmentId);
+      else if (status === "unchecked" && side === segmentId) onSide(null);
     },
-    [decide, onSide],
+    [decide, onSide, side],
   );
   // an accepted card's COCONUT button: opens its form again, or closes it
   const onCoconut = useCallback(

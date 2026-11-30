@@ -626,6 +626,52 @@ describe("focus mode", () => {
   });
 });
 
+describe("back to To check (curator test 2026-11-30)", () => {
+  it("U on an accepted structure sends it back to unchecked and stays on it", async () => {
+    const put = putSpy();
+    renderAt(
+      paper([
+        segment("s1", { curation: curation({ status: "accepted", smiles: null, molfile: null, note: null }) }),
+        segment("s2"),
+      ]),
+      "?s=s1&focus=1",
+    );
+    const region = await focusRegion();
+    press("u");
+    await waitFor(() => expect(put).toHaveBeenCalledTimes(1));
+    expect(put.mock.calls[0]![0]).toBe("s1");
+    expect(put.mock.calls[0]![1]).toMatchObject({ status: "unchecked" });
+    expect(put.mock.calls[0]![2]).toBe(true);
+    await new Promise((r) => setTimeout(r, 400));
+    expect(within(region).getByText("[01] · Page 1")).toBeInTheDocument();
+  });
+
+  it("the Undo button shows on a decided structure only", async () => {
+    putSpy();
+    renderAt(
+      paper([
+        segment("s1", { curation: curation({ status: "rejected", smiles: null, molfile: null, note: null }) }),
+        segment("s2"),
+      ]),
+      "?s=s1&focus=1",
+    );
+    const region = await focusRegion();
+    expect(within(region).getByRole("button", { name: /^Undo/ })).toBeInTheDocument();
+    press("ArrowRight");
+    await waitFor(() => expect(within(region).getByText("[02] · Page 1")).toBeInTheDocument());
+    expect(within(region).queryByRole("button", { name: /^Undo/ })).toBeNull();
+  });
+
+  it("U on an undecided structure does nothing", async () => {
+    const put = putSpy();
+    renderAt(paper([segment("s1"), segment("s2")]), "?s=s1&focus=1");
+    await focusRegion();
+    press("u");
+    await new Promise((r) => setTimeout(r, 50));
+    expect(put).not.toHaveBeenCalled();
+  });
+});
+
 describe("useReviewKeys", () => {
   // The keys act only while focus is inside the focus-mode region (WCAG 2.1.4, "active only
   // on focus"): each test gets a focusable region and sends its keys from there.
@@ -650,13 +696,14 @@ describe("useReviewKeys", () => {
       next: vi.fn(),
       close: vi.fn(),
       help: vi.fn(),
+      undo: vi.fn(),
     };
   }
 
-  it("maps the keys exactly (A R E C ← → Esc ?)", () => {
+  it("maps the keys exactly (A R E C U ← → Esc ?)", () => {
     const h = handlers();
     keysIn(h);
-    for (const key of ["a", "r", "e", "c", "ArrowLeft", "ArrowRight", "Escape", "?"]) {
+    for (const key of ["a", "r", "e", "c", "u", "ArrowLeft", "ArrowRight", "Escape", "?"]) {
       fireEvent.keyDown(region, { key });
     }
     for (const fn of Object.values(h)) expect(fn).toHaveBeenCalledTimes(1);

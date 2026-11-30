@@ -10,6 +10,7 @@ export type ReviewKeyHandlers = {
   next: () => void;
   close: () => void;
   help: () => void;
+  undo: () => void;
 };
 
 /** Where typing happens: keys there are text, not review actions. */
@@ -36,6 +37,7 @@ export const REVIEW_KEYS: {
   { shown: "R", keys: ["r", "R"], label: "Reject", action: "reject" },
   { shown: "E", keys: ["e", "E"], label: "Edit", action: "edit" },
   { shown: "C", keys: ["c", "C"], label: "Compare engines", action: "compare" },
+  { shown: "U", keys: ["u", "U"], label: "Undo (back to To check)", action: "undo" },
   { shown: "←", keys: ["ArrowLeft"], label: "Previous", action: "prev", repeats: true },
   { shown: "→", keys: ["ArrowRight"], label: "Next", action: "next", repeats: true },
   { shown: "Esc", keys: ["Escape"], label: "Back to grid", action: "close" },
@@ -43,7 +45,7 @@ export const REVIEW_KEYS: {
 ];
 
 /**
- * The focus-mode keys (Global Constraints, exact): A accept, R reject, E edit, C compare,
+ * The focus-mode keys (Global Constraints, exact): A accept, R reject, E edit, C compare, U undo,
  * ← previous, → next, Esc back to grid, ? key list. One document listener while mounted.
  * One rule for the components inside: one that handles a key calls preventDefault, and the
  * review keys skip it (no stopPropagation anywhere). Active only while focus is inside

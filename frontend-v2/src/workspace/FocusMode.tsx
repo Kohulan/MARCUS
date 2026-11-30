@@ -50,7 +50,7 @@ import "./focus.css";
 /** After A or R the stamp lands (160 ms), then focus mode moves on (none under reduced motion). */
 const ADVANCE_MS = 250;
 
-type Decision = "accepted" | "rejected";
+type Decision = "accepted" | "rejected"; // Undo (U) saves "unchecked" on its own
 
 /** A blank note is no note. */
 const noteOf = (text: string): string | null => (text.trim() === "" ? null : text);
@@ -177,6 +177,19 @@ export default function FocusMode({ ws, rows, segment, onClose }: FocusModeProps
     else timer.current = setTimeout(() => advance(id), ADVANCE_MS);
   };
 
+  /** Back to To check (curator test 2026-11-30): no stamp, no move on. */
+  const undo = () => {
+    if (state !== "accepted" && state !== "rejected") return;
+    holdFocus();
+    clearTimer();
+    setLanding(null);
+    const typed = text;
+    save(id, { status: "unchecked", note: noteOf(text) }).then(
+      () => dropDraft(id, typed),
+      (err: unknown) => toast(`Not saved: ${errorText(err)}`, "error"),
+    );
+  };
+
   /** Drops this segment's draft once it is saved, unless it was typed on meanwhile. */
   const dropDraft = (segmentId: string, saved: string) =>
     setDraft((d) => (d !== null && d.id === segmentId && d.text === saved ? null : d));
@@ -224,6 +237,7 @@ export default function FocusMode({ ws, rows, segment, onClose }: FocusModeProps
     next: () => step(1),
     close: () => onClose(id),
     help: () => setHelp(true),
+    undo,
   });
 
   const left = rows.filter((r) => isOpen(r.state)).length;
@@ -354,6 +368,11 @@ export default function FocusMode({ ws, rows, segment, onClose }: FocusModeProps
             <GlassButton tint="clear" onClick={() => decide("rejected")}>
               Reject <Kbd>R</Kbd>
             </GlassButton>
+            {(state === "accepted" || state === "rejected") && (
+              <GlassButton tint="clear" onClick={undo}>
+                Undo <Kbd>U</Kbd>
+              </GlassButton>
+            )}
             <GlassButton tint="clear" hasPopup="dialog" onClick={openEditor}>
               Edit <Kbd>E</Kbd>
             </GlassButton>

@@ -1383,6 +1383,34 @@ describe("COCONUT side form (owner decision 2026-11-25)", () => {
     expect(screen.queryByRole("complementary", { name: "COCONUT [01]" })).toBeNull();
   });
 
+  it("a decided card has Undo, which sends it back to unchecked (curator test 2026-11-30)", async () => {
+    const put = vi.spyOn(api, "putCuration").mockImplementation((_id, body) => Promise.resolve({ ...body }) as never);
+    renderAt(
+      paper([
+        segment("s1", { page: 0, curation: { status: "accepted", smiles: null, molfile: null, note: null } }),
+        segment("s2", { page: 0, idx: 1, curation: { status: "rejected", smiles: null, molfile: null, note: null } }),
+        segment("s3", { page: 0, idx: 2 }),
+      ]),
+    );
+    expect(await screen.findByRole("button", { name: "Undo [02]" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Undo [03]" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Undo [01]" }));
+    await waitFor(() => expect(put).toHaveBeenCalledTimes(1));
+    expect(put.mock.calls[0]![0]).toBe("s1");
+    expect(put.mock.calls[0]![1]).toMatchObject({ status: "unchecked" });
+    expect(put.mock.calls[0]![2]).toBe(true);
+    expect(await screen.findByRole("button", { name: "Accept [01]" })).toBeInTheDocument();
+  });
+
+  it("Undo closes the open COCONUT form of that structure", async () => {
+    vi.spyOn(api, "putCuration").mockImplementation((_id, body) => Promise.resolve({ ...body }) as never);
+    renderAt(paper([segment("s1", { page: 0, compound_id: "12" })]));
+    fireEvent.click(await screen.findByRole("button", { name: "Accept [01]" }));
+    await screen.findByRole("complementary", { name: "COCONUT [01]" });
+    fireEvent.click(await screen.findByRole("button", { name: "Undo [01]" }));
+    await waitFor(() => expect(screen.queryByRole("complementary", { name: "COCONUT [01]" })).toBeNull());
+  });
+
   it("the COCONUT button shows on accepted cards only", async () => {
     renderAt(
       paper([
