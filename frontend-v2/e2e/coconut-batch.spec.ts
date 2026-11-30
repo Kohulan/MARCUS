@@ -1,6 +1,7 @@
 // COCONUT batch form ("Send N to COCONUT"), tagged @mocked: each row starts with the name its
 // card shows (bug: the batch form started every name empty) and shows the structure's 2D
 // drawing above the SMILES that is sent. axe: 0 serious or critical violations.
+import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 import { collectCspViolations, expectNoA11yViolations } from "./helpers";
 import { PID, paper, routeApi } from "./mockedApi";
@@ -21,6 +22,17 @@ test.describe("COCONUT batch form", { tag: "@mocked" }, () => {
     await page.route(`**/api/v2/papers/${PID}`, (route) =>
       route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(named) }),
     );
+    // the annotation names two organisms: offered as suggestions, never filled in
+    const annotation = JSON.parse(readFileSync("e2e/fixtures/annotation.json", "utf8")) as {
+      values: Record<string, string[]>;
+      positions: Record<string, Record<string, number[][]>>;
+    };
+    annotation.values["organism_or_species"] = ["Tolypocladium sp. 11-7", "Tolypocladium sp. P11-7"];
+    annotation.values["organism_part"] = ["fermented cultures"];
+    annotation.positions["organism_part"] = { "fermented cultures": [[0, 0, 18]] };
+    await page.route(`**/api/v2/papers/${PID}/annotation`, (route) =>
+      route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(annotation) }),
+    );
     // logged in to COCONUT in this tab: the form, not the login
     await page.addInitScript(() => sessionStorage.setItem("marcus-coconut-token", "t"));
 
@@ -36,6 +48,12 @@ test.describe("COCONUT batch form", { tag: "@mocked" }, () => {
       await expect(img).toBeVisible();
       expect(await img.evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth > 0)).toBe(true);
     }
+    const offered = dialog.getByRole("group", { name: "Model suggestions" });
+    await expect(offered.getByRole("button")).toHaveCount(2);
+    await expect(dialog.getByLabel("Organism", { exact: true })).toHaveValue("");
+    await offered.getByRole("button", { name: /^Tolypocladium sp\. 11-7/ }).click();
+    await expect(dialog.getByLabel("Organism", { exact: true })).toHaveValue("Tolypocladium sp. 11-7");
+    await expect(dialog.getByLabel("Parts").first()).toHaveValue("fermented cultures");
     await dialog.screenshot({ path: "test-results/coconut-batch-form.png" });
     await expectNoA11yViolations(page);
 

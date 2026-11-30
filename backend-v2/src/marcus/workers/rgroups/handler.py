@@ -28,7 +28,13 @@ from marcus.core.page_text import UNUSABLE_TEXT, page_context, read_paper_docume
 from marcus.core.pipeline import BadResult, drawing_labels
 from marcus.core.rgroup_extraction import BadRows, labels_to_ask, parse_rows, salvage_rows
 from marcus.core.rgroup_labels import WEAK, canonical, drawn_labels, text_labels
-from marcus.core.rgroup_series import drawing_compounds, keep_series, series_boxes
+from marcus.core.rgroup_series import (
+    drawing_compounds,
+    keep_series,
+    page_captions,
+    series_boxes,
+    with_captions,
+)
 from marcus.core.rgroups import ordered_labels
 from marcus.core.settings import fake_enabled, get_settings
 from marcus.core.storage import page_image_path
@@ -107,19 +113,26 @@ def read_scaffold(
     start = time.monotonic()
     raw, cut = reader.read(labels, context, image)
     ms = int((time.monotonic() - start) * 1000)
+    own: set[str] = set()
+    captions: dict[str, dict[str, str]] = {}
+    if doc is not None and bbox is not None:
+        own = drawing_compounds(bbox, series_boxes(doc).get(page, []), drawings)
+        # the values its captions print ("21a (R = OH)") are its rows (curator test 2026-11-30)
+        captions = {c: g for c, g in page_captions(doc, page).items() if c in own}
     try:
         rows = parse_rows(raw, labels)
     except BadRows as exc:
-        if not cut:
+        if not cut and not captions:
             raise BadResult(str(exc)) from None
-        rows = salvage_rows(raw, labels)
-    if doc is not None and bbox is not None:
-        own = drawing_compounds(bbox, series_boxes(doc).get(page, []), drawings)
+        rows = salvage_rows(raw, labels)  # [] for an answer that is no rows at all
+    if own:
         kept = keep_series(rows, own)
         if len(kept) != len(rows):
             log.info("paper %s page %d: %d of %d rows are another series's (own: %s)",
                      paper_id, page, len(rows) - len(kept), len(rows), sorted(own))  # fmt: skip
         rows = kept
+    if captions:
+        rows, labels = with_captions(rows, labels, captions)
     return {
         "model": reader.model,
         "model_version": reader.version,
