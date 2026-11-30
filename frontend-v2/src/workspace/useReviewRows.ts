@@ -4,6 +4,7 @@ import { reasonText } from "../api/reasons";
 import { isStepActive } from "../api/status";
 import type { PaperDetail, SegmentOut, StepOut } from "../api/types";
 import { shownStructure, stateOf, type CardState } from "./cardState";
+import { duplicatesOf } from "./duplicates";
 import { alsoOnText, groupState, listedSegments, repeatPages, repeatsOf, tagNumbers } from "./mainFigure";
 import { newestFirst } from "./pageFailures";
 
@@ -24,6 +25,8 @@ export type ReviewRow = {
   alsoOn: string | null;
   /** A built structure (Markush Phase 3): its scaffold's id and tag number; null otherwise. */
   builtFrom: { segmentId: string; n: number } | null;
+  /** The [nn] numbers of the other cards that are the same molecule (duplicatesOf); [] none. */
+  sameAs?: number[];
 };
 
 const NO_STEPS: StepOut[] = [];
@@ -57,6 +60,7 @@ export function useReviewRows(
     const groups = repeatsOf(segments);
     const listed = listedSegments(segments);
     const nOf = tagNumbers(listed, segments);
+    const dups = duplicatesOf(listed, nOf);
     return listed.map((segment) => {
       const own = stepsBySegment.get(segment.id) ?? NO_STEPS;
       const state = groupState(stateOf(segment, own, paper), segment, groups.get(segment.id) ?? []);
@@ -75,6 +79,7 @@ export function useReviewRows(
           segment.built_from && nOf.has(segment.built_from)
             ? { segmentId: segment.built_from, n: nOf.get(segment.built_from)! }
             : null,
+        sameAs: dups.get(segment.id) ?? [],
       };
     });
   }, [segments, stepsBySegment, paper]);

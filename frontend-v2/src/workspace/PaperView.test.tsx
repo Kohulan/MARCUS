@@ -407,6 +407,19 @@ describe("Paper view", () => {
     expect(screen.queryByRole("img", { name: "Page 3" })).not.toBeInTheDocument();
   });
 
+  it("a card whose structure is the same molecule as another says so (curator test 2026-11-30)", async () => {
+    renderAt(
+      paper([
+        segment("s1", { page: 0, inchikey: "KEY-A" }),
+        segment("s2", { page: 0, idx: 1, inchikey: "KEY-B" }),
+        segment("s3", { page: 0, idx: 2, inchikey: "KEY-A" }),
+      ]),
+    );
+    expect(await screen.findByText("Same as [03]")).toBeInTheDocument();
+    expect(screen.getByText("Same as [01]")).toBeInTheDocument();
+    expect(screen.queryByText("Same as [02]")).toBeNull();
+  });
+
   it("a ready page zooms on its own (curator test 2026-11-30)", async () => {
     renderAt(paper([segment("s1", { page: 0 })]));
     const img = await screen.findByRole("img", { name: "Page 1" });

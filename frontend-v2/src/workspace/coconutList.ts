@@ -6,6 +6,7 @@ import { hasDummyAtom, type HeldStructure } from "../coconut/held";
 import { builtRow, drawingUrl, structureStart } from "../coconut/start";
 import type { OrganismDraft, SubmitStructure } from "../coconut/types";
 import { hasDrawing, shownPrediction, shownStructure } from "./cardState";
+import { duplicatesOf } from "./duplicates";
 import { chosenMember, listedSegments, repeatsOf, tagNumbers } from "./mainFigure";
 import { extractionFor, UNLABELLED } from "./rgroups";
 
@@ -55,6 +56,7 @@ export function coconutStructures(
   const groups = repeatsOf(segments);
   const listed = listedSegments(segments);
   const nOf = tagNumbers(listed, segments);
+  const dups = duplicatesOf(listed, nOf);
   const byId = new Map(segments.map((s) => [s.id, s]));
   listed.forEach((main) => {
     const n = nOf.get(main.id)!;
@@ -83,6 +85,7 @@ export function coconutStructures(
       drawing: drawingUrl(s),
       compound_id: s.compound_id ?? main.compound_id ?? null,
       cropUrl: api.segmentImageUrl(s.id),
+      sameAs: dups.get(main.id) ?? [],
     });
   });
   return { send, held };

@@ -73,4 +73,6 @@ export type SubmitStructure = {
   compound_id?: string | null;
   /** The crop of the paper (GET /segments/{id}/image), shown beside the drawing. */
   cropUrl?: string;
+  /** The [nn] numbers of the other structures of the same molecule (duplicatesOf). */
+  sameAs?: number[];
 };

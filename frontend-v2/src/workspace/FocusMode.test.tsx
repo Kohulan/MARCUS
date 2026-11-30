@@ -212,6 +212,12 @@ describe("focus mode", () => {
     expect(page.closest<HTMLElement>(".zoompan__layer")!.style.width).toBe("150%");
   });
 
+  it("says when the structure is the same molecule as another card (curator test 2026-11-30)", async () => {
+    renderAt(paper([segment("s1", { inchikey: "K" }), segment("s2", { inchikey: "K" })]), "?s=s1&focus=1");
+    const region = await focusRegion();
+    expect(within(region).getByText("Same as [02]")).toBeInTheDocument();
+  });
+
   it("draws the box from bbox [x0, y0, x1, y1] scaled to the page image", async () => {
     renderAt(paper([segment("s1", { bbox: [248, 702, 1240, 1404] })]), "?s=s1&focus=1");
     const region = await focusRegion();

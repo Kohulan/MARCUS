@@ -27,8 +27,7 @@ export type PageMarker = {
 };
 
 /** Whether the page image can be shown: rendered, still to come, or failed with a reason. */
-export type PageImage =
-  { kind: "ready" } | { kind: "waiting" } | { kind: "failed"; reason: string };
+export type PageImage = { kind: "ready" } | { kind: "waiting" } | { kind: "failed"; reason: string };
 
 type Props = {
   paperId: string;
@@ -78,11 +77,7 @@ function PageWithBoxes({
   const base = api.pageImageUrl(paperId, page0);
   const src = attempt === 0 ? base : `${base}?attempt=${attempt}`;
   // The image's natural size, from its load (markers wait for it).
-  const [size, setSize] = useState<{
-    src: string;
-    w: number;
-    h: number;
-  } | null>(null);
+  const [size, setSize] = useState<{ src: string; w: number; h: number } | null>(null);
   const natural = size !== null && size.src === src ? size : null;
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
   const broken = failedSrc === src;
@@ -118,11 +113,7 @@ function PageWithBoxes({
               loading="lazy"
               decoding="async"
               onLoad={(e) =>
-                setSize({
-                  src,
-                  w: e.currentTarget.naturalWidth,
-                  h: e.currentTarget.naturalHeight,
-                })
+                setSize({ src, w: e.currentTarget.naturalWidth, h: e.currentTarget.naturalHeight })
               }
               onError={() => setFailedSrc(src)}
             />
@@ -152,15 +143,11 @@ function PageWithBoxes({
                     onBlur={() => onHover(null)}
                   >
                     {/* Both labels hang above the box: under it the paper prints its captions
-                      ("21a (R = OH)"), which the curator reads (curator test 2026-11-30). */}
+                        ("21a (R = OH)"), which the curator reads (curator test 2026-11-30). */}
                     <span className="pv-marker__labels" aria-hidden="true">
-                      <span className="pv-marker__tag">
-                        {m.read ? "+" : structureTag(m.n)}
-                      </span>
+                      <span className="pv-marker__tag">{m.read ? "+" : structureTag(m.n)}</span>
                       {m.rgroups.length > 0 && (
-                        <span className="pv-marker__rgroups">
-                          {rgroupTag(m.rgroups)}
-                        </span>
+                        <span className="pv-marker__rgroups">{rgroupTag(m.rgroups)}</span>
                       )}
                     </span>
                   </button>
@@ -181,11 +168,7 @@ function PageWithBoxes({
           ) : broken ? (
             <div className="pv-page__retry">
               <p className="pv-page__why">The page image could not be loaded</p>
-              <GlassButton
-                tint="clear"
-                size="sm"
-                onClick={() => setAttempt((a) => a + 1)}
-              >
+              <GlassButton tint="clear" size="sm" onClick={() => setAttempt((a) => a + 1)}>
                 Try again
               </GlassButton>
             </div>

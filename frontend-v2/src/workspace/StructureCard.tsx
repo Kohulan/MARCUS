@@ -38,6 +38,7 @@ import RgroupRows from "./RgroupRows";
 import RgroupTag from "./RgroupTag";
 import { rgroupTag } from "./rgroups";
 import StructureActions, { type StructureActionsProps } from "./StructureActions";
+import { sameAsText } from "./duplicates";
 import "./grid.css";
 
 // Depictions load only for cards near the viewport: one IntersectionObserver for the whole
@@ -96,6 +97,8 @@ export type StructureCardProps = {
   alsoOn?: string | null;
   /** A built structure (Markush Phase 3): "Built from [nn]" opens its scaffold; no Compare. */
   builtFrom?: { segmentId: string; n: number } | null;
+  /** The [nn] numbers of the other cards that are the same molecule ("Same as [nn]"). */
+  sameAs?: number[];
   /** Ticked for a bulk action; the grid's cards only. */
   selected?: boolean;
   /** The focused segment (`?s=`). */
@@ -155,6 +158,7 @@ function StructureCard({
   onCoconut,
   coconutOpen = false,
   builtFrom = null,
+  sameAs = NO_NUMBERS,
   paperName = "structure",
   compact = false,
   linked = false,
@@ -334,6 +338,7 @@ function StructureCard({
           </p>
         )}
         {alsoOn !== null && <p className="card__also">{alsoOn}</p>}
+        {sameAs.length > 0 && <p className="card__reason">{sameAsText(sameAs)}</p>}
         {segment.compound_id && (segment.same_id_pages?.length ?? 0) > 0 && (
           <p className="card__reason">
             {sameIdText(segment.compound_id, segment.same_id_pages!)}
@@ -417,6 +422,8 @@ export function agreeTitle(segment: SegmentOut): string {
         : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]} agree`;
   return state === null ? what : `${what}. ${measuredText(state)}`;
 }
+
+const NO_NUMBERS: number[] = [];
 
 /** The flag of a crop that is not a clean drawing (SegmentOut.check_drawing). */
 export const CHECK_DRAWING = "Check this drawing";

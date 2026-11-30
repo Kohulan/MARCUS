@@ -37,6 +37,7 @@ import type {
   SubmitStructure,
 } from "./types";
 import "./coconut.css";
+import { sameAsText } from "../workspace/duplicates";
 
 export type SubmitFormProps = {
   /** The paper: its id keys the "already sent" record; title and DOI fill the form. */
@@ -90,6 +91,17 @@ function startFields(
   };
 }
 
+/** The structures of a molecule already listed before them (sameAs names a lower number that is
+ *  in the list): they start left out of the send. */
+function laterDuplicates(structures: SubmitStructure[]): Set<string> {
+  const listed = new Set(structures.map((s) => s.n));
+  return new Set(
+    structures
+      .filter((s) => (s.sameAs ?? []).some((n) => n < s.n && listed.has(n)))
+      .map((s) => s.segmentId),
+  );
+}
+
 function startRows(
   structures: SubmitStructure[],
   drafts: ReadonlyMap<string, SideDraft> | undefined,
@@ -132,7 +144,9 @@ export default function SubmitForm({
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
   // Removed from this send by the curator (still accepted in MARCUS): never sent, never
   // checked; "Put back" returns them with what was typed. `picked`: the ticked rows.
-  const [removed, setRemoved] = useState<Set<string>>(() => new Set());
+  // a later structure of a molecule already in the list starts left out (curator test
+  // 2026-11-30: duplicate warning); Put back sends it too
+  const [removed, setRemoved] = useState<Set<string>>(() => laterDuplicates(structures));
   const [picked, setPicked] = useState<Set<string>>(() => new Set());
   // What Remove and Put back did, said once (their buttons go or change under the focus).
   const [said, setSaid] = useState("");
@@ -469,6 +483,9 @@ export default function SubmitForm({
                       />
                       <span id={tagId}>{structureTag(s.n)}</span>
                       {s.compound_id ? <span className="coconut-row__id">{s.compound_id}</span> : null}
+                      {s.sameAs?.length ? (
+                        <span className="coconut-row__same">{sameAsText(s.sameAs)}</span>
+                      ) : null}
                     </span>
                     <StructureCell structure={s} name={row.name} />
                     <div className="coconut-row__fields">
@@ -593,6 +610,9 @@ export default function SubmitForm({
                       <span className="coconut-row__tag">{structureTag(s.n)}</span>
                       <span className="coconut-removed__name">
                         {rowOf(s.segmentId).name.trim() || s.smiles}
+                        {s.sameAs?.length ? (
+                          <span className="coconut-row__same">{` ${sameAsText(s.sameAs)}`}</span>
+                        ) : null}
                       </span>
                       <GlassButton
                         tint="clear"

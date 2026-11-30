@@ -38,6 +38,7 @@ import KeyHelp from "./KeyHelp";
 import { builtFromText } from "./built";
 import RgroupRows from "./RgroupRows";
 import SideForm from "./SideForm";
+import { sameAsText } from "./duplicates";
 import { ZoomPan } from "./ZoomPan";
 import { boxStyle } from "./pageBox";
 import { resultWord, rgroupNotice } from "./rgroups";
@@ -55,8 +56,7 @@ const ADVANCE_MS = 250;
 type Decision = "accepted" | "rejected"; // Undo (U) saves "unchecked" on its own
 
 /** A blank note is no note. */
-const noteOf = (text: string): string | null =>
-  text.trim() === "" ? null : text;
+const noteOf = (text: string): string | null => (text.trim() === "" ? null : text);
 
 export type FocusModeProps = {
   ws: Workspace;
@@ -71,12 +71,7 @@ export type FocusModeProps = {
  * predictions, a note and the decision, all from the keyboard (useReviewKeys). A or R
  * lands the stamp, then moves on to the next structure still to check.
  */
-export default function FocusMode({
-  ws,
-  rows,
-  segment,
-  onClose,
-}: FocusModeProps) {
+export default function FocusMode({ ws, rows, segment, onClose }: FocusModeProps) {
   const paper = ws.paper!;
   const { setSelection } = ws;
   const { save } = useSaveCuration(paper.id);
@@ -108,9 +103,7 @@ export default function FocusMode({
   // key per decision); a failed save takes it back. Leaving the structure ends it, so back on
   // a decided one the stamp is shown, not landed again. (Not cleared when the save answers:
   // that would cut the landing short while it still plays.)
-  const [landing, setLanding] = useState<{ id: string; n: number } | null>(
-    null,
-  );
+  const [landing, setLanding] = useState<{ id: string; n: number } | null>(null);
   const seq = useRef(0);
   const mine = landing !== null && landing.id === id ? landing : null;
   useEffect(() => {
@@ -152,8 +145,7 @@ export default function FocusMode({
    */
   const holdFocus = () => {
     const el = root.current;
-    if (el && !el.contains(document.activeElement))
-      el.focus({ preventScroll: true });
+    if (el && !el.contains(document.activeElement)) el.focus({ preventScroll: true });
   };
 
   const step = (by: -1 | 1) => {
@@ -229,9 +221,7 @@ export default function FocusMode({
 
   /** Drops this segment's draft once it is saved, unless it was typed on meanwhile. */
   const dropDraft = (segmentId: string, saved: string) =>
-    setDraft((d) =>
-      d !== null && d.id === segmentId && d.text === saved ? null : d,
-    );
+    setDraft((d) => (d !== null && d.id === segmentId && d.text === saved ? null : d));
 
   const saveNote = () => {
     const next = noteOf(text);
@@ -294,11 +284,7 @@ export default function FocusMode({
   const curation = segment.curation;
   const rejected = state === "rejected";
   // The text is asked for only for a structure with R-groups (it can be large).
-  const definitions = useDefinitionPages(
-    paper.id,
-    paper.status,
-    rgroups.length > 0,
-  );
+  const definitions = useDefinitionPages(paper.id, paper.status, rgroups.length > 0);
 
   return (
     <section
@@ -379,11 +365,7 @@ export default function FocusMode({
               )}
             </div>
             <figure className="fm-crop">
-              <Structure
-                src={api.segmentImageUrl(id)}
-                alt={`Crop ${tag}`}
-                crossed={rejected}
-              />
+              <Structure src={api.segmentImageUrl(id)} alt={`Crop ${tag}`} crossed={rejected} />
               <figcaption className="fm-crop__cap">Crop</figcaption>
             </figure>
           </div>
@@ -391,10 +373,9 @@ export default function FocusMode({
           <div className="fm-facts">
             {/* the compound as its grid card names it (curator test 2026-11-30) */}
             {segment.compound_id && (
-              <p className="fm-compound">
-                {compoundText(segment.compound_id, segment.compound_name)}
-              </p>
+              <p className="fm-compound">{compoundText(segment.compound_id, segment.compound_name)}</p>
             )}
+            {(row?.sameAs?.length ?? 0) > 0 && <p className="fm-reason">{sameAsText(row!.sameAs!)}</p>}
             {smiles !== null && <Smiles value={smiles} struck={rejected} />}
             {meta !== null && <p className="fm-meta">{meta}</p>}
             {rgroups.length > 0 && (
@@ -402,9 +383,7 @@ export default function FocusMode({
                 {rgroupNotice(rgroups, definitions?.has(segment.page) ?? false)}
               </p>
             )}
-            {state === "failed" && row?.reason && (
-              <p className="fm-reason">{sentence(row.reason)}</p>
-            )}
+            {state === "failed" && row?.reason && <p className="fm-reason">{sentence(row.reason)}</p>}
           </div>
 
           {/* The decision row right under the structure, above the fold. */}
@@ -443,10 +422,7 @@ export default function FocusMode({
               </GlassButton>
             )}
             {built && (
-              <GlassButton
-                tint="clear"
-                onClick={() => ws.openFocus(built.segmentId)}
-              >
+              <GlassButton tint="clear" onClick={() => ws.openFocus(built.segmentId)}>
                 {builtFromText(built.n)}
               </GlassButton>
             )}
@@ -464,10 +440,7 @@ export default function FocusMode({
           )}
 
           {segment.predictions.length > 0 && (
-            <SpecimenLabel
-              title="Engines"
-              rows={engineRows(segment.predictions)}
-            />
+            <SpecimenLabel title="Engines" rows={engineRows(segment.predictions)} />
           )}
 
           <label className="fm-note">
@@ -533,11 +506,7 @@ function engineRows(predictions: PredictionOut[]): [string, ReactNode][] {
       engineName(p.engine),
       <span className="fm-pred" key={p.id}>
         <code className="fm-pred__smiles">{p.smiles}</code>
-        <span
-          className={
-            p.valid ? "fm-pred__meta" : "fm-pred__meta fm-pred__meta--bad"
-          }
-        >
+        <span className={p.valid ? "fm-pred__meta" : "fm-pred__meta fm-pred__meta--bad"}>
           {`${resultWord(p)} · ${p.engine_version}`}
         </span>
       </span>,
@@ -569,11 +538,7 @@ function FocusPage({
   onPick: (segmentId: string) => void;
 }) {
   const src = api.pageImageUrl(paperId, segment.page);
-  const [size, setSize] = useState<{
-    src: string;
-    w: number;
-    h: number;
-  } | null>(null);
+  const [size, setSize] = useState<{ src: string; w: number; h: number } | null>(null);
   const natural = size !== null && size.src === src ? size : null;
   const [x0, y0, x1, y1] = segment.bbox;
 
@@ -582,11 +547,7 @@ function FocusPage({
     const byId = new Map(rows.map((r) => [r.segmentId, r]));
     return segments
       .filter((s) => s.page === segment.page)
-      .map((s) => ({
-        segment: s,
-        target: s.repeat_of ?? s.id,
-        row: byId.get(s.repeat_of ?? s.id),
-      }));
+      .map((s) => ({ segment: s, target: s.repeat_of ?? s.id, row: byId.get(s.repeat_of ?? s.id) }));
   }, [segments, rows, segment.page]);
 
   const box = (s: SegmentOut) => boxStyle(s.bbox, natural!.w, natural!.h);
@@ -596,9 +557,7 @@ function FocusPage({
     <div className="fm-page">
       <p className="fm-page__cap">
         <span aria-hidden="true">+</span>
-        <span>
-          {pages ? `${label} of ${pages} · 300 DPI` : `${label} · 300 DPI`}
-        </span>
+        <span>{pages ? `${label} of ${pages} · 300 DPI` : `${label} · 300 DPI`}</span>
         <span aria-hidden="true">+</span>
       </p>
       <ZoomPan label={label}>
@@ -609,11 +568,7 @@ function FocusPage({
             alt={label}
             decoding="async"
             onLoad={(e) =>
-              setSize({
-                src,
-                w: e.currentTarget.naturalWidth,
-                h: e.currentTarget.naturalHeight,
-              })
+              setSize({ src, w: e.currentTarget.naturalWidth, h: e.currentTarget.naturalHeight })
             }
           />
           {natural &&
@@ -623,12 +578,7 @@ function FocusPage({
               const t = structureTag(row?.n ?? 0);
               const cls = `fm-marker fm-marker--${state}${current ? " fm-marker--current" : ""}`;
               return current ? (
-                <span
-                  key={s.id}
-                  className={cls}
-                  style={box(s)}
-                  data-testid={`marker-${s.id}`}
-                >
+                <span key={s.id} className={cls} style={box(s)} data-testid={`marker-${s.id}`}>
                   <span className="fm-marker__tag">{t}</span>
                 </span>
               ) : (

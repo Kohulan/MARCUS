@@ -448,6 +448,24 @@ describe("batch rows show the compound ID and the crop (curator test 2026-11-30)
   });
 });
 
+describe("batch form: the same molecule twice (curator test 2026-11-30)", () => {
+  it("a later structure of the same molecule starts left out, tagged; it can be put back", () => {
+    sessionStorage.setItem(TOKEN_KEY, TOKEN);
+    renderForm([
+      { segmentId: "s1", n: 1, smiles: "CCO", name: "A", sameAs: [3] },
+      { segmentId: "s2", n: 2, smiles: "CCN", name: "B" },
+      { segmentId: "s3", n: 3, smiles: "OCC", name: "C", sameAs: [1] },
+    ]);
+    expect(within(row("01")).getByText("Same as [03]")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Name for structure 3")).toBeNull();
+    const removed = screen.getByRole("region", { name: "Removed from this send (1)" });
+    expect(within(removed).getByText("Same as [01]")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Send 2 to COCONUT" })).toBeInTheDocument();
+    fireEvent.click(within(removed).getByRole("button", { name: "Put back [03]" }));
+    expect(screen.getByLabelText("Name for structure 3")).toBeInTheDocument();
+  });
+});
+
 describe("CoconutLogin", () => {
   it("logs in and hands the token back; the password is not logged", async () => {
     const log = vi.spyOn(console, "log");

@@ -452,6 +452,13 @@
   min-width: 0;
 }
 
+/* "Same as [nn]": another structure of the list is the same molecule. */
+.coconut-row__same {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ink);
+}
+
 /* The compound ID printed by the drawing, beside the [nn] tag. */
 .coconut-row__id {
   color: var(--muted);
