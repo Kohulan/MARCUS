@@ -65,6 +65,11 @@ def _plain(text: str) -> str:
     return text
 
 
+def is_label(text: str) -> bool:
+    """`text` is an R-group label as it stands (as_label gives it back unchanged)."""
+    return as_label(text) == text
+
+
 def canonical(label: str) -> str:
     """One spelling of a label for comparing: R' and R′ alike, no spaces."""
     return "".join(_plain(label).split())
@@ -176,7 +181,7 @@ def index_error(index: object, pages: int) -> str | None:
         if not isinstance(found, list) or len(found) > MAX_PAGE_LABELS:
             return f"page label index: page {key} must have a list of labels"
         if len(set(found)) != len(found) or not all(
-            isinstance(lab, str) and as_label(lab) == lab for lab in found
+            isinstance(lab, str) and is_label(lab) for lab in found
         ):
             return f"page label index: page {key} must have distinct labels"
     return None

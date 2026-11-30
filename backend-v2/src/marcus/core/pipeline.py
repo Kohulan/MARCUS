@@ -73,7 +73,7 @@ from marcus.core.models import (
     Step,
 )
 from marcus.core.queues import queue_for
-from marcus.core.rgroup_labels import as_label
+from marcus.core.rgroup_labels import is_label
 from marcus.core.rgroups import ordered_labels
 from marcus.core.settings import fake_enabled, get_settings
 
@@ -567,8 +567,16 @@ def _check_rgroups_result(result: dict) -> None:
             raise BadResult(f"rgroups: {key!r} must be a non-empty string of at most "
                             f"{MAX_VERSION_CHARS} characters")  # fmt: skip
     labels = result.get("labels")
-    error = rgroup_extraction.labels_error(labels) or rgroup_extraction.rows_error(
-        result.get("rows"), labels
+    # labels only the drawing's captions name (curator test 2026-11-30): R-group labels the
+    # model was not asked for; the rows' groups are over both, in label order
+    captions = result.get("caption_labels", [])
+    if not isinstance(captions, list) or not all(_is_text(lab) and is_label(lab) for lab in captions):
+        raise BadResult("rgroups: 'caption_labels' must be a list of R-group labels")
+    error = rgroup_extraction.labels_error(labels)
+    if not error and set(captions) & set(labels):
+        error = "a caption label was asked for"
+    error = error or rgroup_extraction.rows_error(
+        result.get("rows"), ordered_labels([*labels, *captions])
     )
     if error:
         raise BadResult(f"rgroups: {error}")
@@ -576,12 +584,6 @@ def _check_rgroups_result(result: dict) -> None:
         raise BadResult("rgroups: 'truncated' must be a bool")
     if not _is_int(result.get("ms")):
         raise BadResult("rgroups: 'ms' must be a non-negative int")
-    # labels only the drawing's captions name: some of `labels`, each an R-group label
-    captions = result.get("caption_labels", [])
-    if not isinstance(captions, list) or not all(_is_text(lab) for lab in captions):
-        raise BadResult("rgroups: 'caption_labels' must be a list of strings")
-    if not set(captions) <= set(labels) or not all(as_label(lab) == lab for lab in captions):
-        raise BadResult("rgroups: a caption label is no R-group label of the result")
 
 
 def _check_nothing(result: dict) -> None:
@@ -932,19 +934,16 @@ def _after_rgroups(session: Session, paper: Paper, step: Step, result: dict) -> 
         return []  # the prediction is gone: nothing to store
     row, asked = found
     mine, others = drawing_labels(session, step.segment_id, asked)
-    # labels only the drawing's captions name ("22c (R1 = OCH3, R² = H)" where the engines
-    # misread R1; curator test 2026-11-30; shape checked in _check_rgroups_result): never one
-    # the readings have (that one was asked for, and is checked as such), and the labels
-    # stay in label order
     readings = ordered_labels([*mine, *others])
-    from_captions = set(result.get("caption_labels", []))
-    if from_captions & set(readings) or result["labels"] != ordered_labels(result["labels"]):
-        raise BadResult("rgroups: the caption labels are not in place")
-    asked_for = [lab for lab in result["labels"] if lab not in from_captions]
-    if not _ordered_subset(asked_for, readings):
+    if not _ordered_subset(result["labels"], readings):
         raise BadResult("rgroups: the result is for other labels than were asked for")
+    # labels only the drawing's captions name ("22c (R1 = OCH3, R² = H)" where the engines
+    # misread R1): never one a reading has (that one is asked for); stored with the others
+    captions = result.get("caption_labels", [])
+    if set(captions) & set(readings):
+        raise BadResult("rgroups: a caption label is one the readings have")
     now = _now()
-    row.labels = result["labels"]
+    row.labels = ordered_labels([*result["labels"], *captions])
     row.status = "done"
     row.error = None
     row.rows = result["rows"]

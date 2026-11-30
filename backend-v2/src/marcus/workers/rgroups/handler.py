@@ -136,11 +136,13 @@ def read_scaffold(
             log.info("paper %s page %d: %d of %d rows are another series's (own: %s)",
                      paper_id, page, len(rows) - len(kept), len(rows), sorted(own))  # fmt: skip
         rows = kept
-    asked = list(labels)
+    # the labels asked for, and apart those only the captions name; the rows' groups are over
+    # both, in label order (the pipeline stores them so)
+    columns = labels
     if captions:
-        rows, labels = with_captions(rows, labels, captions)
+        rows, columns = with_captions(rows, labels, captions)
     return {
-        "caption_labels": [lab for lab in labels if lab not in asked],
+        "caption_labels": [lab for lab in columns if lab not in labels],
         "model": reader.model,
         "model_version": reader.version,
         "labels": labels,
