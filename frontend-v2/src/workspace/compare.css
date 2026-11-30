@@ -224,6 +224,14 @@
   padding-bottom: 14px;
 }
 
+/* Use this one and Edit and use: side by side, or one over the other in a narrow column,
+   with room between them either way. */
+.cmp-table__picks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
 /* Similarity and actions. */
 .cmp__foot {
   display: grid;

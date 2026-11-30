@@ -121,9 +121,12 @@
   overflow-x: clip; /* clip, not hidden: hidden would make a scroll box and break sticky */
 }
 
+/* A card is at least 320 px: its four decision buttons (Accept, Reject, Compare, More: about
+   305 px with their gaps) then stay one row at every width (1024 px: 3 cards, 1440: 4,
+   1920: 5). */
 .rg-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
   margin-right: -1px;
 }
 
@@ -362,7 +365,7 @@
 .card__actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 5px;
   margin-top: 4px;
 }
 

@@ -331,7 +331,7 @@ export default function Compare({
               {rows.map((r) => (
                 <td key={r.engine} className="cmp-table__use">
                   {r.prediction && drawable(r.prediction) && (
-                    <>
+                    <div className="cmp-table__picks">
                       <GlassButton
                         tint="green"
                         size="sm"
@@ -350,7 +350,7 @@ export default function Compare({
                           Edit and use
                         </GlassButton>
                       )}
-                    </>
+                    </div>
                   )}
                 </td>
               ))}

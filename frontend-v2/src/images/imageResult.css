@@ -62,10 +62,12 @@
   background-color: var(--paper);
 }
 
-/* A narrow column: the actions as a list, one pill per line. */
+/* A narrow column: the actions as a list, one pill per line, all one width (no ragged
+   edge). */
 .ir-cell--actions .structure-actions__row {
   flex-direction: column;
-  align-items: flex-start;
+  align-items: stretch;
+  max-width: 260px;
 }
 
 /* The uploaded image: on white, never cropped. */

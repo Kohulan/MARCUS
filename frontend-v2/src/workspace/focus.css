@@ -141,7 +141,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(120px, 34%);
   gap: 14px;
-  align-items: start;
+  align-items: stretch; /* the crop as tall as the drawing beside it: no void under it */
 }
 
 .fm-drawing {
@@ -151,12 +151,20 @@
   border: 1px solid var(--hair);
 }
 
+/* In the drawing's corner, at a size that leaves the structure being judged clear (the large
+   stamp covered much of it below 1920 px). */
 .fm-stamp {
   position: absolute;
   z-index: 1; /* over the Rejected strike */
-  right: 14px;
-  bottom: 14px;
+  right: 6px;
+  bottom: 6px;
   pointer-events: none;
+}
+
+.fm-stamp .stamp--lg {
+  width: 96px;
+  height: 96px;
+  font-size: 13px;
 }
 
 .fm-stamp .stamp--charcoal {
@@ -171,7 +179,8 @@
 }
 
 .fm-crop .structure {
-  height: clamp(110px, 17vh, 180px);
+  flex: 1;
+  min-height: 110px;
   padding: 6px;
   border: 1px solid var(--hair);
   background-color: var(--paper);
@@ -292,7 +301,13 @@
 
 /* The page and its boxes ----------------------------------------------------- */
 
+/* One centred track as wide as the page image: the caption's corner marks, the page and the
+   bbox line share its edges (they stood at three different left edges from 1440 px). */
 .fm-page {
+  display: grid;
+  grid-template-columns: minmax(0, max-content);
+  justify-content: center;
+  align-content: start;
   min-width: 0;
   padding: 14px 24px 20px;
   border-left: 1px solid var(--line);
@@ -324,12 +339,14 @@
   box-shadow: 0 1px 0 var(--hair);
 }
 
+/* The bar (54), the panel's padding (34), the caption (28) and the bbox line (30) under it:
+   the whole page and its bbox line fit the window. */
 .fm-page__img {
   display: block;
   width: auto;
   max-width: 100%;
   height: auto;
-  max-height: calc(100vh - 120px);
+  max-height: calc(100vh - 168px);
 }
 
 .fm-marker {
@@ -548,4 +565,16 @@ button.fm-marker:focus-visible {
   margin: 0;
   font-size: 14px;
   color: var(--text-2);
+}
+
+/* At the tool's narrow widths (1024-1279 px) the structure side takes a little more room and
+   less padding, so the four decision buttons (Accept, Reject, Edit, Compare) stay one row. */
+@media (max-width: 1279px) {
+  .fm-body {
+    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  }
+
+  .fm-main {
+    padding: 16px 16px 20px;
+  }
 }

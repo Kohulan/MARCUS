@@ -731,7 +731,8 @@ describe("status bar", () => {
       steps: [...before, step({ kind: "annotate", page: null, status: "running" })],
     });
     const status = await screen.findByRole("region", { name: "Status" });
-    expect(await within(status).findByText("Done")).toBeInTheDocument();
+    // the state at the counts row's end; the status band shows no bar and no annotation
+    expect(await findState("Done")).toBeInTheDocument();
     expect(within(status).queryByText("Annotating…")).toBeNull();
     expect(within(status).queryByRole("progressbar")).toBeNull();
   });
@@ -797,12 +798,30 @@ describe("status bar", () => {
     expect(await screen.findByText("Live updates paused, checking every 2 s")).toBeInTheDocument();
   });
 
-  it("shows the paper state word", async () => {
+  it("shows the paper state word at the end of the counts row (layout review 2026-11-30)", async () => {
     renderWorkspace({ paper: paper({ status: "processing" }) });
-    const bar = await screen.findByRole("region", { name: "Status" });
-    expect(within(bar).getByText("Reading…")).toBeInTheDocument();
+    const state = await findState("Reading…");
+    expect(state.closest(".ws-tools")).not.toBeNull();
+  });
+
+  it("a done paper with nothing else to say has no status line", async () => {
+    renderWorkspace({ paper: paper({ status: "done" }) });
+    await findState("Done");
+    const status = await screen.findByRole("region", { name: "Status" });
+    expect(status.querySelector(".ws-status__line")).toBeNull();
   });
 });
+
+/** The paper's state word in the counts row (PaperState). */
+async function findState(word: string): Promise<HTMLElement> {
+  return await waitFor(() => {
+    const el = [...document.querySelectorAll<HTMLElement>(".ws-state *")].find(
+      (e) => e.textContent?.trim() === word,
+    );
+    if (!el) throw new Error(`no state "${word}"`);
+    return el;
+  });
+}
 
 describe("gone paper", () => {
   it("a 404 renders the one gone page and never opens a live stream", async () => {

@@ -52,7 +52,7 @@
   align-items: flex-start;
   justify-content: center;
   min-height: 232px;
-  padding: 36px 40px 34px;
+  padding: 36px 24px 34px; /* its text on the sheet's content edge, as the lists below */
   transition: background-color 160ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
@@ -329,9 +329,11 @@
   border-top: 1px solid var(--line);
 }
 
+/* The actions column has one width in every row (Open + Delete), so the expiry lines up
+   between the papers and the images (an image row has Open only). */
 .item {
   display: grid;
-  grid-template-columns: 136px minmax(0, 1fr) 160px auto;
+  grid-template-columns: 136px minmax(0, 1fr) 160px 168px;
   align-items: center;
   column-gap: 24px;
   padding: 16px 0;

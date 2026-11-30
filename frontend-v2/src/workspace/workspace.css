@@ -190,6 +190,12 @@
   background-color: var(--paper);
 }
 
+/* The paper's state, at the row's far end (it had a band of its own). */
+.ws-state {
+  flex: none;
+  margin-left: auto;
+}
+
 /* A segmented control: two square-cornered cells with the control edge; the pressed one is
    filled green (state by fill and by aria-pressed, read out by screen readers). */
 /* Review | Paper: ui/SegmentedControl (segmented.css), the porcelain pill with a green knob. */
