@@ -197,23 +197,61 @@ def _tokens_before(text: str, lo: int, p: int) -> list[str]:
 
 def _clean(token: str) -> str:
     """A token without the sentence's punctuation around it: leading quotes and commas, an
-    opening bracket the token never closes, a trailing comma."""
-    token = token.lstrip(_LEAD)
-    while token[:1] in _PAIRS and token.count(token[0]) > token.count(_PAIRS[token[0]]):
-        token = token[1:].lstrip(_LEAD)
-    return token.rstrip(_TRAIL)
+    opening bracket the token never closes, a trailing comma. Linear in the token (each
+    bracket kind counted once): a PDF controls the text, "((((…" included."""
+    unclosed = {o: token.count(o) - token.count(c) for o, c in _PAIRS.items()}
+    i = 0
+    while i < len(token):
+        ch = token[i]
+        if ch in _LEAD:
+            i += 1
+        elif ch in _PAIRS and unclosed[ch] > 0:
+            unclosed[ch] -= 1
+            i += 1
+        else:
+            break
+    return token[i:].rstrip(_TRAIL)
+
+
+def _no_sentence_word(token: str) -> bool:
+    """A letter, no stop word, not the end of a sentence ("research."), no markup."""
+    if not _ASCII_LETTER.search(token) or token in _STOP or token.lower() in _STOP:
+        return False
+    return not (token.endswith(_SENTENCE_END) or _NOT_IN_NAMES.search(token))
 
 
 def _wordlike(token: str) -> bool:
-    """A token that can be (part of) a name: a letter, no stop word, not the end of a sentence
-    ("research."), not a bracketed aside ("(CT)", "C9-C10)"), not a group ("-OAc"), no markup."""
-    if not _ASCII_LETTER.search(token) or token in _STOP or token.lower() in _STOP:
+    """A token that can be (part of) a name: _no_sentence_word, and not a bracketed aside
+    ("(CT)", "C9-C10)"), not a group ("-OAc"), not an atom number ("C-22")."""
+    if not _no_sentence_word(token) or token.startswith("-"):
         return False
-    if token.endswith(_SENTENCE_END) or token.startswith("-") or _NOT_IN_NAMES.search(token):
-        return False
-    if _ATOM_NUMBER.fullmatch(token) or _aside(token):
-        return False
-    return _balanced(token)
+    return not (_ATOM_NUMBER.fullmatch(token) or _aside(token)) and _balanced(token)
+
+
+_LOCANTS = re.compile(r"[\d,′'″()\[\]αβ+\-]+-")  # "2,6-", "3′,5′-", "(2S)-"
+# a hyphen at a line end after these is the name's own ("tert- butyl"), as after one letter
+# ("N- methyl"); after any other letters it is the PDF's word break ("genis- tein")
+_PREFIXES = {"tert", "sec", "cis", "trans", "endo", "exo", "syn", "anti", "meso", "erythro", "threo"}
+_LETTERS_AT_END = re.compile(r"[A-Za-z]+$")
+
+
+def _name_piece(token: str) -> bool:
+    """A piece a name may start with before a hyphen at a line end: locants only ("2,6-") or
+    letters that are no sentence word ("N-(2-hydroxy-", unbalanced is fine here)."""
+    return bool(_LOCANTS.fullmatch(token)) or _no_sentence_word(token)
+
+
+def _joined(before: str, after: str) -> str:
+    """Two pieces of a name broken at a line end. A hyphen between two lowercase letters is
+    the PDF's word break and goes ("2-hydroxy- ethyl" -> "2-hydroxyethyl", "genis- tein" ->
+    "genistein"), unless it follows one letter or a prefix that takes one ("N-", "tert-"); one
+    beside a capital is the name's own ("HO- THF", "retro- SNF4435D")."""
+    if before.endswith("-") and after[:1].islower():
+        run = _LETTERS_AT_END.search(before[:-1])
+        word = run.group() if run else ""
+        if len(word) > 1 and word.islower() and word not in _PREFIXES:
+            return before[:-1] + after
+    return before + after
 
 
 def _balanced(token: str) -> bool:
@@ -239,14 +277,18 @@ def name_before(text: str, lo: int, p: int) -> str | None:
     tokens = _tokens_before(text, lo, p)
     if not tokens:
         return None
-    # a name the PDF broke over a line ("1,2- dihydropyridine-3-carboxamide)"): its pieces
-    # until the brackets balance (a chemical name has no spaces)
+    # One walk back over the pieces of a name the PDF broke: while the brackets do not balance
+    # ("1,2- dihydropyridin-3-yl)acetamide"), or the piece before ends in a hyphen at a line
+    # end ("3′,5′- diprenylisoflavone", "2,6- dimethoxyphenol", "N-(2-hydroxy- ethyl)-4-
+    # methylbenzamide": both kinds in one name).
     last, used = _clean(tokens[0]), 1
-    while not _balanced(last) and used < len(tokens):
-        last, used = _clean(tokens[used]) + last, used + 1
-    # broken after a hyphen at a line end ("4′,7-dihydroxy-3′,5′- diprenylisoflavone")
-    while used < len(tokens) and tokens[used].endswith("-") and _wordlike(_clean(tokens[used])):
-        last, used = _clean(tokens[used]) + last, used + 1
+    while used < len(tokens):
+        if _balanced(last) and not tokens[used].endswith("-"):
+            break  # the common case: no cleaning of a token that is not taken
+        before = _clean(tokens[used])
+        if _balanced(last) and not _name_piece(before):
+            break
+        last, used = _joined(before, last), used + 1
     words = [last]
     if _SUFFIX.fullmatch(words[0]):  # "salsubstolin A": the suffix needs its word
         if used == len(tokens) or not _wordlike(head := _clean(tokens[used])):
@@ -283,7 +325,8 @@ def names(doc: dict) -> dict[str, str]:
 
 def _most_written(counts: Counter) -> str:
     """The name written most often; spellings that differ only in hyphens count as one, written
-    with the most hyphens (Docling drops a hyphen, "8prenyldaidzein", never adds one)."""
+    with the most hyphens (Docling drops one: "8prenyldaidzein" for 8-prenyldaidzein; a word
+    break's hyphen never gets here, _joined drops it)."""
     groups: dict[str, list[str]] = defaultdict(list)
     for name in counts:
         groups[name.replace("-", "").lower()].append(name)

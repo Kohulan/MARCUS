@@ -187,6 +187,15 @@ def test_a_page_without_crops():
         # Docling dropped a hyphen in one mention: the spelling with it is the name
         ("inhibitor, 8prenyldaidzein (28) and 8-prenyldaidzein (28)", {"28": "8-prenyldaidzein"}),
         ("8prenyldaidzein (28), 8prenyldaidzein (28), 8-prenyldaidzein (28)", {"28": "8-prenyldaidzein"}),
+        # code review 2026-11-30: a word broken between letters never outvotes the majority;
+        # a locant-only piece and both kinds of break in one name are joined
+        ("genistein (5) a genistein (5) b genistein (5) c genis- tein (5)", {"5": "genistein"}),
+        ("gave 2,6- dimethoxyphenol (3)", {"3": "2,6-dimethoxyphenol"}),
+        ("and N-(2-hydroxy- ethyl)-4- methylbenzamide (7)", {"7": "N-(2-hydroxyethyl)-4-methylbenzamide"}),
+        # a hyphen at a line end after one letter or a prefix is the name's own
+        ("gave N- methylpyrrolidine (8)", {"8": "N-methylpyrrolidine"}),
+        ("gave 4-tert- butylphenol (9)", {"9": "4-tert-butylphenol"}),
+        ("and HO- THF (10)", {"10": "HO-THF"}),  # beside a capital: the name's own
         # not names
         ("compound (2)", {}),
         ("alpha  (2)", {}),  # two spaces: no name
@@ -216,6 +225,14 @@ def test_names_of_short_texts(text, expected):
     ],
 )
 def test_names_take_linear_time_on_long_words(text):
+    started = time.perf_counter()
+    compound_ids.names({"texts": [{"text": text}]})
+    assert time.perf_counter() - started < 1.0
+
+
+@pytest.mark.parametrize("text", ["(" * 80_000 + " abc (1)", "(" * 80_000 + " acid (1)"])
+def test_names_take_linear_time_on_opening_brackets(text):
+    """Simplify review 2026-11-30: cleaning a token of opening brackets was quadratic."""
     started = time.perf_counter()
     compound_ids.names({"texts": [{"text": text}]})
     assert time.perf_counter() - started < 1.0

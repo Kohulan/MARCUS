@@ -25,7 +25,8 @@ import re
 from collections.abc import Sequence
 
 from marcus.core.compound_ids import id_boxes, read_ids, text_boxes
-from marcus.core.rgroup_labels import as_label, canonical
+from marcus.core.rgroup_labels import canonical, is_label
+from marcus.core.rgroups import ordered_labels
 
 BELOW_PX = 160  # how far below the drawing its series label may start (page pixels)
 RIGHT_PX = 160  # how far to the right of the drawing its legend may start (page pixels)
@@ -191,7 +192,7 @@ def _assignments(body: str) -> dict[str, str]:
             return {}
         value = _caption_value(sides[-1])
         labels = [canonical(s) for s in sides[:-1]]
-        if not value or not all(as_label(lab) == lab for lab in labels):
+        if not value or not all(is_label(lab) for lab in labels):
             return {}
         for lab in labels:
             groups[lab] = value
@@ -234,13 +235,12 @@ def with_captions(
     rows: list[dict], labels: list[str], captions: dict[str, dict[str, str]]
 ) -> tuple[list[dict], list[str]]:
     """The rows with the captions' values over the model's (same compound), the captions'
-    compounds the model missed after them, and the labels with those only captions name. A
-    caption label takes the spelling of the asked label it equals (canonical)."""
+    compounds the model missed after them, and the labels with those only captions name, in
+    label order. A caption label takes the spelling of the asked label it equals (canonical)."""
     spelled = {canonical(lab): lab for lab in labels}
     caps = {c: {spelled.get(canonical(k), k): v for k, v in g.items()} for c, g in captions.items()}
-    all_labels = list(labels)
-    for groups in caps.values():
-        all_labels += [k for k in groups if k not in all_labels]
+    # the table's columns in label order (R1 before R2), each once
+    all_labels = ordered_labels([*labels, *(k for groups in caps.values() for k in groups)])
     blank = dict.fromkeys(all_labels, "")
     out, seen = [], set()
     for row in rows:

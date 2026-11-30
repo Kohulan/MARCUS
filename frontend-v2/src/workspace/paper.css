@@ -22,10 +22,12 @@
 
 /* COCONUT side form open (owner decisions 2026-11-25 and 2026-11-26): from 1600 px the three
    columns move left and the form takes a fourth column at full width; below that the columns
-   keep their widths and the form is a drawer over the right side (no squeezed columns). */
-.pv--side {
-  grid-template-columns:
-    minmax(320px, 1.1fr) minmax(280px, 1fr) minmax(330px, 400px) minmax(380px, 440px);
+   are .pv's own (no squeezed columns) and the form is a drawer over the right side. */
+@media (min-width: 1600px) {
+  .pv--side {
+    grid-template-columns:
+      minmax(320px, 1.1fr) minmax(280px, 1fr) minmax(330px, 400px) minmax(380px, 440px);
+  }
 }
 
 /* Below 1280 px the structure list keeps its compact cards at 330 px and leaves the text
@@ -37,10 +39,6 @@
 }
 
 @media (max-width: 1599px) {
-  .pv--side {
-    grid-template-columns: minmax(300px, 1.1fr) minmax(280px, 1fr) minmax(330px, 400px);
-  }
-
   .pv--side .coconut-side {
     position: fixed;
     inset: 0 0 0 auto;
@@ -603,18 +601,6 @@
   border-top: 1px solid var(--hair);
 }
 
-/* A narrow text column (1024 px wide windows): the field's name over its values, never
-   clipped by them. */
-@container (max-width: 400px) {
-  .pv-ann__row {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .pv-ann__key {
-    padding-top: 0;
-  }
-}
-
 .pv-ann__row:first-child {
   border-top: 0;
 }
@@ -630,6 +616,18 @@
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--muted);
+}
+
+/* A narrow text column (1024 px wide windows): the field's name over its values, never
+   clipped by them. */
+@container (max-width: 400px) {
+  .pv-ann__row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .pv-ann__key {
+    padding-top: 0;
+  }
 }
 
 .pv-ann__values {

@@ -262,7 +262,7 @@ def test_each_page5_drawing_of_the_jnp_paper_gets_its_own_captions():
 def test_with_captions_overrides_adds_and_spells_labels_as_asked():
     rows = [{"compound": "22c", "groups": {"R²": "OH"}}, {"compound": "9", "groups": {"R²": "Me"}}]
     out, labels = with_captions(rows, ["R²"], {"22c": {"R1": "OCH3", "R2": "H"}, "22e": {"R2": "OCH3"}})
-    assert labels == ["R²", "R1"]
+    assert labels == ["R1", "R²"]  # label order
     assert out == [
         {"compound": "22c", "groups": {"R²": "H", "R1": "OCH3"}},
         {"compound": "9", "groups": {"R²": "Me", "R1": ""}},

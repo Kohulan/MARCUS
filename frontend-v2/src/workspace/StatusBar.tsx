@@ -26,12 +26,6 @@ type Props = {
   live: ReturnType<typeof useLiveEvents>;
 };
 
-/**
- * The status bar both views share: the paper's state word, the reading progress bar (its
- * stages, and its place in the queue until the read starts; or the one line of a PDF that
- * could not be read), the live note,
- * then one hatched line per failed page with its reason and a retry.
- */
 /** The paper's state (Done, Reading…, Failed, Choose), at the end of the counts row. */
 export function PaperState({ paper }: { paper: PaperDetail }) {
   return (
@@ -45,6 +39,12 @@ export function PaperState({ paper }: { paper: PaperDetail }) {
   );
 }
 
+/**
+ * The status bar both views share, when it has something to say: the reading progress bar
+ * (its stages, and its place in the queue until the read starts; or the one line of a PDF
+ * that could not be read), the live note, then one hatched line per failed page with its
+ * reason and a retry. The paper's state word is PaperState, in the counts row.
+ */
 export default function StatusBar({ paper, steps, live }: Props) {
   const client = useQueryClient();
   const toast = useToast();
@@ -115,12 +115,19 @@ export default function StatusBar({ paper, steps, live }: Props) {
     }
   }
 
+  // The paper's state sits in the counts row (PaperState); the line only when it has
+  // something to say: a problem, the reading progress, paused live updates (layout review
+  // 2026-11-30: a band holding only "Done" pushed the cards down). With nothing to say the
+  // bar has no rule and is no landmark; its live region stays, so a page that fails later is
+  // still announced.
+  const line = checkFailure !== null || shown !== null || live.mode === "polling";
+  const quiet = !line && failedPages.length === 0;
   return (
-    <section className="ws-status" aria-label="Status">
-      {/* The paper's state sits in the counts row (PaperState); this line only when it has
-          something to say: a problem, the reading progress, paused live updates (layout
-          review 2026-11-30: a band holding only "Done" pushed the cards down). */}
-      {(checkFailure !== null || shown !== null || live.mode === "polling") && (
+    <section
+      className={quiet ? "ws-status ws-status--quiet" : "ws-status"}
+      aria-label={quiet ? undefined : "Status"}
+    >
+      {line && (
       <div className="ws-status__line">
         {checkFailure !== null && (
           <p className="ws-status__cell ws-status__problem hatch">

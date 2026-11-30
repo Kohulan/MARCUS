@@ -558,22 +558,20 @@
   user-select: all;
 }
 
-.coconut-row__structure .coconut-row__smiles {
-  max-width: 100%;
-  font-size: 12px;
-}
+
 
 .coconut-row--out .coconut-row__drawing {
   opacity: 0.55;
 }
 
+/* The SMILES that is sent, whole, under its drawing: wrapped, never cut (code review
+   2026-11-30: the curator reads what goes to COCONUT). */
 .coconut-row__smiles {
-  overflow: hidden;
+  max-width: 100%;
   font-family: var(--font-mono);
-  font-size: 13px;
+  font-size: 12px;
   color: var(--text-2);
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
 }
 
 .coconut-row__state {
@@ -755,7 +753,7 @@
   overflow-wrap: anywhere;
 }
 
-/* Down to the tool's 1024 px minimum: a narrower paper cell and name column keep the SMILES. */
+/* Down to the tool's 1024 px minimum: a narrower paper cell and structure column. */
 @media (max-width: 1279px) {
   .coconut__columns {
     grid-template-columns: 320px minmax(0, 1fr);

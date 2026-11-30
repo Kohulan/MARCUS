@@ -211,7 +211,13 @@ def test_a_failed_run_keeps_earlier_rows_and_says_why(db_session):
         result(ms=-1),
         result(labels=["R1", "X"], rows=[]),  # other labels than were asked for
         result(labels=["R2", "R1"], rows=[]),  # not in the asked order
-        result(labels=["R1", "R2", "word"], rows=[], caption_labels=["word"]),  # no R label
+        result(rows=[], caption_labels=["word"]),  # no R-group label
+        # code review 2026-11-30: a bad shape, a label also asked for, and rows not over the
+        # labels in label order are refused, never a crash
+        result(rows=[], caption_labels=5),
+        result(rows=[], caption_labels=[1]),
+        result(rows=[], caption_labels=["R1"]),  # R1 was asked for
+        result(rows=[{"compound": "1", "groups": {"R1": "H", "R2": "H"}}], caption_labels=["R3"]),
     ],
 )
 def test_a_malformed_result_is_refused_before_anything_changes(db_session, bad):
@@ -237,7 +243,7 @@ def test_labels_only_the_captions_name_are_kept(db_session):
     run(s, step)
     s.commit()
     rows = [{"compound": "22c", "groups": {"R1": "OCH3", "R2": "H", "R3": "OH"}}]
-    complete_step(s, step.id, result(labels=["R1", "R2", "R3"], rows=rows, caption_labels=["R3"]))
+    complete_step(s, step.id, result(labels=["R1", "R2"], rows=rows, caption_labels=["R3"]))
     s.commit()
     row = row_of(s, scaffold)
     assert row.status == "done" and row.labels == ["R1", "R2", "R3"] and row.rows == rows

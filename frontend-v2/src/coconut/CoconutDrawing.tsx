@@ -103,7 +103,7 @@ export function StructureCell({ structure, name }: { structure: SubmitStructure;
         name={name ?? structure.name}
         smiles={structure.smiles}
       />
-      <code className="coconut-row__smiles" title={structure.smiles}>
+      <code className="coconut-row__smiles">
         {structure.smiles}
       </code>
     </div>

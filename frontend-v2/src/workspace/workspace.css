@@ -272,6 +272,11 @@
   background-color: var(--paper);
 }
 
+/* nothing to say: no second rule under the counts row */
+.ws-status--quiet {
+  border-bottom: 0;
+}
+
 .ws-status__line {
   display: flex;
   flex-wrap: wrap;
