@@ -89,7 +89,9 @@ async def test_new_box_is_a_structure_the_engines_read(app, async_db_session):
     seg = uuid.UUID(body["id"])
     row = await db.scalar(_fresh(select(Segment).where(Segment.id == seg)))
     crop = storage.segment_crop_path(seeded.paper_id, row.image_sha256)
-    assert Image.open(crop).size == (200, 200)
+    with Image.open(crop) as img:
+        size = img.size
+    assert size == (200, 200)
     drawn = await db.get(DrawnSegment, seg)
     assert drawn is not None
     cur = await db.scalar(_fresh(select(Curation).where(Curation.segment_id == seg)))
