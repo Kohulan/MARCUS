@@ -227,6 +227,20 @@ describe("focus mode", () => {
     expect(within(region).getByRole("button", { name: "Natural [01]" })).toHaveAttribute("aria-pressed", "true");
   });
 
+  it("the page has the box tool: Box, and Redraw for an undecided structure (curator test 2026-11-30)", async () => {
+    renderAt(paper([segment("s1"), segment("s2", { curation: curation({ status: "accepted" }) })]), "?s=s1&focus=1");
+    const region = await focusRegion();
+    const page = within(region).getByRole("img", { name: "Page 1" });
+    Object.defineProperty(page, "naturalWidth", { value: 2480 });
+    Object.defineProperty(page, "naturalHeight", { value: 3510 });
+    fireEvent.load(page);
+    expect(within(region).getByRole("button", { name: "Box, Page 1" })).toBeEnabled();
+    expect(within(region).getByRole("button", { name: "Redraw, Page 1" })).toBeInTheDocument();
+    press("ArrowRight");
+    await waitFor(() => expect(within(region).getByText("[02] · Page 1")).toBeInTheDocument());
+    expect(within(region).queryByRole("button", { name: "Redraw, Page 1" })).toBeNull();
+  });
+
   it("draws the box from bbox [x0, y0, x1, y1] scaled to the page image", async () => {
     renderAt(paper([segment("s1", { bbox: [248, 702, 1240, 1404] })]), "?s=s1&focus=1");
     const region = await focusRegion();

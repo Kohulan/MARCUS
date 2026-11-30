@@ -6,6 +6,7 @@ import { structureTag } from "../ui/tag";
 import type { CardState } from "./cardState";
 import { boxStyle } from "./pageBox";
 import { rgroupTag } from "./rgroups";
+import { type Bbox, BoxTools, DrawLayer, type SelectedBox } from "./BoxTool";
 import { ZoomPan } from "./ZoomPan";
 
 export type PageMarker = {
@@ -49,6 +50,12 @@ type Props = {
   isMain: boolean;
   /** Marks this page as the main figure, or clears the mark when it is; null: no button. */
   onMark: ((page0: number) => void) | null;
+  /** The box tool (curator test 2026-11-30): a new box on this page; absent: no tool. */
+  onNewBox?: ((page0: number, bbox: Bbox) => void) | undefined;
+  /** The selected structure's box, when it is on this page (Redraw, Delete box). */
+  selectedBox?: SelectedBox | null | undefined;
+  onRedrawBox?: ((segmentId: string, bbox: Bbox) => void) | undefined;
+  onDeleteBox?: ((segmentId: string) => void) | undefined;
 };
 
 /**
@@ -70,6 +77,10 @@ function PageWithBoxes({
   onHover,
   isMain,
   onMark,
+  onNewBox,
+  selectedBox = null,
+  onRedrawBox,
+  onDeleteBox,
 }: Props) {
   const label = `Page ${page0 + 1}`;
   // "Try again" after a failed load asks afresh (a new URL, so the browser loads it again).
@@ -82,6 +93,24 @@ function PageWithBoxes({
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
   const broken = failedSrc === src;
   const ready = imageKind === "ready" && !broken;
+  // the box tool: drawing a new box, or the selected structure's again
+  const [drawing, setDrawing] = useState<"new" | "redraw" | null>(null);
+  const toggle = (mode: "new" | "redraw") => setDrawing((d) => (d === mode ? null : mode));
+  const drawn = (bbox: Bbox) => {
+    if (drawing === "new") onNewBox?.(page0, bbox);
+    else if (drawing === "redraw" && selectedBox) onRedrawBox?.(selectedBox.segmentId, bbox);
+    setDrawing(null);
+  };
+  const tools = onNewBox ? (
+    <BoxTools
+      label={label}
+      ready={natural !== null}
+      drawing={drawing}
+      onToggle={toggle}
+      selected={selectedBox}
+      onDelete={(id) => onDeleteBox?.(id)}
+    />
+  ) : null;
 
   return (
     <figure className="pv-page" data-page={page0}>
@@ -104,7 +133,7 @@ function PageWithBoxes({
         <span aria-hidden="true">+</span>
       </figcaption>
       {ready ? (
-        <ZoomPan label={label}>
+        <ZoomPan label={label} tools={tools} pan={drawing === null}>
           <div className="pv-page__sheet">
             <img
               className="pv-page__img"
@@ -153,6 +182,7 @@ function PageWithBoxes({
                   </button>
                 );
               })}
+            {natural && drawing !== null && <DrawLayer natural={natural} label={label} onDone={drawn} />}
           </div>
         </ZoomPan>
       ) : (

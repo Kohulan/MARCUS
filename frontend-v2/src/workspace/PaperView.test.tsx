@@ -439,6 +439,76 @@ describe("Paper view", () => {
     expect(screen.queryByRole("button", { name: "Synthetic [02]" })).toBeNull();
   });
 
+  it("Box draws a new box on the page (curator test 2026-11-30)", async () => {
+    class FakePointer extends MouseEvent {
+      pointerId: number;
+      constructor(type: string, init: PointerEventInit = {}) {
+        super(type, init);
+        this.pointerId = init.pointerId ?? 1;
+      }
+    }
+    vi.stubGlobal("PointerEvent", FakePointer);
+    const add = vi.spyOn(api, "addBox").mockResolvedValue({ id: "n1", page: 0, idx: 900, bbox: [0, 0, 1, 1] });
+    renderAt(paper([segment("s1", { page: 0 })]));
+    await loadPage(1);
+    fireEvent.click(screen.getByRole("button", { name: "Box, Page 1" }));
+    const draw = screen.getByRole("application", { name: "Draw a box on Page 1" });
+    draw.getBoundingClientRect = () => ({ left: 0, top: 0, width: 248, height: 350.7 }) as DOMRect;
+    fireEvent.pointerDown(draw, { button: 0, clientX: 10, clientY: 20, pointerId: 1 });
+    fireEvent.pointerUp(draw, { clientX: 60, clientY: 70, pointerId: 1 });
+    await waitFor(() => expect(add).toHaveBeenCalledTimes(1));
+    expect(add.mock.calls[0]!.slice(0, 2)).toEqual([ID, 0]);
+    expect(add.mock.calls[0]![2]).toEqual([100, 200, 600, 700]);
+    expect(screen.queryByRole("application", { name: "Draw a box on Page 1" })).toBeNull();
+    vi.unstubAllGlobals();
+  });
+
+  it("Redraw is offered for the selected structure's own box, not once it is decided", async () => {
+    const accepted = { status: "accepted" as const, smiles: null, molfile: null, note: null };
+    renderAt(paper([segment("s1", { page: 0 }), segment("s2", { page: 0, idx: 1, curation: accepted })]), {
+      search: "?view=paper&s=s1",
+    });
+    await loadPage(1);
+    expect(await screen.findByRole("button", { name: "Redraw, Page 1" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Delete box, Page 1" })).toBeNull();
+  });
+
+  it("no Redraw for a decided structure", async () => {
+    const accepted = { status: "accepted" as const, smiles: null, molfile: null, note: null };
+    renderAt(paper([segment("s2", { page: 0, curation: accepted })]), { search: "?view=paper&s=s2" });
+    await loadPage(1);
+    expect(screen.queryByRole("button", { name: "Redraw, Page 1" })).toBeNull();
+  });
+
+  it("a box the curator drew can be deleted, after a question", async () => {
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    const del = vi.spyOn(api, "deleteBox").mockResolvedValue(undefined);
+    renderAt(paper([segment("s9", { page: 0, idx: 900, drawn: true })]), { search: "?view=paper&s=s9" });
+    await loadPage(1);
+    fireEvent.click(await screen.findByRole("button", { name: "Delete box, Page 1" }));
+    await waitFor(() => expect(del).toHaveBeenCalledWith("s9"));
+  });
+
+  it("a refused redraw says what to do first", async () => {
+    vi.stubGlobal(
+      "PointerEvent",
+      class extends MouseEvent {
+        pointerId = 1;
+      },
+    );
+    const redraw = vi.spyOn(api, "redrawBox").mockRejectedValue(new ApiError(409, "decided"));
+    renderAt(paper([segment("s1", { page: 0 })]), { search: "?view=paper&s=s1" });
+    await loadPage(1);
+    fireEvent.click(await screen.findByRole("button", { name: "Redraw, Page 1" }));
+    const draw = screen.getByRole("application", { name: "Draw a box on Page 1" });
+    draw.getBoundingClientRect = () => ({ left: 0, top: 0, width: 248, height: 350.7 }) as DOMRect;
+    fireEvent.pointerDown(draw, { button: 0, clientX: 10, clientY: 20, pointerId: 1 });
+    fireEvent.pointerUp(draw, { clientX: 60, clientY: 70, pointerId: 1 });
+    await waitFor(() => expect(redraw).toHaveBeenCalledWith("s1", [100, 200, 600, 700]));
+    expect(await screen.findByText("Undo the decision first")).toBeInTheDocument();
+    vi.unstubAllGlobals();
+  });
+
   it("a ready page zooms on its own (curator test 2026-11-30)", async () => {
     renderAt(paper([segment("s1", { page: 0 })]));
     const img = await screen.findByRole("img", { name: "Page 1" });

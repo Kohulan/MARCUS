@@ -4,6 +4,7 @@ import type {
   AnnotationOut,
   AnnotationStarted,
   AnnotationValues,
+  BoxOut,
   BuildOut,
   BulkCurationItem,
   BulkCurationOut,
@@ -291,6 +292,14 @@ export const api = {
     request<SegmentAccepted>(`/papers/${enc(paperId)}/pages/${page0}/segment`, {
       method: "POST",
     }),
+  /** A new box on a page (curator test 2026-11-30); bbox in 300 DPI page pixels. */
+  addBox: (paperId: string, page0: number, bbox: [number, number, number, number]) =>
+    sendJson<BoxOut>("POST", `/papers/${enc(paperId)}/pages/${page0}/segments`, { bbox }),
+  /** Redraw a structure's box in place (its old readings go). */
+  redrawBox: (segmentId: string, bbox: [number, number, number, number]) =>
+    sendJson<BoxOut>("PUT", `/segments/${enc(segmentId)}/bbox`, { bbox }),
+  /** Remove a box the curator drew. */
+  deleteBox: (segmentId: string) => request<void>(`/segments/${enc(segmentId)}`, { method: "DELETE" }),
   /** Markush Phase 3: build each R-group row of the scaffold into its own structure. */
   buildStructures: (segmentId: string) =>
     request<BuildOut>(`/segments/${enc(segmentId)}/build`, { method: "POST" }),

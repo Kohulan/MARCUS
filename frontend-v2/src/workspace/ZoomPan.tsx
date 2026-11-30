@@ -39,12 +39,15 @@ export function toPagePx(
 
 export function ZoomPan({
   label,
+  tools,
   pan = true,
   className,
   children,
 }: {
   /** The page's name ("Page 3"): the buttons say which page they zoom. */
   label: string;
+  /** Buttons at the start of the zoom bar (the box tool). */
+  tools?: ReactNode;
   /** Drag moves the page (off while a box is drawn on it). */
   pan?: boolean;
   className?: string;
@@ -144,6 +147,7 @@ export function ZoomPan({
   return (
     <div className="zoompan-frame">
       <div className="zoompan__bar">
+        {tools}
         <GlassButton
           tint="clear"
           size="sm"

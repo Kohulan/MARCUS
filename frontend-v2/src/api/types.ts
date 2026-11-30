@@ -513,3 +513,6 @@ export interface RgroupList {
 export interface RgroupStarted {
   step_id: string | null;
 }
+
+/** A box the curator drew or redrew (curator test 2026-11-30). */
+export type BoxOut = { id: string; page: number; idx: number; bbox: [number, number, number, number] };

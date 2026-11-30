@@ -41,6 +41,7 @@ import SideForm from "./SideForm";
 import { sameAsText } from "./duplicates";
 import NaturalToggle from "./NaturalToggle";
 import { ZoomPan } from "./ZoomPan";
+import { type Bbox, BoxTools, type DrawMode, DrawLayer, selectedBox, useBoxActions } from "./BoxTool";
 import { boxStyle } from "./pageBox";
 import { resultWord, rgroupNotice } from "./rgroups";
 import StructureActions from "./StructureActions";
@@ -92,6 +93,8 @@ export default function FocusMode({ ws, rows, segment, onClose }: FocusModeProps
 
   const id = segment.id;
   const formOpen = formFor === id;
+  // the box tool on the page (curator test 2026-11-30)
+  const boxes = useBoxActions(paper.id, ws.live.reconnect);
   useEffect(() => {
     setFormFor((f) => (f === id ? f : null));
   }, [id]);
@@ -492,6 +495,8 @@ export default function FocusMode({ ws, rows, segment, onClose }: FocusModeProps
               holdFocus();
               go(to);
             }}
+            boxes={boxes}
+            selected={selectedBox(segment, row?.state, row !== undefined, ws.segments.some((s) => s.built_from === id))}
           />
         )}
       </div>
@@ -534,6 +539,8 @@ function FocusPage({
   rows,
   tag,
   onPick,
+  boxes,
+  selected,
 }: {
   paperId: string;
   pages: number | null;
@@ -542,11 +549,20 @@ function FocusPage({
   rows: ReviewRow[];
   tag: string;
   onPick: (segmentId: string) => void;
+  boxes: ReturnType<typeof useBoxActions>;
+  selected: ReturnType<typeof selectedBox>;
 }) {
   const src = api.pageImageUrl(paperId, segment.page);
   const [size, setSize] = useState<{ src: string; w: number; h: number } | null>(null);
   const natural = size !== null && size.src === src ? size : null;
   const [x0, y0, x1, y1] = segment.bbox;
+  const [drawing, setDrawing] = useState<DrawMode | null>(null);
+  useEffect(() => setDrawing(null), [segment.id]); // a move ends a drawing
+  const drawn = (bbox: Bbox) => {
+    if (drawing === "new") void boxes.add(segment.page, bbox);
+    else if (drawing === "redraw" && selected) void boxes.redraw(selected.segmentId, bbox);
+    setDrawing(null);
+  };
 
   // A repeat of a main-figure structure carries that one's tag and opens it (it has no row).
   const onPage = useMemo(() => {
@@ -566,7 +582,20 @@ function FocusPage({
         <span>{pages ? `${label} of ${pages} · 300 DPI` : `${label} · 300 DPI`}</span>
         <span aria-hidden="true">+</span>
       </p>
-      <ZoomPan label={label}>
+      <ZoomPan
+        label={label}
+        pan={drawing === null}
+        tools={
+          <BoxTools
+            label={label}
+            ready={natural !== null}
+            drawing={drawing}
+            onToggle={(mode) => setDrawing((d) => (d === mode ? null : mode))}
+            selected={selected}
+            onDelete={(sid) => void boxes.remove(sid)}
+          />
+        }
+      >
         <div className="fm-page__sheet">
           <img
             className="fm-page__img"
@@ -603,6 +632,7 @@ function FocusPage({
                 </button>
               );
             })}
+          {natural && drawing !== null && <DrawLayer natural={natural} label={label} onDone={drawn} />}
         </div>
       </ZoomPan>
       <p className="fm-bbox">{`BBOX ${tag}  X0 ${x0} · Y0 ${y0} · X1 ${x1} · Y1 ${y1} PX`}</p>
