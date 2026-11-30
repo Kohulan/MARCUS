@@ -2,11 +2,14 @@
 client sends the box the card showed (`?box=x0,y0,x1,y1`, or `box` per bulk item) and the server
 answers 409 "box_changed" when the segment's box is another now. Without it, as before."""
 
+import pytest
 from sqlalchemy import select
 
 from marcus.core.models import Curation, NaturalMark
 from tests.api.conftest import make_client
-from tests.api.test_boxes import _redraw, _seeded
+from tests.api.test_boxes import _page, _redraw, _seeded
+from tests.api.test_build_route import scaffold_with_rows
+from tests.api.test_rgroups import enabled  # noqa: F401
 
 NEW = [100, 100, 300, 300]
 
@@ -92,3 +95,60 @@ async def test_a_second_redraw_from_the_old_box_is_409(app, async_db_session):
             f"/api/v2/segments/{seg}/bbox?box={_box(old)}", json={"bbox": [400, 400, 600, 600]}
         )
     assert r.status_code == 409 and r.json() == {"detail": "box_changed"}
+
+
+@pytest.mark.usefixtures("enabled")
+async def test_build_on_the_old_box_is_409(app, async_db_session):
+    """Build from a card that showed a box redrawn since is refused, as every other save."""
+    db = async_db_session
+    token, paper_id, seg, _ = await scaffold_with_rows(app, db)
+    _page(paper_id)
+    async with make_client(app, token) as c:
+        old = await c.get(f"/api/v2/papers/{paper_id}/segments")
+        box = next(s["bbox"] for s in old.json()["segments"] if s["id"] == str(seg))
+        resp = await c.put(f"/api/v2/segments/{seg}/bbox", json={"bbox": NEW})
+        assert resp.status_code == 200
+        r = await c.post(f"/api/v2/segments/{seg}/build?box={_box(box)}")
+    assert r.status_code == 409 and r.json() == {"detail": "box_changed"}
+
+
+async def test_a_refused_redraw_writes_no_crop(app, async_db_session):
+    """The rules are checked before the crop is cut: a refused redraw leaves the crop store as
+    it was."""
+    from marcus.core import storage
+
+    token, seeded = await _seeded(async_db_session)
+    seg = seeded.segment_ids[0]
+    async with make_client(app, token) as c:
+        await c.put(f"/api/v2/segments/{seg}/curation?decision=true", json={"status": "accepted"})
+        crops = storage.segment_crop_path(seeded.paper_id, "0" * 64).parent
+        before = set(crops.glob("*")) if crops.exists() else set()
+        r = await c.put(f"/api/v2/segments/{seg}/bbox", json={"bbox": [400, 400, 700, 700]})
+    assert r.status_code == 409 and r.json() == {"detail": "decided"}
+    after = set(crops.glob("*")) if crops.exists() else set()
+    assert after == before
+
+
+async def test_an_invalid_structure_is_refused_before_the_paper_lock(app, async_db_session):
+    """put_curation checks the structure in the chem process before it locks the paper (no lock
+    held across a chem trip)."""
+    from sqlalchemy import event
+
+    token, seeded = await _seeded(async_db_session)
+    seen: list[str] = []
+    engine = async_db_session.bind.sync_engine
+
+    def spy(conn, cursor, statement, params, context, executemany):
+        seen.append(statement)
+
+    event.listen(engine, "before_cursor_execute", spy)
+    try:
+        async with make_client(app, token) as c:
+            r = await c.put(
+                f"/api/v2/segments/{seeded.segment_ids[0]}/curation",
+                json={"status": "accepted", "smiles": "C1CC(("},
+            )
+        assert r.status_code == 422
+    finally:
+        event.remove(engine, "before_cursor_execute", spy)
+    assert not any("FROM papers" in q and "FOR UPDATE" in q for q in seen)

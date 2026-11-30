@@ -11,7 +11,16 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from marcus.api.box_version import BoxParam, parse_box
 from marcus.api.deps import current_owner, get_owned_paper, get_owned_segment, not_found, work_ip
-from marcus.core.boxes import BadBox, BoxRefused, add_box, cut_crop, delete_box, redraw_box
+from marcus.core.boxes import (
+    BadBox,
+    BoxRefused,
+    add_box,
+    check_add,
+    check_redraw,
+    cut_crop,
+    delete_box,
+    redraw_box,
+)
 from marcus.core.db import get_db
 from marcus.core.models import Owner
 
@@ -48,6 +57,19 @@ async def _cut(paper_id: uuid.UUID, page: int, bbox: list[int]) -> tuple[str, tu
         raise _bad_box(err) from None
 
 
+async def _ask(db: AsyncSession, rules) -> None:
+    """The rules first, without a lock: a refused change cuts no crop (it would stay as an
+    orphan file). The change checks them again under the lock."""
+    try:
+        await db.run_sync(rules)
+    except BoxRefused as err:
+        await db.rollback()
+        raise HTTPException(status_code=409, detail=err.code) from None
+    except ValueError:
+        await db.rollback()
+        raise not_found() from None
+
+
 async def _run(db: AsyncSession, change):
     try:
         out = await db.run_sync(change)
@@ -77,6 +99,7 @@ async def new_box(
     if paper.pages is None or not 0 <= n < paper.pages:
         raise not_found()
     ip = work_ip(request)
+    await _ask(db, lambda s: check_add(s, paper.id, n))
     crop = await _cut(paper.id, n, list(body.bbox))
     seg = await _run(db, lambda s: add_box(s, paper.id, n, list(body.bbox), ip, crop))
     return BoxOut(id=seg.id, page=seg.page, idx=seg.idx, bbox=list(seg.bbox))
@@ -94,6 +117,7 @@ async def redraw(
     segment, _ = await get_owned_segment(db, owner, segment_id)
     ip = work_ip(request)
     seen = parse_box(box)
+    await _ask(db, lambda s: check_redraw(s, segment.id, seen))
     crop = await _cut(segment.paper_id, segment.page, list(body.bbox))
     seg = await _run(db, lambda s: redraw_box(s, segment.id, list(body.bbox), ip, seen, crop))
     return BoxOut(id=seg.id, page=seg.page, idx=seg.idx, bbox=list(seg.bbox))

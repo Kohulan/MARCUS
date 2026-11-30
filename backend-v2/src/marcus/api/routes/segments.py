@@ -233,6 +233,7 @@ async def read_segment_route(
 )
 async def build_structures(
     segment_id: uuid.UUID,
+    box: str | None = BoxParam,
     owner: Owner = Depends(current_owner),
     db: AsyncSession = Depends(get_db),
 ) -> BuildOut:
@@ -247,6 +248,8 @@ async def build_structures(
     for that (owner, 2026-11-27).
     409 {"detail": "built" | "no_rgroups" | "no_rows"}."""
     segment, paper = await get_owned_segment(db, owner, segment_id)
+    # a card that showed a box redrawn since: told so first (checked again under the lock)
+    await check_boxes(db, [(segment.id, parse_box(box))])
     if await db.get(BuiltSegment, segment.id) is not None:
         raise HTTPException(status_code=409, detail="built")
     curation = await db.get(Curation, segment.id)
@@ -306,6 +309,13 @@ async def build_structures(
                 best, outcomes, used = n, tried, other.engine
                 smiles, molfile = other.smiles, other.molfile
     scaffold = ("molfile", molfile) if molfile else ("smiles", smiles or "")
+    # the box the card showed, under the paper lock a redraw takes (apply_build locks it too)
+    await lock_paper(db, paper.id)
+    try:
+        await check_boxes(db, [(segment.id, parse_box(box))])
+    except HTTPException:
+        await db.rollback()
+        raise
     try:
         summary = await db.run_sync(lambda s: apply_build(s, segment.id, scaffold, outcomes, names))
     except IsBuilt:

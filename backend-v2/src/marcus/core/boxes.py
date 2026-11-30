@@ -137,7 +137,9 @@ def _segmented(session: Session, paper: Paper, page: int) -> bool:
 
 def _decided(session: Session, segment_id: uuid.UUID) -> bool:
     """A decision made on this card stands: accepted or rejected. A status inherited from the
-    main figure is none (it shows as To check while it does not hold; a redraw ends it)."""
+    main figure is none: it shows as To check while it does not hold, and where it holds the card
+    shows the main figure's decision with no Redraw (the UI hides it); a redraw through the API
+    ends it, as the new crop must be decided on its own."""
     if session.get(InheritedStatus, segment_id) is not None:
         return False
     cur = session.get(Curation, segment_id)
@@ -179,17 +181,7 @@ def add_box(
     if not _segmented(session, paper, page):
         raise BoxRefused("not_segmented")
     box, sha = _crop(paper.id, page, bbox, crop)
-    used = set(
-        session.execute(
-            select(Segment.idx).where(
-                Segment.paper_id == paper.id,
-                Segment.page == page,
-                Segment.idx >= DRAWN_IDX,
-                Segment.idx < MAX_IDX,
-            )
-        ).scalars()
-    )
-    free = next((i for i in range(DRAWN_IDX, MAX_IDX) if i not in used), None)
+    free = _free_idx(session, paper, page)
     if free is None:
         raise BoxRefused("too_many")
     segment = Segment(paper_id=paper.id, page=page, idx=free, bbox=box, image_sha256=sha)
@@ -201,6 +193,21 @@ def add_box(
     _queue_reads(session, paper, segment, started_ip)
     session.flush()
     return segment
+
+
+def _free_idx(session: Session, paper: Paper, page: int) -> int | None:
+    """The first free drawn idx on the page (DRAWN_IDX..MAX_IDX-1); None when all are taken."""
+    used = set(
+        session.execute(
+            select(Segment.idx).where(
+                Segment.paper_id == paper.id,
+                Segment.page == page,
+                Segment.idx >= DRAWN_IDX,
+                Segment.idx < MAX_IDX,
+            )
+        ).scalars()
+    )
+    return next((i for i in range(DRAWN_IDX, MAX_IDX) if i not in used), None)
 
 
 def _built_children(session: Session, segment_id: uuid.UUID) -> list[uuid.UUID]:
@@ -229,27 +236,10 @@ def _is_candidate(session: Session, paper: Paper, segment: Segment) -> bool:
     )
 
 
-def redraw_box(
-    session: Session,
-    segment_id: uuid.UUID,
-    bbox: list[int],
-    started_ip: str | None = None,
-    seen: list[int] | None = None,
-    crop: tuple[str, tuple[int, int]] | None = None,
-) -> Segment:
-    """Redraw a box in place (same id, page, idx and [nn] number): its new crop, drawn; the old
-    crop's predictions, R-group readings and edited rows, drawing flag, frozen prediction and the
-    curator's own structure go (the note and the natural mark stay); its waiting reads stop and
-    new ones are queued; untouched built children go. Crop files are never deleted (shared by
-    sha). Raises ValueError (no such segment), BadBox, BoxRefused("decided" | "built" |
-    "built_touched" | "candidate" | "not_rendered")."""
-    found = session.get(Segment, segment_id)
-    if found is None:
-        raise ValueError("segment not found")
-    paper = _paper(session, found.paper_id)
-    segment = lock_row(session, Segment, segment_id)
-    if segment is None:
-        raise ValueError("segment not found")
+def _redraw_rules(
+    session: Session, paper: Paper, segment: Segment, seen: list[int] | None
+) -> list[uuid.UUID]:
+    """The rules a redraw must pass (BoxRefused otherwise); its built children."""
     if seen is not None and list(segment.bbox) != list(seen):
         raise BoxRefused("box_changed")  # redrawn meanwhile (another tab)
     if is_built_idx(segment.idx):
@@ -278,6 +268,52 @@ def redraw_box(
         )
         if any(touched(curations.get(c), c in inherited, c in marked) for c in children):
             raise BoxRefused("built_touched")
+    return children
+
+
+def check_redraw(session: Session, segment_id: uuid.UUID, seen: list[int] | None = None) -> None:
+    """The redraw rules without a lock, so a refused redraw cuts no crop (the route asks first;
+    redraw_box checks them again under the lock). Raises ValueError, BoxRefused."""
+    segment = session.get(Segment, segment_id)
+    paper = session.get(Paper, segment.paper_id) if segment is not None else None
+    if segment is None or paper is None or paper.status == PaperStatus.DELETED.value:
+        raise ValueError("segment not found")
+    _redraw_rules(session, paper, segment, seen)
+
+
+def check_add(session: Session, paper_id: uuid.UUID, page: int) -> None:
+    """The new-box rules without a lock (no crop cut for a refused one). Raises BoxRefused."""
+    paper = session.get(Paper, paper_id)
+    if paper is None or paper.status == PaperStatus.DELETED.value:
+        raise ValueError("paper not found")
+    if not _segmented(session, paper, page):
+        raise BoxRefused("not_segmented")
+    if _free_idx(session, paper, page) is None:
+        raise BoxRefused("too_many")
+
+
+def redraw_box(
+    session: Session,
+    segment_id: uuid.UUID,
+    bbox: list[int],
+    started_ip: str | None = None,
+    seen: list[int] | None = None,
+    crop: tuple[str, tuple[int, int]] | None = None,
+) -> Segment:
+    """Redraw a box in place (same id, page, idx and [nn] number): its new crop, drawn; the old
+    crop's predictions, R-group readings and edited rows, drawing flag, frozen prediction and the
+    curator's own structure go (the note and the natural mark stay); its waiting reads stop and
+    new ones are queued; untouched built children go. Crop files are never deleted (shared by
+    sha). Raises ValueError (no such segment), BadBox, BoxRefused("decided" | "built" |
+    "built_touched" | "candidate" | "not_rendered")."""
+    found = session.get(Segment, segment_id)
+    if found is None:
+        raise ValueError("segment not found")
+    paper = _paper(session, found.paper_id)
+    segment = lock_row(session, Segment, segment_id)
+    if segment is None:
+        raise ValueError("segment not found")
+    children = _redraw_rules(session, paper, segment, seen)
     box, sha = _crop(paper.id, segment.page, bbox, crop)
 
     # the segmenter's box, crop and flag, kept for the segmentation cache (first redraw only)
