@@ -159,6 +159,14 @@ class SegmentOut(BaseModel):
     compound_name: str | None = None
     # the fixed [nn] number (marcus.core.numbers); null until the paper's pages are read
     number: int | None = None
+    # Curator test 2026-11-30: the InChIKey of the structure the card shows (curated, else the
+    # shown prediction; None for a scaffold, an invalid one, none, or while the chem process is
+    # busy); a box the curator drew or redrew (marcus.core.boxes); the curator's mark (True
+    # natural, False synthetic, None not set; a repeat shows its main structure's, a built one
+    # its scaffold's).
+    inchikey: str | None = None
+    drawn: bool = False
+    natural: bool | None = None
     # Pages (0-based) of structures with the same compound ID but another InChIKey, not linked
     # (marcus.core.main_figure.id_conflicts: the main-figure one, or its look-alikes): "check".
     same_id_pages: list[int] = []
