@@ -2,8 +2,6 @@
 // form filled as far as MARCUS knows; the COCONUT login at the end when there is no token, and
 // the same content as MARCUS JSON for a curator who sends later.
 import { useEffect, useId, useRef, useState } from "react";
-import { api } from "../api/client";
-import { depictionKey } from "../api/depictionKey";
 import type { PaperDetail, RgroupRow, SegmentOut } from "../api/types";
 import { GlassButton } from "../ui/GlassButton";
 import { structureTag } from "../ui/tag";
@@ -20,8 +18,10 @@ import {
   submitReports,
   unknownIds,
 } from "./coconutApi";
+import CoconutDrawing from "./CoconutDrawing";
 import CoconutLogin from "./CoconutLogin";
 import { type BuiltFrom, jsonFileName, marcusJson, sideStart, sideStructure } from "./sideForm";
+import { drawingUrl } from "./start";
 import { EMPTY_ORGANISM, Field, OrganismFields } from "./SubmitForm";
 import type { OrganismDraft, PaperFields, StructureFields } from "./types";
 import "./coconut.css";
@@ -156,9 +156,9 @@ export default function CoconutSidePanel({
           Close
         </GlassButton>
       </div>
-      <img
+      <CoconutDrawing
         className="coconut-side__drawing"
-        src={api.depictionUrl(segment.id, depictionKey(segment))}
+        url={drawingUrl(segment)}
         alt={`Structure ${tag}`}
       />
       {heldReason !== null ? (

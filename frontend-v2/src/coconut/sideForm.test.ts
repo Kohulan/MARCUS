@@ -1,7 +1,8 @@
 // The COCONUT side form's starting values and its MARCUS JSON (owner decision 2026-11-25).
 import { describe, expect, it } from "vitest";
 import type { PaperDetail, PredictionOut, SegmentOut } from "../api/types";
-import { jsonFileName, marcusJson, sideStart, sideStructure, structuralComment } from "./sideForm";
+import { jsonFileName, marcusJson, sideStart, sideStructure } from "./sideForm";
+import { structuralComment } from "./start";
 
 const pred = (over: Partial<PredictionOut> = {}): PredictionOut => ({
   id: "p1",
@@ -64,7 +65,12 @@ describe("sideStart", () => {
   it("a built structure says where it comes from", () => {
     const s = seg({ compound_id: "20a", built_from: "s1" });
     expect(sideStart(s, PAPER, START, BUILT, ROW).fields.structuralComments).toBe("Built from [01]: R1 = OMe, R2 = H (row 20a)");
-    expect(sideStructure(s, 2, PAPER.engine).structure).toEqual({ segmentId: "s2", n: 2, smiles: "COc1ccccc1" });
+    expect(sideStructure(s, 2, PAPER.engine).structure).toEqual({
+      segmentId: "s2",
+      n: 2,
+      smiles: "COc1ccccc1",
+      drawing: expect.stringMatching(/\/segments\/s2\/depiction\?v=/),
+    });
   });
 
   it("a scaffold gets no structure to send, and the reason", () => {

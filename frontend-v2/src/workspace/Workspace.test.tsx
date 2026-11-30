@@ -345,6 +345,26 @@ describe("header", () => {
     }
   });
 
+  it("starts each structure's name as its card shows it (bug: the batch form had no names)", async () => {
+    sessionStorage.setItem("marcus-coconut-token", "t");
+    try {
+      renderWorkspace({
+        paper: paper({
+          segments: [
+            { ...seg("s1", { status: "accepted" }), compound_id: "1", compound_name: "Tolypocladene A" },
+            { ...seg("s2", { status: "accepted", smiles: "CCBr" }), compound_id: "2" },
+          ],
+        }),
+      });
+      fireEvent.click(await screen.findByRole("button", { name: "Send 2 to COCONUT" }));
+      const form = await screen.findByRole("dialog");
+      expect(within(form).getByLabelText("Name for structure 1")).toHaveValue("Tolypocladene A");
+      expect(within(form).getByLabelText("Name for structure 2")).toHaveValue("Compound 2");
+    } finally {
+      sessionStorage.removeItem("marcus-coconut-token");
+    }
+  });
+
   it("starts the organisms from the paper's annotation; the curator can still change them", async () => {
     sessionStorage.setItem("marcus-coconut-token", "t");
     try {

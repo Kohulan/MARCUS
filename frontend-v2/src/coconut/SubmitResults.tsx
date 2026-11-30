@@ -2,6 +2,7 @@
 import { useEffect, useRef } from "react";
 import { GlassButton } from "../ui/GlassButton";
 import { structureTag } from "../ui/tag";
+import { StructureCell } from "./CoconutDrawing";
 import type { SubmitResult, SubmitStructure } from "./types";
 import "./coconut.css";
 
@@ -55,9 +56,7 @@ export default function SubmitResults({ structures, results, onBack, onClose }: 
               <span id={tagId} className="coconut-row__tag">
                 {structureTag(s.n)}
               </span>
-              <code className="coconut-row__smiles" title={s.smiles}>
-                {s.smiles}
-              </code>
+              <StructureCell structure={s} />
               {r?.ok ? (
                 <span className="coconut-row__ok">{r.reportId ? `Report ${r.reportId}` : "Sent"}</span>
               ) : (

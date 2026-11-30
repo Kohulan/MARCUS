@@ -3,14 +3,12 @@
 import type { PaperDetail, RgroupRow, SegmentOut } from "../api/types";
 import { structureTag } from "../ui/tag";
 import { heldReason } from "./held";
+import { type BuiltFrom, drawingUrl, structureStart } from "./start";
 import type { PaperFields, StructureFields, SubmitStructure } from "./types";
-import { builtFromText } from "../workspace/built";
 import { shownStructure } from "../workspace/cardState";
 import { type CoconutStart, heldLabels, submissionTitle } from "../workspace/coconutList";
-import type { ReviewRow } from "../workspace/useReviewRows";
 
-/** A built structure's scaffold (Markush Phase 3): its id and tag number. */
-export type BuiltFrom = NonNullable<ReviewRow["builtFrom"]>;
+export type { BuiltFrom };
 
 /** What can be sent now; null with the reason when it cannot (not accepted, R-groups, none). */
 export type SideStructure =
@@ -19,18 +17,6 @@ export type SideStructure =
 
 /** The form's starting values. */
 export type SideStart = { paper: PaperFields; fields: StructureFields };
-
-/** "Built from [01]: R1 = OMe, R2 = H (row 20a)"; "" without a scaffold. */
-export function structuralComment(built: BuiltFrom | null, row: RgroupRow | null): string {
-  if (!built) return "";
-  const head = builtFromText(built.n);
-  if (!row) return head;
-  const groups = Object.entries(row.groups)
-    .filter(([, v]) => v)
-    .map(([k, v]) => `${k} = ${v}`)
-    .join(", ");
-  return `${head}: ${groups} (row ${row.compound})`;
-}
 
 /** The structure the card shows now (an edit or a new read counts), by the batch form's rule. */
 export function sideStructure(segment: SegmentOut, n: number, paperEngine: string): SideStructure {
@@ -42,7 +28,7 @@ export function sideStructure(segment: SegmentOut, n: number, paperEngine: strin
     return { structure: null, heldReason: heldReason({ segmentId: segment.id, n, rgroups: labels }) };
   }
   if (!smiles) return { structure: null, heldReason: "No structure to send" };
-  return { structure: { segmentId: segment.id, n, smiles }, heldReason: null };
+  return { structure: { segmentId: segment.id, n, smiles, drawing: drawingUrl(segment) }, heldReason: null };
 }
 
 export function sideStart(
@@ -52,8 +38,6 @@ export function sideStart(
   built: BuiltFrom | null,
   row: RgroupRow | null,
 ): SideStart {
-  const name =
-    segment.compound_name?.trim() || (segment.compound_id ? `Compound ${segment.compound_id}` : "");
   return {
     paper: {
       title: submissionTitle({ firstAuthor: paper.first_author, year: paper.year }),
@@ -62,7 +46,7 @@ export function sideStart(
       comment: "",
       organisms: start.organisms,
     },
-    fields: { name, structuralComments: structuralComment(built, row) },
+    fields: structureStart(segment, built, row),
   };
 }
 
