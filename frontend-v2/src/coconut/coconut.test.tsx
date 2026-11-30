@@ -932,6 +932,72 @@ describe("SubmitForm: remove from this send", () => {
   });
 });
 
+describe("SubmitForm: organisms per structure and side form drafts", () => {
+  const offered = {
+    suggestions: [
+      { name: "Millettia dura", parts: "roots", location: "Kenya", ecosystems: "" },
+      { name: "Psoralea corylifolia", parts: "", location: "", ecosystems: "" },
+    ],
+    note: "Model suggestions",
+  };
+
+  it("a row's own organism can come from a suggestion; that row is sent with it", async () => {
+    sessionStorage.setItem(TOKEN_KEY, TOKEN);
+    stubFetch(okServer());
+    render(
+      <SubmitForm
+        paper={{ id: "p1", title: "A paper", doi: "10.1/x" }}
+        structures={structures.slice(0, 2)}
+        organisms={offered}
+        onClose={() => {}}
+      />,
+    );
+    const sheet = screen.getByRole("group", { name: "Paper" });
+    fireEvent.change(within(sheet).getByLabelText("Title"), { target: { value: "T" } });
+    fireEvent.click(within(sheet).getByRole("button", { name: /^Millettia dura/ }));
+    fireEvent.click(within(row("02")).getByRole("button", { name: "More" }));
+    fireEvent.click(within(row("02")).getByRole("button", { name: "Psoralea corylifolia" }));
+    expect(within(row("02")).getByLabelText("Organism")).toHaveValue("Psoralea corylifolia");
+    fireEvent.click(screen.getByRole("button", { name: "Send 2 to COCONUT" }));
+    expect(await screen.findByText("Report 1")).toBeInTheDocument();
+    const sent = calls.flatMap((c) => bodyOf(c).mutate.map((m) => m.attributes));
+    const organismOf = (a: ReportCreate) =>
+      a.suggested_changes.new_molecule_data.references[0]!.organisms.map((o) => o.name);
+    expect(sent.map(organismOf)).toEqual([["Millettia dura"], ["Psoralea corylifolia"]]);
+  });
+
+  it("starts a row from what the curator typed in that structure's side form (curator test 2026-11-30)", () => {
+    sessionStorage.setItem(TOKEN_KEY, TOKEN);
+    const drafts = new Map([
+      [
+        "s1",
+        {
+          paper: {
+            title: "x", doi: "10.1/x", evidence: "e", comment: "drawn as the salt",
+            organisms: [{ name: "Glycine max", parts: "seeds", location: "", ecosystems: "" }],
+          },
+          fields: { name: "8-Hydroxygenistein", structuralComments: "checked" },
+        },
+      ],
+    ]);
+    render(
+      <SubmitForm
+        paper={{ id: "p1", title: "A paper", doi: "10.1/x" }}
+        structures={structures}
+        drafts={drafts}
+        onClose={() => {}}
+      />,
+    );
+    expect(screen.getByLabelText("Name for structure 1")).toHaveValue("8-Hydroxygenistein");
+    expect(screen.getByLabelText("Name for structure 2")).toHaveValue("Ethylamine"); // no draft
+    fireEvent.click(within(row("01")).getByRole("button", { name: "More" }));
+    expect(within(row("01")).getByLabelText("Structural comments")).toHaveValue("checked");
+    expect(within(row("01")).getByLabelText("Comment")).toHaveValue("drawn as the salt");
+    expect(within(row("01")).getByLabelText("Organism")).toHaveValue("Glycine max");
+    expect(within(row("01")).getByLabelText("Parts")).toHaveValue("seeds");
+  });
+});
+
 describe("SubmitForm closing", () => {
   function escape() {
     fireEvent.keyDown(screen.getByRole("dialog", { hidden: true }), { key: "Escape" });

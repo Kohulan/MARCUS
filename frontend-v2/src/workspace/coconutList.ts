@@ -1,5 +1,6 @@
 // What "Send N to COCONUT" hands the submit form. Pure, so the rules are pinned by tests.
 import type { AnnotationOut, RgroupList, SegmentOut } from "../api/types";
+import { joinList } from "../coconut/coconutApi";
 import { hasDummyAtom, type HeldStructure } from "../coconut/held";
 import { builtRow, drawingUrl, structureStart } from "../coconut/start";
 import type { OrganismDraft, SubmitStructure } from "../coconut/types";
@@ -97,21 +98,43 @@ export function submissionTitle(meta: {
     .join(" ");
 }
 
-/** The COCONUT form's starting organisms, and the note they carry when they are the model's. */
-export type CoconutStart = { organisms: OrganismDraft[]; note: string | undefined };
+/**
+ * The organisms the COCONUT forms offer as suggestions (owner, 2026-11-30: the forms start with
+ * an empty organism and the curator picks; the model reads only the title, abstract and
+ * introduction, so a filled-in organism could be wrong for every compound), and what they are.
+ */
+export type CoconutStart = { suggestions: OrganismDraft[]; note: string | undefined };
+
+/** The annotation field values a suggestion may carry: the curator's, else those in the text. */
+function trusted(annotation: AnnotationOut, field: string): string[] {
+  const values = annotation.values?.[field] ?? [];
+  if (annotation.curated !== null) return values; // the curator's own word
+  const where = annotation.positions?.[field] ?? {};
+  return values.filter((v) => (where[v]?.length ?? 0) > 0);
+}
 
 /**
- * The annotation's organisms start the COCONUT form (the curator can change them), labelled as
- * the model's suggestion unless they come from the curator's corrections; COCONUT has no
- * kingdom field, so the kingdom is not carried over.
+ * One suggestion per organism the annotation names (case-insensitive duplicates once), with
+ * the parts and the first place: the curator's (a curated annotation), else only those the
+ * paper's text holds. COCONUT has no kingdom field, so the kingdom is not offered.
  */
 export function coconutStart(annotation: AnnotationOut | undefined): CoconutStart {
-  const organisms = (annotation?.coconut?.organisms ?? []).map((o) => ({
-    name: o.name,
-    parts: o.parts,
-    location: o.location,
-    ecosystems: o.ecosystems,
-  }));
-  const suggested = organisms.length > 0 && annotation?.curated === null;
-  return { organisms, note: suggested ? "Organisms: model suggestion" : undefined };
+  if (!annotation?.values) return { suggestions: [], note: undefined };
+  const seen = new Set<string>();
+  const names = (annotation.values["organism_or_species"] ?? []).filter((name) => {
+    const key = name.trim().toLowerCase();
+    if (!key || seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+  const parts = joinList(trusted(annotation, "organism_part"));
+  const location = trusted(annotation, "geo_location")[0] ?? "";
+  const suggestions = names.map((name) => ({ name: name.trim(), parts, location, ecosystems: "" }));
+  const note =
+    suggestions.length === 0
+      ? undefined
+      : annotation.curated !== null
+        ? "From your annotation"
+        : "Model suggestions";
+  return { suggestions, note };
 }

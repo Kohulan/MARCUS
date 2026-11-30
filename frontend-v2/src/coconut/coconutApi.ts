@@ -153,6 +153,13 @@ export function splitList(text: string): string[] {
   }
 }
 
+/** The inverse of splitList: an item with a comma or a double quote goes in double quotes. */
+export function joinList(items: readonly string[]): string {
+  return items
+    .map((item) => (/[",]/.test(item) ? `"${item.replace(/"/g, '""')}"` : item))
+    .join(", ");
+}
+
 /** v1 formatSubmissionData: unnamed organisms are dropped; a location only when named. */
 function organism(d: OrganismDraft): Organism | null {
   const name = d.name.trim();

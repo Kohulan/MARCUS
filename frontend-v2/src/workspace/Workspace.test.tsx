@@ -365,81 +365,73 @@ describe("header", () => {
     }
   });
 
-  it("starts the organisms from the paper's annotation; the curator can still change them", async () => {
+  it("offers the annotation's organisms as suggestions; the organism starts empty (owner, 2026-11-30)", async () => {
     sessionStorage.setItem("marcus-coconut-token", "t");
     try {
+      const hit: [number, number, number][] = [[0, 0, 4]];
       renderWorkspace({
         paper: paper({ segments: [seg("s1", { status: "accepted" })] }),
         annotation: annotationOut({
           status: "done",
-          values: { organism_or_species: ["Taxus brevifolia", "Taxus baccata"] },
-          coconut: {
-            organisms: [
-              { name: "Taxus brevifolia", parts: "bark, leaves", location: "China", ecosystems: "forest" },
-              { name: "Taxus baccata", parts: "bark, leaves", location: "China", ecosystems: "forest" },
-            ],
-            kingdom: ["Plantae"],
+          values: {
+            organism_or_species: ["Taxus brevifolia", "Taxus baccata", "taxus brevifolia"],
+            organism_part: ["bark", "seed pods"],
+            geo_location: ["China"],
+            Kingdom: ["Plantae"],
           },
+          // "seed pods" is not in the text (the model inferred it): not offered
+          positions: { organism_part: { bark: hit, "seed pods": [] }, geo_location: { China: hit } },
         }),
       });
       await waitFor(() => expect(api.getAnnotation).toHaveBeenCalled());
       await act(async () => undefined);
       fireEvent.click(await screen.findByRole("button", { name: "Send 1 to COCONUT" }));
       const form = await screen.findByRole("dialog");
+      expect(within(form).getByLabelText("Organism")).toHaveValue("");
+      expect(within(form).getByText(/^Fill in .*organism/i, { selector: "#coconut-status" })).toBeInTheDocument();
+      const offered = within(form).getByRole("group", { name: "Model suggestions" });
+      const buttons = within(offered).getAllByRole("button");
+      expect(buttons.map((b) => b.textContent)).toEqual([
+        "Taxus brevifoliabark · China",
+        "Taxus baccatabark · China",
+      ]); // the duplicate once
+      fireEvent.click(buttons[0]!);
       expect(within(form).getByLabelText("Organism")).toHaveValue("Taxus brevifolia");
-      expect(within(form).getAllByLabelText("Parts").map((el) => (el as HTMLInputElement).value)).toEqual([
-        "bark, leaves",
-        "bark, leaves",
-      ]);
-      expect(within(form).getAllByLabelText("Location")[0]).toHaveValue("China");
-      expect(within(form).getAllByLabelText("Ecosystems")[0]).toHaveValue("forest");
+      expect(within(form).getByLabelText("Parts")).toHaveValue("bark");
+      expect(within(form).getByLabelText("Location")).toHaveValue("China");
+      fireEvent.click(buttons[1]!);
       expect(within(form).getByLabelText("Organism 2")).toHaveValue("Taxus baccata");
+      fireEvent.click(buttons[0]!); // picked again: it goes
+      expect(within(form).getByLabelText("Organism")).toHaveValue("Taxus baccata");
+      expect(within(form).queryByLabelText("Organism 2")).toBeNull();
       // COCONUT has no kingdom field: it is not put anywhere
       expect(within(form).queryByDisplayValue(/Plantae/)).toBeNull();
-      // the model's values say so (decision 7), and the organism names point at it
-      expect(within(form).getByText("Organisms: model suggestion")).toBeInTheDocument();
-      expect(within(form).getByLabelText("Organism")).toHaveAccessibleDescription(
-        "Organisms: model suggestion",
-      );
-      expect(within(form).getByLabelText("Organism 2")).toHaveAccessibleDescription(
-        "Organisms: model suggestion",
-      );
-      const name = within(form).getByLabelText("Organism");
-      fireEvent.change(name, { target: { value: "Taxus wallichiana" } });
-      expect(name).toHaveValue("Taxus wallichiana");
     } finally {
       sessionStorage.removeItem("marcus-coconut-token");
     }
   });
 
-  it("organisms from the curator's corrections carry no model label", async () => {
+  it("organisms from the curator's corrections are offered as theirs, with their parts", async () => {
     sessionStorage.setItem("marcus-coconut-token", "t");
     try {
-      const values = { organism_or_species: ["Taxus brevifolia"] };
+      const values = { organism_or_species: ["Taxus brevifolia"], organism_part: ["seed pods"] };
       renderWorkspace({
         paper: paper({ segments: [seg("s1", { status: "accepted" })] }),
-        annotation: annotationOut({
-          status: "done",
-          values,
-          curated: values,
-          coconut: {
-            organisms: [{ name: "Taxus brevifolia", parts: "", location: "", ecosystems: "" }],
-            kingdom: [],
-          },
-        }),
+        annotation: annotationOut({ status: "done", values, curated: values }),
       });
       await waitFor(() => expect(api.getAnnotation).toHaveBeenCalled());
       await act(async () => undefined);
       fireEvent.click(await screen.findByRole("button", { name: "Send 1 to COCONUT" }));
       const form = await screen.findByRole("dialog");
-      expect(within(form).getByLabelText("Organism")).toHaveValue("Taxus brevifolia");
+      const offered = within(form).getByRole("group", { name: "From your annotation" });
+      expect(within(offered).getByRole("button")).toHaveTextContent("Taxus brevifoliaseed pods");
       expect(within(form).queryByText(/model suggestion/i)).toBeNull();
     } finally {
       sessionStorage.removeItem("marcus-coconut-token");
     }
   });
 
-  it("starts with one empty organism when the paper has no annotation", async () => {
+  it("starts with one empty organism and no suggestions when the paper has no annotation", async () => {
     sessionStorage.setItem("marcus-coconut-token", "t");
     try {
       renderWorkspace({ paper: paper({ segments: [seg("s1", { status: "accepted" })] }) });
@@ -448,25 +440,15 @@ describe("header", () => {
       const form = await screen.findByRole("dialog");
       expect(within(form).getByLabelText("Organism")).toHaveValue("");
       expect(within(form).queryByLabelText("Organism 2")).toBeNull();
-      expect(within(form).queryByText(/model suggestion/i)).toBeNull();
+      expect(within(form).queryByRole("group", { name: /suggestions|annotation/i })).toBeNull();
     } finally {
       sessionStorage.removeItem("marcus-coconut-token");
     }
   });
 
-  describe("COCONUT form opened before the annotation answers (B-M1)", () => {
-    const suggested = () =>
-      annotationOut({
-        status: "done",
-        values: { organism_or_species: ["Taxus brevifolia"] },
-        coconut: {
-          organisms: [{ name: "Taxus brevifolia", parts: "bark", location: "China", ecosystems: "" }],
-          kingdom: [],
-        },
-      });
-
-    /** Opens the form while GET .../annotation has not answered; returns its answer. */
-    async function openEarly() {
+  it("COCONUT form opened before the annotation answers: its suggestions come when it does, nothing is filled in (B-M1)", async () => {
+    sessionStorage.setItem("marcus-coconut-token", "t");
+    try {
       let answer: (a: AnnotationOut) => void = () => undefined;
       renderWorkspace({ paper: paper({ segments: [seg("s1", { status: "accepted" })] }) });
       vi.spyOn(api, "getAnnotation").mockReturnValue(new Promise((r) => (answer = r)));
@@ -474,80 +456,15 @@ describe("header", () => {
       client.removeQueries({ queryKey: keys.annotation(ID) });
       fireEvent.click(await screen.findByRole("button", { name: "Send 1 to COCONUT" }));
       const form = await screen.findByRole("dialog");
-      return {
-        form,
-        // the answer, then a tick: the query's subscribers re-render on a timer
-        answer: async (a: AnnotationOut) => {
-          await act(async () => answer(a));
-          await act(() => new Promise((r) => setTimeout(r, 20)));
-        },
-      };
-    }
-
-    it("fills the organisms and the model label when it answers, if none were typed", async () => {
-      sessionStorage.setItem("marcus-coconut-token", "t");
-      try {
-        const { form, answer } = await openEarly();
-        expect(within(form).getByLabelText("Organism")).toHaveValue("");
-        expect(within(form).queryByText(/model suggestion/i)).toBeNull();
-        await answer(suggested());
-        await waitFor(() => expect(within(form).getByLabelText("Organism")).toHaveValue("Taxus brevifolia"));
-        expect(within(form).getByLabelText("Parts")).toHaveValue("bark");
-        expect(within(form).getByText("Organisms: model suggestion")).toBeInTheDocument();
-        // filled, not typed: Close does not ask
-        const ask = vi.spyOn(window, "confirm");
-        fireEvent.click(within(form).getByRole("button", { name: "Close" }));
-        await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-        expect(ask).not.toHaveBeenCalled();
-      } finally {
-        sessionStorage.removeItem("marcus-coconut-token");
-      }
-    });
-
-    it("keeps typed organisms and shows no model label over them", async () => {
-      sessionStorage.setItem("marcus-coconut-token", "t");
-      try {
-        const { form, answer } = await openEarly();
-        fireEvent.change(within(form).getByLabelText("Organism"), { target: { value: "Quercus robur" } });
-        await answer(suggested());
-        expect(within(form).getByLabelText("Organism")).toHaveValue("Quercus robur");
-        expect(within(form).queryByLabelText("Organism 2")).toBeNull();
-        expect(within(form).queryByText(/model suggestion/i)).toBeNull();
-      } finally {
-        sessionStorage.removeItem("marcus-coconut-token");
-      }
-    });
-  });
-
-  it("the open form keeps its starting organisms and label when the annotation changes (B-rr3)", async () => {
-    sessionStorage.setItem("marcus-coconut-token", "t");
-    try {
-      const values = { organism_or_species: ["Taxus brevifolia"] };
-      const organisms = [{ name: "Taxus brevifolia", parts: "", location: "", ecosystems: "" }];
-      renderWorkspace({
-        paper: paper({ segments: [seg("s1", { status: "accepted" })] }),
-        annotation: annotationOut({ status: "done", values, coconut: { organisms, kingdom: [] } }),
-      });
-      await waitFor(() => expect(api.getAnnotation).toHaveBeenCalled());
-      await act(async () => undefined);
-      fireEvent.click(await screen.findByRole("button", { name: "Send 1 to COCONUT" }));
-      const form = await screen.findByRole("dialog");
-      expect(within(form).getByText("Organisms: model suggestion")).toBeInTheDocument();
-      // corrected meanwhile (another tab): the open form is not rewritten under the curator
-      await act(async () => {
-        client.setQueryData(
-          keys.annotation(ID),
-          annotationOut({
-            status: "done",
-            values: { organism_or_species: [] },
-            curated: { organism_or_species: [] },
-            coconut: { organisms: [], kingdom: [] },
-          }),
-        );
-      });
+      fireEvent.change(within(form).getByLabelText("Organism"), { target: { value: "Quercus robur" } });
+      expect(within(form).queryByRole("group", { name: "Model suggestions" })).toBeNull();
+      await act(async () =>
+        answer(annotationOut({ status: "done", values: { organism_or_species: ["Taxus brevifolia"] } })),
+      );
       await act(() => new Promise((r) => setTimeout(r, 20))); // the query's subscribers re-render
-      expect(within(form).getByLabelText("Organism")).toHaveValue("Taxus brevifolia");
-      expect(within(form).getByText("Organisms: model suggestion")).toBeInTheDocument();
+      expect(await within(form).findByRole("group", { name: "Model suggestions" })).toBeInTheDocument();
+      expect(within(form).getByLabelText("Organism")).toHaveValue("Quercus robur");
+      expect(within(form).queryByLabelText("Organism 2")).toBeNull();
     } finally {
       sessionStorage.removeItem("marcus-coconut-token");
     }

@@ -22,7 +22,7 @@ import { paperName, structureTag } from "../ui/tag";
 import { SegmentCompare } from "./Compare";
 import ExportMenu from "./ExportMenu";
 import FocusMode from "./FocusMode";
-import { type CoconutStart, coconutStart } from "./coconutList";
+import { coconutStart } from "./coconutList";
 import ModePrompt, { BackToPick } from "./ModePrompt";
 import PickPanel from "./PagePicker";
 import PickedColumn from "./PickedColumn";
@@ -34,7 +34,7 @@ import { SegmentEditor } from "./SegmentEditor";
 import { coconutStructures, submissionTitle } from "./coconutList";
 import { CARD_OPEN_HINT, filterCounts, hasScaffold, segmentCard } from "./cardState";
 import StatusBar from "./StatusBar";
-import { annotationBusy, useAnnotation, useAutoRunRefresh } from "./useAnnotation";
+import { useAnnotation, useAutoRunRefresh } from "./useAnnotation";
 import { useCardActions } from "./useCardActions";
 import { useReviewRows, type ReviewRow } from "./useReviewRows";
 import { RgroupPaper, useRgroupList } from "./useRgroupRows";
@@ -156,11 +156,7 @@ function PaperFrame({ ws, paper }: { ws: WorkspaceState; paper: PaperDetail }) {
   };
 
   const inCoconut = useCoconutCount(paper.doi);
-  // The open form's starting organisms, fixed when it opens (a later change of the annotation
-  // does not rewrite them); `waiting`: the annotation had not answered yet or was still running,
-  // so its answer when it ends still starts them (the form takes them only if the curator has not
-  // typed organisms).
-  const [sending, setSending] = useState<(CoconutStart & { waiting: boolean }) | null>(null);
+  const [sending, setSending] = useState(false);
   // Repeats not linked on this read: a compound could be sent twice, so wait for the next one.
   const linking = paper.links_ready === false;
   const annotation = useAnnotation(paper.id).data;
@@ -178,9 +174,9 @@ function PaperFrame({ ws, paper }: { ws: WorkspaceState; paper: PaperDetail }) {
     [ws.segments, paper.engine, rgroupList],
   );
   const sendCount = linking ? 0 : toCoconut.send.length;
-  if (sending?.waiting && annotation !== undefined && !annotationBusy(annotation)) {
-    setSending({ ...coconutStart(annotation), waiting: false });
-  }
+  // the annotation's organisms, offered as suggestions in the COCONUT forms (live: they come
+  // when an annotation that was running ends)
+  const organisms = useMemo(() => coconutStart(annotation), [annotation]);
   return (
     <RgroupPaper.Provider value={paper.id}>
     <SideDrafts.Provider value={sideDrafts}>
@@ -219,12 +215,7 @@ function PaperFrame({ ws, paper }: { ws: WorkspaceState; paper: PaperDetail }) {
               disabled={sendCount === 0}
               describedBy={sendCount === 0 ? reasonId : undefined}
               hasPopup="dialog"
-              onClick={() =>
-                setSending({
-                  ...coconutStart(annotation),
-                  waiting: annotation === undefined || annotationBusy(annotation),
-                })
-              }
+              onClick={() => setSending(true)}
             >
               {`Send ${sendCount} to COCONUT`}
             </GlassButton>
@@ -351,10 +342,10 @@ function PaperFrame({ ws, paper }: { ws: WorkspaceState; paper: PaperDetail }) {
           held={toCoconut.held}
           initial={{
             title: submissionTitle({ firstAuthor: paper.first_author, year: paper.year }),
-            ...(sending.organisms.length > 0 ? { organisms: sending.organisms } : {}),
           }}
-          organismsNote={sending.note}
-          onClose={() => setSending(null)}
+          organisms={organisms}
+          drafts={sideDrafts}
+          onClose={() => setSending(false)}
         />
       )}
     </main>

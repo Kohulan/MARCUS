@@ -29,7 +29,7 @@ import {
   sideStructure,
 } from "./sideForm";
 import { drawingUrl } from "./start";
-import { EMPTY_ORGANISM, Field, OrganismFields } from "./SubmitForm";
+import { EMPTY_ORGANISM, Field, OrganismFields, OrganismSuggestions, sameName } from "./SubmitForm";
 import type { OrganismDraft, PaperFields, StructureFields } from "./types";
 import "./coconut.css";
 
@@ -66,28 +66,16 @@ export default function CoconutSidePanel({
   const id = useId();
   // the typed fields start from what MARCUS knows when the form opens, or from what the
   // curator typed before it was closed
-  const [fresh] = useState(() => sideStart(segment, paper, start, built, row));
+  const [fresh] = useState(() => sideStart(segment, paper, built, row));
   const [paperFields, setPaper] = useState<PaperFields>(draft?.paper ?? fresh.paper);
   const [fields, setFields] = useState<StructureFields>(draft?.fields ?? fresh.fields);
-  // Organisms that arrive after the form opened (the annotation ended later, or was corrected)
-  // fill it as if they had been there, unless the curator has changed the organisms meanwhile.
-  const [startOrganisms, setStartOrganisms] = useState(
-    draft?.startOrganisms ?? fresh.paper.organisms,
-  );
-  if (JSON.stringify(start.organisms) !== JSON.stringify(startOrganisms)) {
-    const untouched = JSON.stringify(paperFields.organisms) === JSON.stringify(startOrganisms);
-    setStartOrganisms(start.organisms);
-    if (untouched) setPaper((p) => ({ ...p, organisms: start.organisms }));
-  }
-  // kept for the next opening while it differs from the starting values
-  const changed =
-    JSON.stringify([paperFields, fields]) !==
-    JSON.stringify([{ ...fresh.paper, organisms: startOrganisms }, fresh.fields]);
+  // kept for the next opening (and the batch form) while it differs from the starting values
+  const changed = JSON.stringify([paperFields, fields]) !== JSON.stringify([fresh.paper, fresh.fields]);
   const saveDraft = useRef(onDraft);
   saveDraft.current = onDraft;
   useEffect(() => {
-    saveDraft.current?.(changed ? { paper: paperFields, fields, startOrganisms } : null);
-  }, [changed, paperFields, fields, startOrganisms]);
+    saveDraft.current?.(changed ? { paper: paperFields, fields } : null);
+  }, [changed, paperFields, fields]);
   const [token, setToken] = useState<string | null>(() => getToken());
   const [busy, setBusy] = useState(false);
   const busyNow = useRef(false);
@@ -111,12 +99,14 @@ export default function CoconutSidePanel({
     ...missingFields(shownPaper, [fields]),
   ];
   const fill = missing.length > 0 ? `Fill in ${missing.join(", ")}` : null;
-  const suggested = start.note !== undefined && organism.name === start.organisms[0]?.name;
 
   useEffect(() => heading.current?.focus(), []);
 
   const setOrganism = (change: Partial<OrganismDraft>) =>
     setPaper((p) => ({ ...p, organisms: [{ ...organism, ...change }, ...p.organisms.slice(1)] }));
+  // a suggestion fills the one organism; picked again, it goes
+  const pickOrganism = (o: OrganismDraft) =>
+    setPaper((p) => ({ ...p, organisms: sameName(organism.name, o.name) ? [] : [o] }));
 
   async function send() {
     if (!structure || !token || busyNow.current || fill !== null) return;
@@ -197,23 +187,24 @@ export default function CoconutSidePanel({
             <input id={`${id}-name`} className="coconut-input" value={fields.name}
               onChange={(e) => setFields((f) => ({ ...f, name: e.target.value }))} />
           </Field>
+          <OrganismSuggestions
+            id={`${id}-org-suggest`}
+            note={start.note}
+            suggestions={start.suggestions}
+            chosen={(name) => sameName(organism.name, name)}
+            onPick={pickOrganism}
+          />
+          {annotating && start.suggestions.length === 0 && (
+            <p className="coconut-side__note" role="status">
+              Annotation running: organism suggestions come when it ends
+            </p>
+          )}
           <OrganismFields
             idBase={`${id}-org`}
             label="Organism"
             value={organism}
             onChange={setOrganism}
-            describedBy={suggested ? `${id}-note` : undefined}
           />
-          {suggested && (
-            <p id={`${id}-note`} className="coconut-side__note">
-              {start.note}
-            </p>
-          )}
-          {annotating && !organism.name.trim() && (
-            <p className="coconut-side__note" role="status">
-              Annotation running: organism fills in when it ends
-            </p>
-          )}
           {input("doi", "DOI")}
           {input("title", "Title")}
           {input("evidence", "Evidence", true)}

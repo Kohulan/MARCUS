@@ -784,9 +784,12 @@ async def segments_out(
     shown_ids = {**ids, **{sid: b.row_key for sid, b in built.items()}}
 
     def name_of(seg_id: uuid.UUID) -> str | None:
-        if seg_id in built and built[seg_id].name:
-            return built[seg_id].name
-        return names.get(shown_ids[seg_id]) if seg_id in shown_ids else None
+        # the text's name under today's rule first: a built structure's name stored at its
+        # build (an older rule cut names, curator test 2026-11-30) is the fallback when the
+        # text gives none
+        if seg_id in shown_ids and (name := names.get(shown_ids[seg_id])):
+            return name
+        return built[seg_id].name if seg_id in built else None
 
     flagged = set(
         await db.scalars(
