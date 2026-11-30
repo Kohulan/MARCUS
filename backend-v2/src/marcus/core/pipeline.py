@@ -63,6 +63,7 @@ from marcus.core.models import (
     BackgroundStep,
     Curation,
     DrawingFlag,
+    DrawnSegment,
     ImageJob,
     Owner,
     Paper,
@@ -570,7 +571,9 @@ def _check_rgroups_result(result: dict) -> None:
     # labels only the drawing's captions name (curator test 2026-11-30): R-group labels the
     # model was not asked for; the rows' groups are over both, in label order
     captions = result.get("caption_labels", [])
-    if not isinstance(captions, list) or not all(_is_text(lab) and is_label(lab) for lab in captions):
+    if not isinstance(captions, list) or not all(
+        _is_text(lab) and is_label(lab) for lab in captions
+    ):
         raise BadResult("rgroups: 'caption_labels' must be a list of R-group labels")
     error = rgroup_extraction.labels_error(labels)
     if not error and set(captions) & set(labels):
@@ -677,6 +680,10 @@ def _read_steps(session: Session, paper: Paper, segments: list[Segment]) -> list
     return steps
 
 
+# marcus.core.boxes queues a drawn box's reads and reopens its paper as the planner does
+read_steps = _read_steps
+
+
 def background_engines(paper_engine: str) -> list[str]:
     """The engines that read every new segment beside the paper's own (phase B item 3): those of
     marcus.core.agreement but the paper's. None for the fake engine (tests and the fake stack,
@@ -725,7 +732,11 @@ def _store_seg_cache(session: Session, paper: Paper, seg_version: str) -> None:
             DrawingFlag.segment_id.is_not(None).label("check_drawing"),
         )
         .outerjoin(DrawingFlag, DrawingFlag.segment_id == Segment.id)
-        .where(Segment.paper_id == paper.id, ~built_clause())  # built: not the segmenter's
+        .where(
+            Segment.paper_id == paper.id,
+            ~built_clause(),  # built: not the segmenter's
+            ~exists().where(DrawnSegment.segment_id == Segment.id),  # drawn by the curator
+        )
         .order_by(Segment.page, Segment.idx)
     ).all()
     payload = {
@@ -1273,6 +1284,10 @@ def _reopen(paper: Paper, started_ip: str | None) -> None:
         paper.status = PaperStatus.PROCESSING.value
         paper.error = None
         keep_address(paper, started_ip)
+
+
+reopen = _reopen
+finish_check = _finish_check  # marcus.core.boxes: a deleted drawn box may have been the last work
 
 
 def _rendered_pages(session: Session, paper: Paper) -> set[int]:

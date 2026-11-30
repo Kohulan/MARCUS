@@ -183,7 +183,7 @@ describe("focus mode", () => {
     expect(page).toHaveAttribute("src", `/api/v2/papers/${ID}/pages/1/image`);
     expect(within(region).getByRole("img", { name: "Crop [02]" })).toHaveAttribute(
       "src",
-      "/api/v2/segments/s2/image",
+      "/api/v2/segments/s2/image?v=100-200-400-500",
     );
     // Engines listed, newest per engine, with validity.
     const engines = within(region).getByRole("table", { name: "Engines" });
@@ -201,6 +201,44 @@ describe("focus mode", () => {
     );
     const region = await focusRegion();
     expect(within(region).getByText("Compound 22c · 7-methylpredurallone")).toBeInTheDocument();
+  });
+
+  it("the page zooms (curator test 2026-11-30): its image and boxes sit in the zoomed layer", async () => {
+    renderAt(paper([segment("s1")]), "?s=s1&focus=1");
+    const region = await focusRegion();
+    const page = within(region).getByRole("img", { name: "Page 1" });
+    expect(page.closest(".zoompan__layer")).not.toBeNull();
+    fireEvent.click(within(region).getByRole("button", { name: "Zoom in, Page 1" }));
+    expect(page.closest<HTMLElement>(".zoompan__layer")!.style.width).toBe("150%");
+  });
+
+  it("says when the structure is the same molecule as another card (curator test 2026-11-30)", async () => {
+    renderAt(paper([segment("s1", { inchikey: "K" }), segment("s2", { inchikey: "K" })]), "?s=s1&focus=1");
+    const region = await focusRegion();
+    expect(within(region).getByText("Same as [02]")).toBeInTheDocument();
+  });
+
+  it("an accepted structure can be marked Natural or Synthetic (curator test 2026-11-30)", async () => {
+    renderAt(
+      paper([segment("s1", { natural: true, curation: curation({ status: "accepted", smiles: null, molfile: null, note: null }) })]),
+      "?s=s1&focus=1",
+    );
+    const region = await focusRegion();
+    expect(within(region).getByRole("button", { name: "Natural [01]" })).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("the page has the box tool: Box, and Redraw for an undecided structure (curator test 2026-11-30)", async () => {
+    renderAt(paper([segment("s1"), segment("s2", { curation: curation({ status: "accepted" }) })]), "?s=s1&focus=1");
+    const region = await focusRegion();
+    const page = within(region).getByRole("img", { name: "Page 1" });
+    Object.defineProperty(page, "naturalWidth", { value: 2480 });
+    Object.defineProperty(page, "naturalHeight", { value: 3510 });
+    fireEvent.load(page);
+    expect(within(region).getByRole("button", { name: "Box, Page 1" })).toBeEnabled();
+    expect(within(region).getByRole("button", { name: "Redraw, Page 1" })).toBeInTheDocument();
+    press("ArrowRight");
+    await waitFor(() => expect(within(region).getByText("[02] · Page 1")).toBeInTheDocument());
+    expect(within(region).queryByRole("button", { name: "Redraw, Page 1" })).toBeNull();
   });
 
   it("draws the box from bbox [x0, y0, x1, y1] scaled to the page image", async () => {
@@ -242,6 +280,7 @@ describe("focus mode", () => {
     press("a");
     const landed = await within(region).findByRole("img", { name: "Accepted" });
     expect(landed).toHaveClass("stamp--landing");
+    press("Escape"); // the COCONUT form an accept opens: closed, focus mode moves on
     await waitFor(() => expect(within(region).getByText("[02] · Page 1")).toBeInTheDocument());
     press("ArrowLeft");
     await waitFor(() => expect(within(region).getByText("[01] · Page 1")).toBeInTheDocument());
@@ -304,6 +343,8 @@ describe("focus mode", () => {
     );
     const region = await focusRegion();
     press("a");
+    await within(region).findByRole("complementary", { name: "COCONUT [01]" });
+    press("Escape"); // the COCONUT form an accept opens: the move on waits for it
     await waitFor(() => expect(within(region).getByText("[03] · Page 1")).toBeInTheDocument());
     expect(screen.getByTestId("where")).toHaveTextContent("?s=s3&focus=1");
   });
@@ -317,6 +358,9 @@ describe("focus mode", () => {
       vi.useFakeTimers();
       act(() => {
         press("a");
+      });
+      act(() => {
+        press("Escape"); // closes the COCONUT form the accept opened
       });
       // No timer needed: the next structure is there before any time passes.
       expect(screen.getByTestId("where")).toHaveTextContent("?s=s2&focus=1");
@@ -544,11 +588,12 @@ describe("focus mode", () => {
     expect(put.mock.calls.some(([id]) => id === "s2")).toBe(false);
   });
 
-  it("C right after A compares the structure it opened on (the move is cancelled)", async () => {
+  it("C right after A compares the structure it opened on (no move while its form is open)", async () => {
     putSpy();
     renderAt(paper([segment("s1"), segment("s2")]), "?s=s1&focus=1");
     const region = await focusRegion();
     press("a");
+    region.focus(); // the COCONUT form the accept opened took focus
     press("c");
     await screen.findByRole("dialog", { name: /Compare engines/ });
     await act(() => new Promise((r) => setTimeout(r, 400)));
@@ -626,6 +671,138 @@ describe("focus mode", () => {
   });
 });
 
+describe("back to To check (curator test 2026-11-30)", () => {
+  it("U on an accepted structure sends it back to unchecked and stays on it", async () => {
+    const put = putSpy();
+    renderAt(
+      paper([
+        segment("s1", { curation: curation({ status: "accepted", smiles: null, molfile: null, note: null }) }),
+        segment("s2"),
+      ]),
+      "?s=s1&focus=1",
+    );
+    const region = await focusRegion();
+    press("u");
+    await waitFor(() => expect(put).toHaveBeenCalledTimes(1));
+    expect(put.mock.calls[0]![0]).toBe("s1");
+    expect(put.mock.calls[0]![1]).toMatchObject({ status: "unchecked" });
+    expect(put.mock.calls[0]![2]).toBe(true);
+    await new Promise((r) => setTimeout(r, 400));
+    expect(within(region).getByText("[01] · Page 1")).toBeInTheDocument();
+  });
+
+  it("the Undo button shows on a decided structure only", async () => {
+    putSpy();
+    renderAt(
+      paper([
+        segment("s1", { curation: curation({ status: "rejected", smiles: null, molfile: null, note: null }) }),
+        segment("s2"),
+      ]),
+      "?s=s1&focus=1",
+    );
+    const region = await focusRegion();
+    expect(within(region).getByRole("button", { name: /^Undo/ })).toBeInTheDocument();
+    press("ArrowRight");
+    await waitFor(() => expect(within(region).getByText("[02] · Page 1")).toBeInTheDocument());
+    expect(within(region).queryByRole("button", { name: /^Undo/ })).toBeNull();
+  });
+
+  it("U on an undecided structure does nothing", async () => {
+    const put = putSpy();
+    renderAt(paper([segment("s1"), segment("s2")]), "?s=s1&focus=1");
+    await focusRegion();
+    press("u");
+    await new Promise((r) => setTimeout(r, 50));
+    expect(put).not.toHaveBeenCalled();
+  });
+});
+
+describe("COCONUT form in focus mode (curator test 2026-11-30)", () => {
+  it("A opens the COCONUT form of that structure and stays on it", async () => {
+    putSpy();
+    renderAt(paper([segment("s1"), segment("s2")]), "?s=s1&focus=1");
+    const region = await focusRegion();
+    press("a");
+    expect(await within(region).findByRole("complementary", { name: "COCONUT [01]" })).toBeInTheDocument();
+    await new Promise((r) => setTimeout(r, 400));
+    expect(within(region).getByText("[01] · Page 1")).toBeInTheDocument();
+  });
+
+  it("the COCONUT button of an accepted structure opens and closes it", async () => {
+    putSpy();
+    renderAt(
+      paper([segment("s1", { curation: curation({ status: "accepted", smiles: null, molfile: null, note: null }) })]),
+      "?s=s1&focus=1",
+    );
+    const region = await focusRegion();
+    const button = within(region).getByRole("button", { name: "COCONUT form [01]" });
+    fireEvent.click(button);
+    expect(await within(region).findByRole("complementary", { name: "COCONUT [01]" })).toBeInTheDocument();
+    expect(button).toHaveAttribute("aria-expanded", "true");
+    fireEvent.click(button);
+    expect(within(region).queryByRole("complementary", { name: "COCONUT [01]" })).toBeNull();
+  });
+
+  it("Esc closes the form first, then focus mode", async () => {
+    putSpy();
+    renderAt(paper([segment("s1"), segment("s2")]), "?s=s1&focus=1");
+    const region = await focusRegion();
+    press("a");
+    await within(region).findByRole("complementary", { name: "COCONUT [01]" });
+    region.focus();
+    press("Escape");
+    await waitFor(() => expect(screen.queryByRole("complementary", { name: "COCONUT [01]" })).toBeNull());
+    expect(screen.getByRole("region", { name: /^Focus/ })).toBeInTheDocument();
+    press("Escape");
+    await waitFor(() => expect(screen.queryByRole("region", { name: /^Focus/ })).toBeNull());
+  });
+
+  it("A pressed on a button inside the form does not decide again", async () => {
+    const put = putSpy();
+    renderAt(paper([segment("s1"), segment("s2")]), "?s=s1&focus=1");
+    const region = await focusRegion();
+    press("a");
+    const form = await within(region).findByRole("complementary", { name: "COCONUT [01]" });
+    await waitFor(() => expect(put).toHaveBeenCalledTimes(1));
+    const close = within(form).getByRole("button", { name: "Close" });
+    close.focus();
+    fireEvent.keyDown(close, { key: "r" });
+    await new Promise((r) => setTimeout(r, 50));
+    expect(put).toHaveBeenCalledTimes(1);
+  });
+
+  it("Undo and Reject close the form (final review)", async () => {
+    putSpy();
+    renderAt(paper([segment("s1")]), "?s=s1&focus=1");
+    const region = await focusRegion();
+    press("a");
+    await within(region).findByRole("complementary", { name: "COCONUT [01]" });
+    fireEvent.click(await within(region).findByRole("button", { name: /^Undo/ }));
+    await waitFor(() => expect(within(region).queryByRole("complementary", { name: "COCONUT [01]" })).toBeNull());
+    press("a");
+    await within(region).findByRole("complementary", { name: "COCONUT [01]" });
+    fireEvent.click(within(region).getByRole("button", { name: /^Reject/ }));
+    await waitFor(() => expect(within(region).queryByRole("complementary", { name: "COCONUT [01]" })).toBeNull());
+  });
+
+  it("what was typed stays when the form is closed and opened again", async () => {
+    putSpy();
+    renderAt(
+      paper([segment("s1", { curation: curation({ status: "accepted", smiles: null, molfile: null, note: null }) })]),
+      "?s=s1&focus=1",
+    );
+    const region = await focusRegion();
+    const button = within(region).getByRole("button", { name: "COCONUT form [01]" });
+    fireEvent.click(button);
+    let form = await within(region).findByRole("complementary", { name: "COCONUT [01]" });
+    fireEvent.change(await within(form).findByLabelText("Name"), { target: { value: "Typed" } });
+    fireEvent.click(button);
+    fireEvent.click(button);
+    form = await within(region).findByRole("complementary", { name: "COCONUT [01]" });
+    expect(within(form).getByLabelText("Name")).toHaveValue("Typed");
+  });
+});
+
 describe("useReviewKeys", () => {
   // The keys act only while focus is inside the focus-mode region (WCAG 2.1.4, "active only
   // on focus"): each test gets a focusable region and sends its keys from there.
@@ -650,13 +827,14 @@ describe("useReviewKeys", () => {
       next: vi.fn(),
       close: vi.fn(),
       help: vi.fn(),
+      undo: vi.fn(),
     };
   }
 
-  it("maps the keys exactly (A R E C ← → Esc ?)", () => {
+  it("maps the keys exactly (A R E C U ← → Esc ?)", () => {
     const h = handlers();
     keysIn(h);
-    for (const key of ["a", "r", "e", "c", "ArrowLeft", "ArrowRight", "Escape", "?"]) {
+    for (const key of ["a", "r", "e", "c", "u", "ArrowLeft", "ArrowRight", "Escape", "?"]) {
       fireEvent.keyDown(region, { key });
     }
     for (const fn of Object.values(h)) expect(fn).toHaveBeenCalledTimes(1);

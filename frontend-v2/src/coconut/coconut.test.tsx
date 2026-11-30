@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { resetCoconutChecks } from "../lookup/coconutInchikey";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   buildReport,
@@ -432,6 +433,90 @@ function fillPaper() {
 function row(tag: string) {
   return screen.getByRole("listitem", { name: new RegExp(`\\[${tag}\\]`) });
 }
+
+describe("batch rows show the compound ID and the crop (curator test 2026-11-30)", () => {
+  it("a row shows its crop and its compound ID beside the tag", () => {
+    sessionStorage.setItem(TOKEN_KEY, TOKEN);
+    renderForm([
+      { segmentId: "s1", n: 1, smiles: "CCO", name: "Ethanol", compound_id: "8a", cropUrl: "/crop/s1" },
+      { segmentId: "s2", n: 2, smiles: "CCN", name: "Ethylamine", compound_id: null, cropUrl: "/crop/s2" },
+    ]);
+    const crop = within(row("01")).getByRole("img", { name: "Crop [01]" });
+    expect(crop).toHaveAttribute("src", "/crop/s1");
+    expect(crop).toHaveAttribute("loading", "lazy");
+    expect(within(row("01")).getByText("8a")).toHaveClass("coconut-row__id");
+    expect(row("02").querySelector(".coconut-row__id")).toBeNull();
+  });
+});
+
+describe("batch form: the same molecule twice (curator test 2026-11-30)", () => {
+  it("a later structure of the same molecule starts left out, tagged; it can be put back", () => {
+    sessionStorage.setItem(TOKEN_KEY, TOKEN);
+    renderForm([
+      { segmentId: "s1", n: 1, smiles: "CCO", name: "A", sameAs: [3] },
+      { segmentId: "s2", n: 2, smiles: "CCN", name: "B" },
+      { segmentId: "s3", n: 3, smiles: "OCC", name: "C", sameAs: [1] },
+    ]);
+    expect(within(row("01")).getByText("Same as [03]")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Name for structure 3")).toBeNull();
+    const removed = screen.getByRole("region", { name: "Removed from this send (1)" });
+    expect(within(removed).getByText("Same as [01]")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Send 2 to COCONUT" })).toBeInTheDocument();
+    fireEvent.click(within(removed).getByRole("button", { name: "Put back [03]" }));
+    expect(screen.getByLabelText("Name for structure 3")).toBeInTheDocument();
+  });
+});
+
+describe("batch form: In COCONUT? (curator test 2026-11-30)", () => {
+  it("each row with an InChIKey can be checked; Check all checks every row one by one", async () => {
+    resetCoconutChecks();
+    sessionStorage.setItem(TOKEN_KEY, TOKEN);
+    const search = vi.fn((_url: string, init?: RequestInit) => {
+      const q = JSON.parse(String(init?.body)) as { query: string };
+      const ids = q.query === "AAAAAAAAAAAAAA-UHFFFAOYSA-N" ? ["CNP1"] : [];
+      return Promise.resolve(new Response(JSON.stringify({ data: { data: ids.map((identifier) => ({ identifier })) } })));
+    });
+    stubFetch(async (url, init) => search(String(url), init));
+    renderForm([
+      { segmentId: "s1", n: 1, smiles: "CCO", name: "A", inchikey: "AAAAAAAAAAAAAA-UHFFFAOYSA-N" },
+      { segmentId: "s2", n: 2, smiles: "CCN", name: "B", inchikey: "BBBBBBBBBBBBBB-UHFFFAOYSA-N" },
+      { segmentId: "s3", n: 3, smiles: "CCC", name: "C" },
+    ]);
+    expect(within(row("01")).getByRole("button", { name: "In COCONUT? [01]" })).toBeInTheDocument();
+    expect(within(row("03")).queryByRole("button", { name: /In COCONUT/ })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Check all in COCONUT" }));
+    expect(await within(row("01")).findByRole("link", { name: "In COCONUT: CNP1" })).toBeInTheDocument();
+    expect(await within(row("02")).findByText("Not in COCONUT")).toBeInTheDocument();
+    expect(search).toHaveBeenCalledTimes(3); // [01] exact; [02] full key, then its first block
+  });
+});
+
+describe("batch form: synthetic structures (curator test 2026-11-30)", () => {
+  it("a structure marked synthetic starts left out, tagged Synthetic", () => {
+    sessionStorage.setItem(TOKEN_KEY, TOKEN);
+    renderForm([
+      { segmentId: "s1", n: 1, smiles: "CCO", name: "A" },
+      { segmentId: "s2", n: 2, smiles: "CCN", name: "B", natural: false },
+    ]);
+    expect(screen.queryByLabelText("Name for structure 2")).toBeNull();
+    const removed = screen.getByRole("region", { name: "Removed from this send (1)" });
+    expect(within(removed).getByText("Synthetic")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Send 1 to COCONUT" })).toBeInTheDocument();
+  });
+});
+
+describe("batch form: a synthetic duplicate (final review)", () => {
+  it("an earlier synthetic row does not push out a later natural row of the same molecule", () => {
+    sessionStorage.setItem(TOKEN_KEY, TOKEN);
+    renderForm([
+      { segmentId: "s3", n: 3, smiles: "CCO", name: "A", sameAs: [7], natural: false },
+      { segmentId: "s7", n: 7, smiles: "OCC", name: "B", sameAs: [3] },
+    ]);
+    expect(screen.getByLabelText("Name for structure 7")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Name for structure 3")).toBeNull();
+    expect(screen.getByRole("button", { name: "Send 1 to COCONUT" })).toBeInTheDocument();
+  });
+});
 
 describe("CoconutLogin", () => {
   it("logs in and hands the token back; the password is not logged", async () => {
@@ -995,6 +1080,45 @@ describe("SubmitForm: organisms per structure and side form drafts", () => {
     expect(within(row("01")).getByLabelText("Comment")).toHaveValue("drawn as the salt");
     expect(within(row("01")).getByLabelText("Organism")).toHaveValue("Glycine max");
     expect(within(row("01")).getByLabelText("Parts")).toHaveValue("seeds");
+  });
+});
+
+describe("SubmitForm: the row shows its organism (curator test 2026-11-30)", () => {
+  it("each row has its organism field without opening More; typed there, it is that row's", async () => {
+    sessionStorage.setItem(TOKEN_KEY, TOKEN);
+    stubFetch(okServer());
+    const drafts = new Map([
+      [
+        "s1",
+        {
+          paper: {
+            title: "x", doi: "10.1/x", evidence: "e", comment: "",
+            organisms: [{ name: "Glycine max", parts: "", location: "", ecosystems: "" }],
+          },
+          fields: { name: "Ethanol", structuralComments: "" },
+        },
+      ],
+    ]);
+    render(
+      <SubmitForm
+        paper={{ id: "p1", title: "A paper", doi: "10.1/x" }}
+        structures={structures.slice(0, 2)}
+        drafts={drafts}
+        onClose={() => {}}
+      />,
+    );
+    expect(within(row("01")).getByLabelText("Organism for structure 1")).toHaveValue("Glycine max");
+    const second = within(row("02")).getByLabelText("Organism for structure 2");
+    expect(second).toHaveValue("");
+    fireEvent.change(second, { target: { value: "Salix alba" } });
+    const sheet = screen.getByRole("group", { name: "Paper" });
+    fireEvent.change(within(sheet).getByLabelText("Title"), { target: { value: "T" } });
+    fireEvent.click(screen.getByRole("button", { name: "Send 2 to COCONUT" }));
+    expect(await screen.findByText("Report 1")).toBeInTheDocument();
+    const sent = calls.flatMap((c) => bodyOf(c).mutate.map((m) => m.attributes));
+    const organismOf = (a: ReportCreate) =>
+      a.suggested_changes.new_molecule_data.references[0]!.organisms.map((o) => o.name);
+    expect(sent.map(organismOf)).toEqual([["Glycine max"], ["Salix alba"]]);
   });
 });
 

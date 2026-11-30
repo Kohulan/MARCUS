@@ -23,6 +23,7 @@ import PageWithBoxes, { type PageImage, type PageMarker } from "./PageWithBoxes"
 import BuiltFamily from "./BuiltFamily";
 import { families } from "./built";
 import { rowCardProps } from "./cardProps";
+import { selectedBox, useBoxActions } from "./BoxTool";
 import StructureCard from "./StructureCard";
 import TextColumn from "./TextColumn";
 import { useCardActions } from "./useCardActions";
@@ -121,8 +122,9 @@ export default function PaperView({
     (segmentId: string, status: CurationStatus) => {
       decide(segmentId, status);
       if (status === "accepted") onSide(segmentId);
+      else if (status === "unchecked" && side === segmentId) onSide(null);
     },
-    [decide, onSide],
+    [decide, onSide, side],
   );
   // an accepted card's COCONUT button: opens its form again, or closes it
   const onCoconut = useCallback(
@@ -246,6 +248,14 @@ export default function PaperView({
 
   const pageOf = (id: string | null) => (id === null ? undefined : byId.get(id)?.page);
   const selectedPage = pageOf(selection);
+  // the box tool (curator test 2026-11-30): what the selected structure's box allows
+  const boxes = useBoxActions(paper.id, ws.live.reconnect);
+  const selBox = useMemo(() => {
+    const seg = segments.find((s) => s.id === selection);
+    const row = rows.find((r) => r.segmentId === selection);
+    const hasBuilt = segments.some((s) => s.built_from === selection);
+    return selectedBox(seg, row?.state, row !== undefined, hasBuilt);
+  }, [segments, rows, selection]);
   const hoveredPage = pageOf(hovered);
 
   // Built cards sit in one box under their scaffold (families; owner, 2026-11-26).
@@ -298,6 +308,10 @@ export default function PaperView({
                 onHover={setHovered}
                 isMain={mainPage === page0}
                 onMark={markers.has(page0) || mainPage === page0 ? onMark : null}
+                onNewBox={boxes.add}
+                selectedBox={selectedPage === page0 ? selBox : null}
+                onRedrawBox={boxes.redraw}
+                onDeleteBox={boxes.remove}
               />
             ))}
           </div>

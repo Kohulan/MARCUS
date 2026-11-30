@@ -37,6 +37,8 @@ from marcus.api.schemas import (
     BuildOut,
     CurationIn,
     CurationOut,
+    NaturalIn,
+    NaturalOut,
     PredictionRequest,
     ReadAccepted,
     StepAccepted,
@@ -52,9 +54,12 @@ from marcus.core.enumeration import build_rows, scaffold_core
 from marcus.core.enums import Engine
 from marcus.core.models import (
     BuiltSegment,
+    CuratedRgroupRows,
     Curation,
     InheritedStatus,
+    NaturalMark,
     Owner,
+    Paper,
     Prediction,
     RgroupExtraction,
     Step,
@@ -265,12 +270,18 @@ async def build_structures(
         smiles, molfile, labels = None, None, []
     if not drawn_labels(labels):
         raise HTTPException(status_code=409, detail="no_rgroups")
+    # the curator's edited rows first (curator test 2026-11-30), else the shown reading's
+    edited = await db.get(CuratedRgroupRows, segment.id)
     extraction = await db.get(RgroupExtraction, shown.id) if shown is not None else None
-    if extraction is None or extraction.status != "done" or not extraction.rows:
+    if edited is not None and edited.rows:
+        rows = list(edited.rows)
+    elif extraction is not None and extraction.status == "done" and extraction.rows:
+        rows = list(extraction.rows)
+    else:
         raise HTTPException(status_code=409, detail="no_rows")
     found = await figure_labels(paper.id)
     names = found[1] if found is not None else {}
-    outcomes = await CHEM.run(build_rows, smiles, molfile, extraction.rows)
+    outcomes = await CHEM.run(build_rows, smiles, molfile, rows)
     used: str | None = None
     differ = False
     if not curated and any("smiles" not in o for o in outcomes):
@@ -287,7 +298,7 @@ async def build_structures(
             if core is None or await CHEM.run(scaffold_core, other.smiles, other.molfile) != core:
                 differ = True
                 continue
-            tried = await CHEM.run(build_rows, other.smiles, other.molfile, extraction.rows)
+            tried = await CHEM.run(build_rows, other.smiles, other.molfile, rows)
             if (n := sum("smiles" in o for o in tried)) > best:
                 best, outcomes, used = n, tried, other.engine
                 smiles, molfile = other.smiles, other.molfile
@@ -311,6 +322,28 @@ async def build_structures(
     )
 
 
+@router.put("/segments/{segment_id}/natural", response_model=NaturalOut)
+async def put_natural(
+    segment_id: uuid.UUID,
+    body: NaturalIn,
+    owner: Owner = Depends(current_owner),
+    db: AsyncSession = Depends(get_db),
+) -> NaturalOut:
+    """The curator's natural/synthetic mark (curator test 2026-11-30); null clears it. Leaves
+    the decision as it is. Synthetic structures start left out of COCONUT sends (the UI)."""
+    segment, _ = await get_owned_segment(db, owner, segment_id)
+    mark = await db.get(NaturalMark, segment.id)
+    if body.natural is None:
+        if mark is not None:
+            await db.delete(mark)
+    elif mark is None:
+        db.add(NaturalMark(segment_id=segment.id, natural=body.natural))
+    else:
+        mark.natural = body.natural
+    await db.commit()
+    return NaturalOut(natural=body.natural)
+
+
 @router.put("/segments/{segment_id}/curation", response_model=CurationOut)
 async def put_curation(
     segment_id: uuid.UUID,
@@ -321,6 +354,8 @@ async def put_curation(
     db: AsyncSession = Depends(get_db),
 ) -> CurationOut:
     segment, paper = await get_owned_segment(db, owner, segment_id, with_labels=True)
+    # the paper lock a box redraw takes (marcus.core.boxes): a decision never lands mid-redraw
+    await db.execute(select(Paper.id).where(Paper.id == paper.id).with_for_update())
     # ?shown_prediction_id=: the prediction the card showed, frozen with a decision on it
     # (marcus.api.decisions); it must be this segment's own.
     if (

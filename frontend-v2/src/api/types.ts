@@ -185,6 +185,14 @@ export interface SegmentOut {
    * changed by a Build or a pick; null before (tagNumbers numbers such cards by their place).
    */
   number?: number | null;
+  /** The InChIKey of the structure the card shows; null for a scaffold, none, or not known yet
+   *  (curator test 2026-11-30: duplicate warning, COCONUT check). */
+  inchikey?: string | null;
+  /** A box the curator drew or redrew on the page. */
+  drawn?: boolean;
+  /** The curator's mark: true natural product, false synthetic, null not set (a repeat shows
+   *  its main structure's, a built one its scaffold's). */
+  natural?: boolean | null;
   /**
    * Pages (0-based) of structures with the same compound ID but another structure, not linked
    * (the main-figure one, or its look-alikes): the card asks to check. [] or absent: none.
@@ -505,3 +513,9 @@ export interface RgroupList {
 export interface RgroupStarted {
   step_id: string | null;
 }
+
+/** A box the curator drew or redrew (curator test 2026-11-30). */
+export type BoxOut = { id: string; page: number; idx: number; bbox: [number, number, number, number] };
+
+/** A scaffold's rows: the curator's edited ones (`edited`), else the reading's. */
+export type RgroupRowsOut = { rows: RgroupRow[]; edited: boolean };

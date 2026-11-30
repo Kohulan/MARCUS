@@ -84,6 +84,14 @@ ALLOWED_ROUTES = {
     ("POST", "/api/v2/segments/{segment_id}/read"),  # pick a structure
     ("POST", "/api/v2/segments/{segment_id}/build"),  # Markush Phase 3
     ("PUT", "/api/v2/segments/{segment_id}/curation"),
+    # curator test 2026-11-30: the mark, the box tool, the edited R-group rows
+    ("PUT", "/api/v2/segments/{segment_id}/natural"),
+    ("POST", "/api/v2/papers/{paper_id}/pages/{n}/segments"),
+    ("PUT", "/api/v2/segments/{segment_id}/bbox"),
+    ("DELETE", "/api/v2/segments/{segment_id}"),
+    ("GET", "/api/v2/segments/{segment_id}/rgroup-rows"),
+    ("PUT", "/api/v2/segments/{segment_id}/rgroup-rows"),
+    ("DELETE", "/api/v2/segments/{segment_id}/rgroup-rows"),
     ("PUT", "/api/v2/papers/{paper_id}/curation"),
     ("PUT", "/api/v2/papers/{paper_id}/main-figure"),
     ("GET", "/api/v2/queue"),

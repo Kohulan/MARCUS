@@ -92,17 +92,27 @@ function DrawingLarge({
   );
 }
 
-/** A structure's row cell: its 2D drawing (click: larger), and the SMILES that is sent under it. */
+/** A structure's row cell: its 2D drawing (click: larger) beside the paper's crop, and the SMILES that is sent under it. */
 export function StructureCell({ structure, name }: { structure: SubmitStructure; name?: string }) {
   return (
     <div className="coconut-row__structure">
-      <CoconutDrawing
-        className="coconut-row__drawing"
-        url={structure.drawing ?? null}
-        tag={structureTag(structure.n)}
-        name={name ?? structure.name}
-        smiles={structure.smiles}
-      />
+      <div className="coconut-row__pictures">
+        <CoconutDrawing
+          className="coconut-row__drawing"
+          url={structure.drawing ?? null}
+          tag={structureTag(structure.n)}
+          name={name ?? structure.name}
+          smiles={structure.smiles}
+        />
+        {structure.cropUrl ? (
+          <img
+            className="coconut-row__crop"
+            src={structure.cropUrl}
+            alt={`Crop ${structureTag(structure.n)}`}
+            loading="lazy"
+          />
+        ) : null}
+      </div>
       <code className="coconut-row__smiles">
         {structure.smiles}
       </code>

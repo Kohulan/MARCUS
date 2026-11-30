@@ -406,6 +406,116 @@ describe("Paper view", () => {
     expect(screen.getByRole("img", { name: "Page 1" })).toHaveAttribute("loading", "lazy");
     expect(screen.queryByRole("img", { name: "Page 3" })).not.toBeInTheDocument();
   });
+
+  it("a card whose structure is the same molecule as another says so (curator test 2026-11-30)", async () => {
+    renderAt(
+      paper([
+        segment("s1", { page: 0, inchikey: "KEY-A" }),
+        segment("s2", { page: 0, idx: 1, inchikey: "KEY-B" }),
+        segment("s3", { page: 0, idx: 2, inchikey: "KEY-A" }),
+      ]),
+    );
+    expect(await screen.findByText("Same as [03]")).toBeInTheDocument();
+    expect(screen.getByText("Same as [01]")).toBeInTheDocument();
+    expect(screen.queryByText("Same as [02]")).toBeNull();
+  });
+
+  it("an accepted card offers In COCONUT? (curator test 2026-11-30)", async () => {
+    const accepted = { status: "accepted" as const, smiles: null, molfile: null, note: null };
+    renderAt(
+      paper([
+        segment("s1", { page: 0, inchikey: "KEY-A", curation: accepted }),
+        segment("s2", { page: 0, idx: 1, inchikey: "KEY-B" }),
+      ]),
+    );
+    expect(await screen.findByRole("button", { name: "In COCONUT? [01]" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "In COCONUT? [02]" })).toBeNull();
+  });
+
+  it("an accepted card can be marked Natural or Synthetic (curator test 2026-11-30)", async () => {
+    const accepted = { status: "accepted" as const, smiles: null, molfile: null, note: null };
+    renderAt(paper([segment("s1", { page: 0, curation: accepted, natural: false }), segment("s2", { page: 0, idx: 1 })]));
+    expect(await screen.findByRole("button", { name: "Synthetic [01]" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.queryByRole("button", { name: "Synthetic [02]" })).toBeNull();
+  });
+
+  it("Box draws a new box on the page (curator test 2026-11-30)", async () => {
+    class FakePointer extends MouseEvent {
+      pointerId: number;
+      constructor(type: string, init: PointerEventInit = {}) {
+        super(type, init);
+        this.pointerId = init.pointerId ?? 1;
+      }
+    }
+    vi.stubGlobal("PointerEvent", FakePointer);
+    const add = vi.spyOn(api, "addBox").mockResolvedValue({ id: "n1", page: 0, idx: 900, bbox: [0, 0, 1, 1] });
+    renderAt(paper([segment("s1", { page: 0 })]));
+    await loadPage(1);
+    fireEvent.click(screen.getByRole("button", { name: "Box, Page 1" }));
+    const draw = screen.getByRole("application", { name: "Draw a box on Page 1" });
+    draw.getBoundingClientRect = () => ({ left: 0, top: 0, width: 248, height: 350.7 }) as DOMRect;
+    fireEvent.pointerDown(draw, { button: 0, clientX: 10, clientY: 20, pointerId: 1 });
+    fireEvent.pointerUp(draw, { clientX: 60, clientY: 70, pointerId: 1 });
+    await waitFor(() => expect(add).toHaveBeenCalledTimes(1));
+    expect(add.mock.calls[0]!.slice(0, 2)).toEqual([ID, 0]);
+    expect(add.mock.calls[0]![2]).toEqual([100, 200, 600, 700]);
+    expect(screen.queryByRole("application", { name: "Draw a box on Page 1" })).toBeNull();
+    vi.unstubAllGlobals();
+  });
+
+  it("Redraw is offered for the selected structure's own box, not once it is decided", async () => {
+    const accepted = { status: "accepted" as const, smiles: null, molfile: null, note: null };
+    renderAt(paper([segment("s1", { page: 0 }), segment("s2", { page: 0, idx: 1, curation: accepted })]), {
+      search: "?view=paper&s=s1",
+    });
+    await loadPage(1);
+    expect(await screen.findByRole("button", { name: "Redraw, Page 1" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Delete box, Page 1" })).toBeNull();
+  });
+
+  it("no Redraw for a decided structure", async () => {
+    const accepted = { status: "accepted" as const, smiles: null, molfile: null, note: null };
+    renderAt(paper([segment("s2", { page: 0, curation: accepted })]), { search: "?view=paper&s=s2" });
+    await loadPage(1);
+    expect(screen.queryByRole("button", { name: "Redraw, Page 1" })).toBeNull();
+  });
+
+  it("a box the curator drew can be deleted, after a question", async () => {
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    const del = vi.spyOn(api, "deleteBox").mockResolvedValue(undefined);
+    renderAt(paper([segment("s9", { page: 0, idx: 900, drawn: true })]), { search: "?view=paper&s=s9" });
+    await loadPage(1);
+    fireEvent.click(await screen.findByRole("button", { name: "Delete box, Page 1" }));
+    await waitFor(() => expect(del).toHaveBeenCalledWith("s9"));
+  });
+
+  it("a refused redraw says what to do first", async () => {
+    vi.stubGlobal(
+      "PointerEvent",
+      class extends MouseEvent {
+        pointerId = 1;
+      },
+    );
+    const redraw = vi.spyOn(api, "redrawBox").mockRejectedValue(new ApiError(409, "decided"));
+    renderAt(paper([segment("s1", { page: 0 })]), { search: "?view=paper&s=s1" });
+    await loadPage(1);
+    fireEvent.click(await screen.findByRole("button", { name: "Redraw, Page 1" }));
+    const draw = screen.getByRole("application", { name: "Draw a box on Page 1" });
+    draw.getBoundingClientRect = () => ({ left: 0, top: 0, width: 248, height: 350.7 }) as DOMRect;
+    fireEvent.pointerDown(draw, { button: 0, clientX: 10, clientY: 20, pointerId: 1 });
+    fireEvent.pointerUp(draw, { clientX: 60, clientY: 70, pointerId: 1 });
+    await waitFor(() => expect(redraw).toHaveBeenCalledWith("s1", [100, 200, 600, 700]));
+    expect(await screen.findByText("Undo the decision first")).toBeInTheDocument();
+    vi.unstubAllGlobals();
+  });
+
+  it("a ready page zooms on its own (curator test 2026-11-30)", async () => {
+    renderAt(paper([segment("s1", { page: 0 })]));
+    const img = await screen.findByRole("img", { name: "Page 1" });
+    expect(img.closest(".zoompan__layer")).not.toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Zoom in, Page 1" }));
+    expect(img.closest<HTMLElement>(".zoompan__layer")!.style.width).toBe("150%");
+  });
 });
 
 describe("Paper view fixes (F9 review)", () => {
@@ -1381,6 +1491,34 @@ describe("COCONUT side form (owner decision 2026-11-25)", () => {
     // the button closes it too
     fireEvent.click(again);
     expect(screen.queryByRole("complementary", { name: "COCONUT [01]" })).toBeNull();
+  });
+
+  it("a decided card has Undo, which sends it back to unchecked (curator test 2026-11-30)", async () => {
+    const put = vi.spyOn(api, "putCuration").mockImplementation((_id, body) => Promise.resolve({ ...body }) as never);
+    renderAt(
+      paper([
+        segment("s1", { page: 0, curation: { status: "accepted", smiles: null, molfile: null, note: null } }),
+        segment("s2", { page: 0, idx: 1, curation: { status: "rejected", smiles: null, molfile: null, note: null } }),
+        segment("s3", { page: 0, idx: 2 }),
+      ]),
+    );
+    expect(await screen.findByRole("button", { name: "Undo [02]" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Undo [03]" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Undo [01]" }));
+    await waitFor(() => expect(put).toHaveBeenCalledTimes(1));
+    expect(put.mock.calls[0]![0]).toBe("s1");
+    expect(put.mock.calls[0]![1]).toMatchObject({ status: "unchecked" });
+    expect(put.mock.calls[0]![2]).toBe(true);
+    expect(await screen.findByRole("button", { name: "Accept [01]" })).toBeInTheDocument();
+  });
+
+  it("Undo closes the open COCONUT form of that structure", async () => {
+    vi.spyOn(api, "putCuration").mockImplementation((_id, body) => Promise.resolve({ ...body }) as never);
+    renderAt(paper([segment("s1", { page: 0, compound_id: "12" })]));
+    fireEvent.click(await screen.findByRole("button", { name: "Accept [01]" }));
+    await screen.findByRole("complementary", { name: "COCONUT [01]" });
+    fireEvent.click(await screen.findByRole("button", { name: "Undo [01]" }));
+    await waitFor(() => expect(screen.queryByRole("complementary", { name: "COCONUT [01]" })).toBeNull());
   });
 
   it("the COCONUT button shows on accepted cards only", async () => {

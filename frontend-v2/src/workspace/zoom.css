@@ -1,0 +1,54 @@
+/* Page zoom (ZoomPan): the bar above the page, the page in a view that scrolls once zoomed. */
+.zoompan-frame {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.zoompan__bar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.zoompan__level {
+  min-width: 4ch;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--muted);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.zoompan {
+  position: relative;
+  min-width: 0;
+  overflow: hidden;
+}
+
+/* Zoomed: the page scrolls inside its own view, at most the window's height. */
+.zoompan--zoomed {
+  overflow: auto;
+  max-height: 80vh;
+  overscroll-behavior: contain;
+}
+
+.zoompan--pan {
+  cursor: grab;
+}
+
+.zoompan--pan:active {
+  cursor: grabbing;
+}
+
+.zoompan__layer {
+  position: relative;
+  min-width: 100%;
+}
+
+.zoompan__layer img {
+  user-select: none;
+  -webkit-user-drag: none;
+}

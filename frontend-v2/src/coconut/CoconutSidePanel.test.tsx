@@ -75,6 +75,28 @@ describe("COCONUT side form draft (opened again)", () => {
 });
 
 describe("COCONUT side form", () => {
+  it("offers In COCONUT? for a structure with an InChIKey (curator test 2026-11-30)", () => {
+    render(panel({ ...SEG, inchikey: "RYYVLZVUVIJVGH-UHFFFAOYSA-N" }));
+    expect(screen.getByRole("button", { name: "In COCONUT? [02]" })).toBeInTheDocument();
+  });
+
+  it("offers the Natural / Synthetic mark (curator test 2026-11-30)", () => {
+    render(panel({ ...SEG, natural: false }));
+    expect(screen.getByRole("button", { name: "Synthetic [02]" })).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("Send on a structure marked synthetic asks first (curator test 2026-11-30)", () => {
+    vi.spyOn(coconutApi, "getToken").mockReturnValue("tok");
+    const send = vi.spyOn(coconutApi, "submitReports").mockResolvedValue([]);
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    render(panel({ ...SEG, natural: false }));
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "N" } });
+    pick();
+    fireEvent.click(screen.getByRole("button", { name: "Send to COCONUT" }));
+    expect(confirm).toHaveBeenCalledWith("[02] is marked synthetic. Send it to COCONUT anyway?");
+    expect(send).not.toHaveBeenCalled();
+  });
+
   it("is filled, and asks for the login at its end without a token", () => {
     vi.spyOn(coconutApi, "getToken").mockReturnValue(null);
     show();

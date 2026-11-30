@@ -340,6 +340,8 @@ describe("api", () => {
     );
     expect(api.pageImageUrl("p1", 4)).toBe("/api/v2/papers/p1/pages/4/image");
     expect(api.segmentImageUrl("s1")).toBe("/api/v2/segments/s1/image");
+    // a redrawn box keeps its id: its bbox in the URL, so the browser asks for the new crop
+    expect(api.segmentImageUrl("s1", [1, 2, 30, 40])).toBe("/api/v2/segments/s1/image?v=1-2-30-40");
     expect(api.imageUrl("i1")).toBe("/api/v2/images/i1/image");
   });
 

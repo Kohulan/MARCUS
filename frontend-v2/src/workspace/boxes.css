@@ -1,0 +1,27 @@
+/* The box tool (BoxTool; curator test 2026-11-30): a drag layer over the page sheet, the box
+   being drawn, and the tool buttons in the page's zoom bar. */
+.box-draw {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.box-draw__box {
+  position: absolute;
+  left: var(--l);
+  top: var(--t);
+  width: var(--w);
+  height: var(--h);
+  border: 2px dashed var(--charcoal);
+  background-color: color-mix(in srgb, var(--charcoal) 8%, transparent);
+  pointer-events: none;
+}
+
+.box-tools {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-right: auto;
+}

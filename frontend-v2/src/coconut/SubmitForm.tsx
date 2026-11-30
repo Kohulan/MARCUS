@@ -37,6 +37,9 @@ import type {
   SubmitStructure,
 } from "./types";
 import "./coconut.css";
+import { sameAsText } from "../workspace/duplicates";
+import { coconutByInchikey, knownHit } from "../lookup/coconutInchikey";
+import CoconutCheck from "./CoconutCheck";
 
 export type SubmitFormProps = {
   /** The paper: its id keys the "already sent" record; title and DOI fill the form. */
@@ -90,6 +93,18 @@ function startFields(
   };
 }
 
+/** The structures of a molecule already listed before them (sameAs names a lower number that is
+ *  in the list and not marked synthetic, as a synthetic one starts left out itself): they start
+ *  left out of the send. */
+function laterDuplicates(structures: SubmitStructure[]): Set<string> {
+  const listed = new Set(structures.filter((s) => s.natural !== false).map((s) => s.n));
+  return new Set(
+    structures
+      .filter((s) => (s.sameAs ?? []).some((n) => n < s.n && listed.has(n)))
+      .map((s) => s.segmentId),
+  );
+}
+
 function startRows(
   structures: SubmitStructure[],
   drafts: ReadonlyMap<string, SideDraft> | undefined,
@@ -132,7 +147,12 @@ export default function SubmitForm({
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
   // Removed from this send by the curator (still accepted in MARCUS): never sent, never
   // checked; "Put back" returns them with what was typed. `picked`: the ticked rows.
-  const [removed, setRemoved] = useState<Set<string>>(() => new Set());
+  // a later structure of a molecule already in the list starts left out (curator test
+  // 2026-11-30: duplicate warning); Put back sends it too
+  // and a structure marked synthetic starts left out too
+  const [removed, setRemoved] = useState<Set<string>>(
+    () => new Set([...laterDuplicates(structures), ...structures.filter((s) => s.natural === false).map((s) => s.segmentId)]),
+  );
   const [picked, setPicked] = useState<Set<string>>(() => new Set());
   // What Remove and Put back did, said once (their buttons go or change under the focus).
   const [said, setSaid] = useState("");
@@ -167,6 +187,18 @@ export default function SubmitForm({
   const rowOf = (id: string): StructureFields => rows[id] ?? { name: "", structuralComments: "" };
   const held = (id: string) => sent.has(id) || unknown.has(id);
   const shown = structures.filter((s) => !removed.has(s.segmentId));
+  // "Check all in COCONUT" (curator test 2026-11-30): the rows still to ask, one search at a
+  // time (lookup/coconutInchikey keeps to its budget); a failed one stops it
+  const checkable = shown.filter((s) => s.inchikey);
+  const [checking, setChecking] = useState<number | null>(null);
+  async function checkAll() {
+    const todo = checkable.filter((s) => !knownHit(s.inchikey!));
+    for (let i = 0; i < todo.length; i++) {
+      setChecking(i + 1);
+      if ((await coconutByInchikey(todo[i]!.inchikey!)) === null) break;
+    }
+    setChecking(null);
+  }
   const gone = structures.filter((s) => removed.has(s.segmentId));
   const toSend = shown.filter((s) => !held(s.segmentId) || again.has(s.segmentId));
   const pickedShown = shown.filter((s) => picked.has(s.segmentId));
@@ -433,6 +465,17 @@ export default function SubmitForm({
               >
                 {pickedShown.length > 0 ? `Remove selected (${pickedShown.length})` : "Remove selected"}
               </GlassButton>
+              {checkable.length > 0 && (
+                <GlassButton
+                  tint="clear"
+                  size="sm"
+                  label="Check all in COCONUT"
+                  disabled={sending || checking !== null}
+                  onClick={() => void checkAll()}
+                >
+                  {checking !== null ? `Checking ${checking} of ${checkable.length}…` : "Check all in COCONUT"}
+                </GlassButton>
+              )}
             </div>
             <div className="coconut-structures__head" aria-hidden="true">
               <span className="mono-label">Structure</span>
@@ -468,17 +511,34 @@ export default function SubmitForm({
                         }}
                       />
                       <span id={tagId}>{structureTag(s.n)}</span>
+                      {s.compound_id ? <span className="coconut-row__id">{s.compound_id}</span> : null}
+                      {s.sameAs?.length ? (
+                        <span className="coconut-row__same">{sameAsText(s.sameAs)}</span>
+                      ) : null}
+                      {s.natural === false ? <span className="coconut-row__same">Synthetic</span> : null}
                     </span>
                     <StructureCell structure={s} name={row.name} />
-                    <input
-                      className="coconut-input coconut-row__name"
-                      aria-label={`Name for structure ${s.n}`}
-                      aria-required={!out}
-                      placeholder="Name"
-                      value={row.name}
-                      disabled={sending}
-                      onChange={(e) => setRow(id, { name: e.target.value })}
-                    />
+                    <div className="coconut-row__fields">
+                      <input
+                        className="coconut-input coconut-row__name"
+                        aria-label={`Name for structure ${s.n}`}
+                        aria-required={!out}
+                        placeholder="Name"
+                        value={row.name}
+                        disabled={sending}
+                        onChange={(e) => setRow(id, { name: e.target.value })}
+                      />
+                      {/* this structure's organism; empty: the paper's (curator test 2026-11-30) */}
+                      <input
+                        className="coconut-input coconut-row__organism"
+                        aria-label={`Organism for structure ${s.n}`}
+                        placeholder={fields.organisms[0]?.name ? `Organism: ${fields.organisms[0].name}` : "Organism (as the paper)"}
+                        value={row.organism?.name ?? ""}
+                        disabled={sending}
+                        onChange={(e) => setRowOrganism(id, { name: e.target.value })}
+                      />
+                      <CoconutCheck inchikey={s.inchikey} tag={structureTag(s.n)} />
+                    </div>
                     <span className="coconut-row__state">
                       {wasSent || isUnknown ? (
                         <>
@@ -581,6 +641,10 @@ export default function SubmitForm({
                       <span className="coconut-row__tag">{structureTag(s.n)}</span>
                       <span className="coconut-removed__name">
                         {rowOf(s.segmentId).name.trim() || s.smiles}
+                        {s.sameAs?.length ? (
+                          <span className="coconut-row__same">{` ${sameAsText(s.sameAs)}`}</span>
+                        ) : null}
+                        {s.natural === false ? <span className="coconut-row__same"> Synthetic</span> : null}
                       </span>
                       <GlassButton
                         tint="clear"

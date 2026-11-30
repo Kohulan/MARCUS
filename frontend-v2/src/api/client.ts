@@ -4,6 +4,7 @@ import type {
   AnnotationOut,
   AnnotationStarted,
   AnnotationValues,
+  BoxOut,
   BuildOut,
   BulkCurationItem,
   BulkCurationOut,
@@ -34,6 +35,8 @@ import type {
   StepList,
   UploadImageReply,
   UploadPaperReply,
+  RgroupRow,
+  RgroupRowsOut,
 } from "./types";
 
 export const BASE = "/api/v2";
@@ -291,6 +294,14 @@ export const api = {
     request<SegmentAccepted>(`/papers/${enc(paperId)}/pages/${page0}/segment`, {
       method: "POST",
     }),
+  /** A new box on a page (curator test 2026-11-30); bbox in 300 DPI page pixels. */
+  addBox: (paperId: string, page0: number, bbox: [number, number, number, number]) =>
+    sendJson<BoxOut>("POST", `/papers/${enc(paperId)}/pages/${page0}/segments`, { bbox }),
+  /** Redraw a structure's box in place (its old readings go). */
+  redrawBox: (segmentId: string, bbox: [number, number, number, number]) =>
+    sendJson<BoxOut>("PUT", `/segments/${enc(segmentId)}/bbox`, { bbox }),
+  /** Remove a box the curator drew. */
+  deleteBox: (segmentId: string) => request<void>(`/segments/${enc(segmentId)}`, { method: "DELETE" }),
   /** Markush Phase 3: build each R-group row of the scaffold into its own structure. */
   buildStructures: (segmentId: string) =>
     request<BuildOut>(`/segments/${enc(segmentId)}/build`, { method: "POST" }),
@@ -326,6 +337,13 @@ export const api = {
   /** 202 {step_id}: started or still running; 200 {step_id: null}: it has rows already. */
   startRgroups: (predictionId: string, rerun = false) =>
     sendJson<RgroupStarted>("POST", `/predictions/${enc(predictionId)}/rgroups`, { rerun }),
+  /** A scaffold's rows as the curator edited them, else the reading's (curator test 2026-11-30). */
+  getRgroupRows: (segmentId: string, opts?: ReadOpts) =>
+    get<RgroupRowsOut>(`/segments/${enc(segmentId)}/rgroup-rows`, opts),
+  putRgroupRows: (segmentId: string, rows: RgroupRow[]) =>
+    sendJson<RgroupRowsOut>("PUT", `/segments/${enc(segmentId)}/rgroup-rows`, { rows }),
+  resetRgroupRows: (segmentId: string) =>
+    request<void>(`/segments/${enc(segmentId)}/rgroup-rows`, { method: "DELETE" }),
 
   // segments
   /**
@@ -351,9 +369,14 @@ export const api = {
       SAVE_TIMEOUT_MS,
     );
   },
+  /** The curator's natural/synthetic mark (curator test 2026-11-30); null clears it. */
+  putNatural: (segmentId: string, natural: boolean | null) =>
+    sendJson<{ natural: boolean | null }>("PUT", `/segments/${enc(segmentId)}/natural`, { natural }),
   runPrediction: (segmentId: string, engine: Engine) =>
     sendJson<StepAccepted>("POST", `/segments/${enc(segmentId)}/predictions`, { engine }),
-  segmentImageUrl: (id: string) => `${BASE}/segments/${enc(id)}/image`,
+  /** `bbox`: the box the crop was cut from; a redraw keeps the id, so it versions the URL. */
+  segmentImageUrl: (id: string, bbox?: readonly number[]) =>
+    `${BASE}/segments/${enc(id)}/image${bbox ? `?v=${bbox.join("-")}` : ""}`,
   /** The segment's answers on the paper; 409 without a layout that fits (one tools call). */
   segmentOverlay: (id: string, opts?: ReadOpts) => get<OverlayReply>(`/segments/${enc(id)}/overlay`, opts),
   /** `key` is depictionKey(segment): it only busts the browser cache. */

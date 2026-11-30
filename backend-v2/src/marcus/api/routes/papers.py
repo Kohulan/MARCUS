@@ -45,6 +45,7 @@ from marcus.api.read import (
     list_count_fix,
     load_segments,
     main_figure_page,
+    natural_shown,
     paper_counts,
     paper_summary,
     repeat_links,
@@ -78,6 +79,7 @@ from marcus.core.models import (
     Curation,
     ImageJob,
     MainFigure,
+    NaturalMark,
     Owner,
     Paper,
     Prediction,
@@ -227,6 +229,9 @@ async def put_bulk_curation(
 ) -> BulkCurationOut:
     """Status (and note, when the key is present) for many segments of one paper, atomically."""
     paper = await get_owned_paper(db, owner, paper_id)
+    # the paper lock a box redraw takes (marcus.core.boxes), before the segment rows: no
+    # decision lands mid-redraw, and one lock order everywhere
+    await db.execute(select(Paper.id).where(Paper.id == paper.id).with_for_update())
     ids = [item.segment_id for item in body.items]
     locked = set(
         (
@@ -475,7 +480,23 @@ async def export_paper(
     built_from = {sid: b.scaffold_segment_id for sid, b in (await built_of(db, paper.id)).items()}
     compound_ids, names = await compound_labels(db, paper, segments)
     numbers = await fixed_numbers(db, paper.id, segments, built_from, repeats)
-    labels = export.Labels(numbers, compound_ids, names)
+    marks = {
+        m.segment_id: m.natural
+        for m in await db.scalars(
+            select(NaturalMark).where(NaturalMark.segment_id.in_([seg.id for seg in segments]))
+        )
+    }
+    shown_marks = {
+        seg.id: mark
+        for seg in segments
+        if (
+            mark := natural_shown(
+                seg.id, marks, (repeats or {}).get(seg.id), built_from.get(seg.id)
+            )
+        )
+        is not None
+    }
+    labels = export.Labels(numbers, compound_ids, names, shown_marks)
     # RDKit (molfile -> SMILES, SDF) holds the GIL: the whole build runs in the chem process
     content = await CHEM.run(
         export.build, format, paper, segments, curations, predictions, status, annotation, rows,

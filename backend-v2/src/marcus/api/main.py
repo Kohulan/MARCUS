@@ -5,11 +5,13 @@ from fastapi import APIRouter, FastAPI
 from marcus.api import security
 from marcus.api.routes import (
     annotation,
+    boxes,
     events,
     health,
     images,
     papers,
     queue,
+    rgroup_rows,
     rgroups,
     segments,
     tools,
@@ -29,8 +31,10 @@ def create_app(json_logs: bool = False) -> FastAPI:
     api.include_router(papers.router)
     api.include_router(annotation.router)
     api.include_router(rgroups.router)
+    api.include_router(rgroup_rows.router)
     api.include_router(images.router)
     api.include_router(segments.router)
+    api.include_router(boxes.router)
     api.include_router(queue.router)
     api.include_router(events.router)
     api.include_router(tools.router)

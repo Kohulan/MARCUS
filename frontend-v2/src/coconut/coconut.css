@@ -376,7 +376,7 @@
   top: 52px;
   z-index: 1;
   display: grid;
-  grid-template-columns: 76px 184px minmax(0, 1fr) 150px 64px; /* the name takes the room */
+  grid-template-columns: 76px 296px minmax(0, 1fr) 150px 64px; /* the name takes the room */
   column-gap: 14px;
   padding: 8px 14px 8px 20px;
   border-bottom: 1px solid var(--line);
@@ -401,7 +401,7 @@
 
 .coconut-row {
   display: grid;
-  grid-template-columns: 76px 184px minmax(0, 1fr) 150px 64px; /* the name takes the room */
+  grid-template-columns: 76px 296px minmax(0, 1fr) 150px 64px; /* the name takes the room */
   align-items: center;
   column-gap: 14px;
   padding: 8px 14px 8px 20px;
@@ -426,6 +426,43 @@
   align-items: flex-start;
   gap: 6px;
   min-width: 0;
+}
+
+/* The drawing and the paper's crop side by side (curator test 2026-11-30). */
+.coconut-row__pictures {
+  display: flex;
+  gap: 8px;
+  align-items: stretch;
+}
+
+.coconut-row__crop {
+  width: 112px;
+  height: 112px;
+  object-fit: contain;
+  padding: 4px;
+  background-color: #fff;
+  border: 1px solid var(--hair);
+}
+
+/* Name over this structure's organism. */
+.coconut-row__fields {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+/* "Same as [nn]": another structure of the list is the same molecule. */
+.coconut-row__same {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ink);
+}
+
+/* The compound ID printed by the drawing, beside the [nn] tag. */
+.coconut-row__id {
+  color: var(--muted);
+  font-weight: 400;
 }
 
 .coconut-row__drawing {
@@ -761,7 +798,7 @@
 
   .coconut-structures__head,
   .coconut-row {
-    grid-template-columns: 68px 150px minmax(0, 1fr) 124px 44px;
+    grid-template-columns: 68px 244px minmax(0, 1fr) 124px 44px;
     column-gap: 12px;
     padding-left: 16px;
     padding-right: 12px;
@@ -777,6 +814,11 @@
 
   .coconut-row__drawing {
     width: 136px;
+    height: 92px;
+  }
+
+  .coconut-row__crop {
+    width: 92px;
     height: 92px;
   }
 
@@ -924,4 +966,42 @@
 .coconut-suggest__item[aria-pressed="true"] .coconut-suggest__more {
   color: inherit;
   opacity: 0.8;
+}
+
+/* "In COCONUT?" and its answer (CoconutCheck; curator test 2026-11-30). */
+.coconut-check {
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--muted);
+}
+
+.coconut-check--ask {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 12px;
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.coconut-check--ask:disabled {
+  color: var(--muted);
+  cursor: progress;
+}
+
+.coconut-check--exact,
+.coconut-check--skeleton {
+  color: var(--ink);
+  font-weight: 500;
+}
+
+.coconut-side__check {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
 }

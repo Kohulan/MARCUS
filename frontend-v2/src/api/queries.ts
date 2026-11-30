@@ -15,6 +15,7 @@ export const keys = {
   text: (id: string) => ["text", id] as const,
   annotation: (id: string) => ["annotation", id] as const,
   rgroups: (id: string) => ["rgroups", id] as const,
+  rgroupRows: (segmentId: string) => ["rgroup-rows", segmentId] as const,
   images: () => ["images"] as const,
   image: (id: string) => ["image", id] as const,
 };

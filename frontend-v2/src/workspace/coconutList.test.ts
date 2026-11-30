@@ -197,6 +197,37 @@ describe("coconutStructures: the starting fields, as the side form starts them",
     expect(list.send.map((s) => s.name)).toEqual(["Tolypocladene A", "Compound 2", ""]);
   });
 
+  it("carries the InChIKey of the structure sent (curator test 2026-11-30)", () => {
+    const list = coconutStructures([{ ...segment("s1", { status: "accepted" }), inchikey: "K" }], "decimer");
+    expect(list.send[0]?.inchikey).toBe("K");
+  });
+
+  it("carries the natural/synthetic mark (curator test 2026-11-30)", () => {
+    const list = coconutStructures([{ ...segment("s1", { status: "accepted" }), natural: false }], "decimer");
+    expect(list.send[0]?.natural).toBe(false);
+  });
+
+  it("names the other structures of the same molecule (curator test 2026-11-30)", () => {
+    const list = coconutStructures(
+      [
+        { ...segment("s1", { status: "accepted" }), inchikey: "K" },
+        { ...segment("s2", { status: "accepted" }), inchikey: "L" },
+        { ...segment("s3", { status: "accepted" }), inchikey: "K" },
+      ],
+      "decimer",
+    );
+    expect(list.send.map((s) => s.sameAs ?? [])).toEqual([[3], [], [1]]);
+  });
+
+  it("carries the compound ID and the crop of the structure sent (curator test 2026-11-30)", () => {
+    const list = coconutStructures(
+      [{ ...segment("s1", { status: "accepted" }), compound_id: "8a" }, segment("s2", { status: "accepted" })],
+      "decimer",
+    );
+    expect(list.send.map((s) => s.compound_id)).toEqual(["8a", null]);
+    expect(list.send[0]?.cropUrl).toBe("/api/v2/segments/s1/image?v=0-0-1-1");
+  });
+
   it("a repeat sent for its group takes its own name, else the main card's", () => {
     const named = (own: string | null) =>
       coconutStructures(

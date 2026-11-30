@@ -257,7 +257,7 @@ export default function Compare({
               {/* What the engines read, beside their drawings (one cell down the column). */}
               <td rowSpan={4} className="cmp-table__figure cmp-table__source">
                 <Structure
-                  src={target.kind === "image" ? api.imageUrl(target.id) : api.segmentImageUrl(target.id)}
+                  src={target.kind === "image" ? api.imageUrl(target.id) : api.segmentImageUrl(target.id, target.bbox)}
                   alt={target.kind === "image" ? "The uploaded image" : "Crop from the paper"}
                 />
                 {/* under the crop: each answer drawn over it (owner, 2026-11-27) */}
@@ -280,7 +280,7 @@ export default function Compare({
                     <OnPaper
                       answer={overlayOf(r)!}
                       view={overlay.data!}
-                      src={api.segmentImageUrl(target.id)}
+                      src={api.segmentImageUrl(target.id, target.bbox)}
                       label={r.label}
                     />
                   ) : (
@@ -636,7 +636,7 @@ export function SegmentCompare({
   }
   return (
     <Compare
-      target={{ kind: "segment", id: segment.id }}
+      target={{ kind: "segment", id: segment.id, bbox: segment.bbox }}
       predictions={segment.predictions}
       steps={own}
       onPick={pick}

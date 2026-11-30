@@ -41,6 +41,20 @@ LOGIN_PASSWORD = "fake-coconut-password"  # noqa: S105 (a test fake's fixed logi
 TOKEN = "fake-coconut-token"  # noqa: S105
 SEARCH_DOI = "10.5555/marcus.fake.coconut"
 SEARCH_ROWS = 3
+# "In COCONUT?" (curator test 2026-11-30): caffeine, as COCONUT production answers it
+SEARCH_INCHIKEY = "RYYVLZVUVIJVGH-UHFFFAOYSA-N"
+SEARCH_INCHIKEY_ID = "CNP0228556.0"
+
+
+def search_rows(body: dict) -> list[dict]:
+    """The rows /api/search answers: the DOI tag search (SEARCH_ROWS rows for SEARCH_DOI), the
+    InChIKey search (the full key or its first block of SEARCH_INCHIKEY: one compound)."""
+    query = body.get("query")
+    if body.get("type") == "inchikey":
+        known = query in (SEARCH_INCHIKEY, SEARCH_INCHIKEY[:14])
+        return [{"identifier": SEARCH_INCHIKEY_ID}] if known else []
+    n = SEARCH_ROWS if query == SEARCH_DOI else 0
+    return [{"identifier": f"CNP{i:07d}"} for i in range(1, n + 1)]
 MAX_ITEMS = 50
 
 EXTRA_HEADERS = {
@@ -135,9 +149,7 @@ class Handler(BaseHTTPRequestHandler):
                 msg = "The selected sort is invalid."
                 errors = {"sort": [msg]}
                 return self._answer(400, {"message": "Invalid input parameters", "errors": errors})
-            n = SEARCH_ROWS if body.get("query") == SEARCH_DOI else 0
-            rows = [{"identifier": f"CNP{i:07d}"} for i in range(1, n + 1)]
-            return self._answer(200, {"data": {"data": rows}})
+            return self._answer(200, {"data": {"data": search_rows(body)}})
         return self._answer(404, {"message": "fake coconut: not found"})
 
     # http.server dispatches on these names

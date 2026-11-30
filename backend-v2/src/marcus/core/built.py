@@ -32,6 +32,7 @@ from marcus.core.models import (
     BuiltSegment,
     Curation,
     InheritedStatus,
+    NaturalMark,
     Paper,
     Prediction,
     ScaffoldBuild,
@@ -66,10 +67,10 @@ def input_hash(scaffold: tuple[str, str], groups: dict) -> str:
     return hashlib.sha256(text.encode()).hexdigest()
 
 
-def touched(curation: Curation | None, inherited: bool) -> bool:
-    """A curator's work on the card: a decision, an own structure, a note, or an inherited
-    status."""
-    if inherited:
+def touched(curation: Curation | None, inherited: bool, marked: bool = False) -> bool:
+    """A curator's work on the card: a decision, an own structure, a note, an inherited
+    status, or a natural/synthetic mark (curator test 2026-11-30)."""
+    if inherited or marked:
         return True
     if curation is None:
         return False
@@ -150,6 +151,9 @@ def apply_build(
             select(InheritedStatus.segment_id).where(InheritedStatus.segment_id.in_(ids))
         ).scalars()
     )
+    marked = set(
+        session.execute(select(NaturalMark.segment_id).where(NaturalMark.segment_id.in_(ids))).scalars()
+    )
     top = session.execute(
         select(func.max(Segment.idx)).where(
             Segment.paper_id == seg.paper_id, Segment.page == seg.page, Segment.idx >= BUILT_IDX
@@ -167,7 +171,9 @@ def apply_build(
             summary.failures.append({"compound": key, "reason": o["reason"]})
         link = existing.get(key)
         if link is not None:
-            if touched(curations.get(link.segment_id), link.segment_id in inherited):
+            if touched(
+                curations.get(link.segment_id), link.segment_id in inherited, link.segment_id in marked
+            ):
                 summary.kept += 1
             elif not ok:
                 gone.append(link.segment_id)
@@ -214,7 +220,9 @@ def apply_build(
     for key, link in existing.items():
         if key in seen:
             continue
-        if touched(curations.get(link.segment_id), link.segment_id in inherited):
+        if touched(
+            curations.get(link.segment_id), link.segment_id in inherited, link.segment_id in marked
+        ):
             summary.kept += 1
         else:
             gone.append(link.segment_id)

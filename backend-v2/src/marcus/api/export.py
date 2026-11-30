@@ -44,7 +44,7 @@ import csv
 import io
 import json
 import uuid
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from typing import Literal
 
 from rdkit import Chem
@@ -88,6 +88,7 @@ class Chosen:
     number: int | None = None  # the fixed [nn] number (marcus.core.numbers)
     compound_id: str | None = None  # printed by its drawing; a built structure's row
     compound_name: str | None = None  # the name the text gives the compound ID
+    natural: bool | None = None  # the curator's mark (curator test 2026-11-30); None: not set
 
 
 @dataclass(frozen=True)
@@ -97,6 +98,8 @@ class Labels:
     numbers: dict[uuid.UUID, int]
     compound_ids: dict[uuid.UUID, str]
     names: dict[uuid.UUID, str]
+    # the natural/synthetic mark each segment shows (api.read.natural_shown); none: not set
+    natural: dict[uuid.UUID, bool] = field(default_factory=dict)
 
 
 def _labels(row: Curation | Prediction, named: list[str] | None) -> tuple[str, ...]:
@@ -170,6 +173,7 @@ def choose(
                 number=label(lab.numbers),
                 compound_id=label(lab.compound_ids),
                 compound_name=label(lab.names),
+                natural=label(lab.natural),
             )
         )
     return out
@@ -275,6 +279,7 @@ def to_json(
                 "rgroup_rows": c.rgroup_rows,
                 "also_on_pages": list(c.also_on_pages),
                 "built_from": str(c.built_from) if c.built_from else None,
+                "natural_product": c.natural,
             }
             for c in chosen
         ],
@@ -319,6 +324,7 @@ CSV_HEADER = [
     "segment_id", "page", "idx", "smiles", "status", "engine", "note", "edited", "source",
     *(column for column, _, _ in SOURCE_FIELDS), "rgroups", "built_from",
     "number", "compound_id", "compound_name", "inchikey", "doi", "page_number",
+    "natural_product",
 ]  # fmt: skip
 
 
@@ -332,7 +338,7 @@ def to_csv(chosen: list[Chosen], annotation: dict | None = None, doi: str | None
             c.segment_id, c.page, c.idx, c.smiles, c.status, c.engine, c.note,
             "true" if c.edited else "false", c.source, *source, VALUE_SEPARATOR.join(c.rgroups),
             c.built_from, c.number, c.compound_id, c.compound_name, inchikey_of(c), doi,
-            c.page + 1,
+            c.page + 1, "" if c.natural is None else ("true" if c.natural else "false"),
         ]  # fmt: skip
         writer.writerow([csv_cell(v) for v in row])
     return buf.getvalue().encode("utf-8")
@@ -390,6 +396,8 @@ def to_sdf(chosen: list[Chosen], annotation: dict | None = None, doi: str | None
             mol.SetProp("MARCUS_RGROUP_ROWS", sdf_text(rgroup_rows_json(c.rgroup_rows)))
         if c.built_from is not None:
             mol.SetProp("MARCUS_BUILT_FROM", str(c.built_from))
+        if c.natural is not None:
+            mol.SetProp("MARCUS_NATURAL_PRODUCT", "true" if c.natural else "false")
         for prop, value in source:
             mol.SetProp(prop, sdf_text(value))
         writer.write(mol)

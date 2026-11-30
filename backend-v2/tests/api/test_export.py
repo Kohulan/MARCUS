@@ -15,6 +15,7 @@ HEADER = [
     "segment_id", "page", "idx", "smiles", "status", "engine", "note", "edited", "source",
     "organism", "organism_part", "geo_location", "kingdom", "rgroups", "built_from",
     "number", "compound_id", "compound_name", "inchikey", "doi", "page_number",
+    "natural_product",
 ]  # fmt: skip
 ETHANOL = "LFQSCWFLJHTTHZ-UHFFFAOYSA-N"
 
@@ -111,7 +112,7 @@ async def test_export_prefers_paper_engine_and_accepted_filter_skips_rejected(
     assert rows == [
         HEADER,
         [str(s0), "0", "0", "CCO", "accepted", "decimer", "", "false", "predicted",
-         "", "", "", "", "", "", "1", "", "", ETHANOL, "", "1"],
+         "", "", "", "", "", "", "1", "", "", ETHANOL, "", "1", ""],
     ]  # fmt: skip
 
 

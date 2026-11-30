@@ -4,6 +4,7 @@ import uuid
 from datetime import datetime
 
 from sqlalchemy import (
+    Boolean,
     CheckConstraint,
     ForeignKey,
     Index,
@@ -454,6 +455,46 @@ class SegmentNumber(Base):
     )
     paper_id: Mapped[uuid.UUID] = _fk("papers.id")
     number: Mapped[int] = mapped_column(Integer)
+
+
+class DrawnSegment(Base):
+    """A box the curator drew or redrew on a page (curator test 2026-11-30, marcus.core.boxes).
+    No row: a box the segmenter found. Drawn boxes stay out of the segmentation cache. A table
+    of its own, not a segments column (as DrawingFlag)."""
+
+    __tablename__ = "drawn_segments"
+
+    segment_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("segments.id", ondelete="CASCADE"), primary_key=True
+    )
+
+
+class NaturalMark(Base):
+    """The curator's mark on a structure (curator test 2026-11-30): natural product (true) or
+    synthetic (false); no row: not set. Synthetic ones start left out of COCONUT sends. A table
+    of its own, not a curation column: the migration tests of older revisions insert curations
+    through the ORM."""
+
+    __tablename__ = "natural_marks"
+
+    segment_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("segments.id", ondelete="CASCADE"), primary_key=True
+    )
+    natural: Mapped[bool] = mapped_column(Boolean)
+
+
+class CuratedRgroupRows(Base):
+    """A scaffold's R-group rows as the curator edited them (curator test 2026-11-30): the same
+    shape as RgroupExtraction.rows ([{compound, groups: {label: value}}]). Per segment, not per
+    prediction; Build uses them before the extracted rows. No row: not edited."""
+
+    __tablename__ = "curated_rgroup_rows"
+
+    segment_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("segments.id", ondelete="CASCADE"), primary_key=True
+    )
+    rows: Mapped[list] = mapped_column(JSONB)
+    updated_at: Mapped[datetime] = mapped_column(TZ, server_default=NOW)
 
 
 class ScaffoldBuild(Base):

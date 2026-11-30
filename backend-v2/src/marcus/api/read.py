@@ -38,8 +38,10 @@ from marcus.core.models import (
     BuiltSegment,
     Curation,
     DrawingFlag,
+    DrawnSegment,
     InheritedStatus,
     MainFigure,
+    NaturalMark,
     Paper,
     Prediction,
     ScaffoldBuild,
@@ -393,6 +395,16 @@ def _remember(name: tuple[str, str], key: str | None) -> None:
         _KEYS.popitem(last=False)
 
 
+def _cached_keys(items: list[tuple[str, str]]) -> dict[tuple[str, str], str | None]:
+    """The InChIKeys of `items` already cached; no chem-process trip."""
+    known: dict[tuple[str, str], str | None] = {}
+    for item in items:
+        name = (item[0], hashlib.sha256(item[1].encode()).hexdigest())
+        if name in _KEYS:
+            known[item] = _KEYS[name]
+    return known
+
+
 async def _known_keys(items: list[tuple[str, str]]) -> dict[tuple[str, str], str | None]:
     """InChIKey per (kind, value) of `items` that is known: cached, or computed now in trips of
     CHEM_CHUNK structures. Stops at the first trip the chem process cannot take (busy, timeout):
@@ -537,6 +549,21 @@ async def link_entries(
         Entry(s.id, s.page, known[src] if src is not None else None, ids.get(s.id))
         for s, src in zip(segments, sources, strict=True)
     ]
+
+
+def natural_shown(
+    segment_id: uuid.UUID,
+    marks: dict[uuid.UUID, bool],
+    repeat_of: uuid.UUID | None,
+    built_from: uuid.UUID | None,
+) -> bool | None:
+    """The curator's natural/synthetic mark a segment shows (curator test 2026-11-30): its own,
+    else its main-figure structure's (a repeat has no card of its own), else its scaffold's (a
+    built structure); None: not set."""
+    for sid in (segment_id, repeat_of, built_from):
+        if sid is not None and sid in marks:
+            return marks[sid]
+    return None
 
 
 def _statuses(curations: dict) -> dict[uuid.UUID, str | None]:
@@ -822,6 +849,29 @@ async def segments_out(
         )
     )
     ran = await engines_run(db, paper.id)
+    # the InChIKey of the structure each card shows (duplicate warning, COCONUT check; curator
+    # test 2026-11-30): from the same cache the repeat links use; missing while the chem
+    # process is busy (None, as for no structure)
+    sources = {
+        seg.id: shown_source(
+            paper.engine, curations.get(seg.id), predictions[seg.id], seg.id not in stale
+        )
+        for seg in segments
+    }
+    needed = [src for src in sources.values() if src is not None]
+    # the links could not be made (the chem process busy, or the IDs not known yet): only what
+    # is cached, no second trip in this read
+    keys = await _known_keys(needed) if entries is not None else _cached_keys(needed)
+    in_paper = select(Segment.id).where(Segment.paper_id == paper.id).scalar_subquery()
+    drawn = set(
+        await db.scalars(
+            select(DrawnSegment.segment_id).where(DrawnSegment.segment_id.in_(in_paper))
+        )
+    )
+    marks = {
+        m.segment_id: m.natural
+        for m in await db.scalars(select(NaturalMark).where(NaturalMark.segment_id.in_(in_paper)))
+    }
     out = [
         SegmentOut(
             id=seg.id,
@@ -830,6 +880,11 @@ async def segments_out(
             bbox=list(seg.bbox),
             repeat_of=repeats.get(seg.id),
             check_drawing=seg.id in flagged,
+            inchikey=keys.get(src)
+            if (src := sources.get(seg.id)) is not None
+            else None,  # none for a candidate
+            drawn=seg.id in drawn,
+            natural=natural_shown(seg.id, marks, repeats.get(seg.id), built_from.get(seg.id)),
             number=numbers.get(seg.id),
             compound_id=shown_ids.get(seg.id),
             compound_name=named.get(seg.id),

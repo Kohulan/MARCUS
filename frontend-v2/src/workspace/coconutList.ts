@@ -1,10 +1,12 @@
 // What "Send N to COCONUT" hands the submit form. Pure, so the rules are pinned by tests.
+import { api } from "../api/client";
 import type { AnnotationOut, RgroupList, SegmentOut } from "../api/types";
 import { joinList } from "../coconut/coconutApi";
 import { hasDummyAtom, type HeldStructure } from "../coconut/held";
 import { builtRow, drawingUrl, structureStart } from "../coconut/start";
 import type { OrganismDraft, SubmitStructure } from "../coconut/types";
 import { hasDrawing, shownPrediction, shownStructure } from "./cardState";
+import { duplicatesOf } from "./duplicates";
 import { chosenMember, listedSegments, repeatsOf, tagNumbers } from "./mainFigure";
 import { extractionFor, UNLABELLED } from "./rgroups";
 
@@ -54,6 +56,7 @@ export function coconutStructures(
   const groups = repeatsOf(segments);
   const listed = listedSegments(segments);
   const nOf = tagNumbers(listed, segments);
+  const dups = duplicatesOf(listed, nOf);
   const byId = new Map(segments.map((s) => [s.id, s]));
   listed.forEach((main) => {
     const n = nOf.get(main.id)!;
@@ -80,6 +83,11 @@ export function coconutStructures(
       name,
       structuralComments: start.structuralComments,
       drawing: drawingUrl(s),
+      compound_id: s.compound_id ?? main.compound_id ?? null,
+      cropUrl: api.segmentImageUrl(s.id, s.bbox),
+      sameAs: dups.get(main.id) ?? [],
+      inchikey: s.inchikey ?? null,
+      natural: s.natural ?? null,
     });
   });
   return { send, held };

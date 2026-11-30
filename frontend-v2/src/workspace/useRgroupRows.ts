@@ -5,7 +5,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createContext, useCallback, useContext } from "react";
 import { api } from "../api/client";
 import { keys } from "../api/queries";
-import type { RgroupExtractionOut, RgroupList } from "../api/types";
+import type { RgroupExtractionOut, RgroupList, RgroupRow } from "../api/types";
 import { anyRgroupActive, extractionFor } from "./rgroups";
 
 export const RGROUP_POLL_MS = 2000;
@@ -28,6 +28,31 @@ export function useRgroupList(paperId: string, enabled: boolean) {
         ? RGROUP_POLL_MS
         : false,
   });
+}
+
+/**
+ * A scaffold's rows as the curator edited them (curator test 2026-11-30): null when not edited.
+ * `save` and `reset` write them and update the cache at once.
+ */
+export function useEditedRows(segmentId: string) {
+  const client = useQueryClient();
+  const key = keys.rgroupRows(segmentId);
+  const query = useQuery({
+    queryKey: key,
+    queryFn: ({ signal }) => api.getRgroupRows(segmentId, { signal }),
+    staleTime: Infinity,
+  });
+  const save = useCallback(
+    async (rows: RgroupRow[]) => {
+      client.setQueryData(key, await api.putRgroupRows(segmentId, rows));
+    },
+    [client, key, segmentId],
+  );
+  const reset = useCallback(async () => {
+    await api.resetRgroupRows(segmentId);
+    client.setQueryData(key, { rows: [], edited: false });
+  }, [client, key, segmentId]);
+  return { edited: query.data?.edited ? query.data.rows : null, save, reset };
 }
 
 export type RgroupReading = {

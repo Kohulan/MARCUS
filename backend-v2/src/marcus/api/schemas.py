@@ -4,7 +4,7 @@ import uuid
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, StrictBool, field_validator, model_validator
 
 from marcus.core import annotation as ann
 from marcus.core.drawable import is_drawable
@@ -159,6 +159,14 @@ class SegmentOut(BaseModel):
     compound_name: str | None = None
     # the fixed [nn] number (marcus.core.numbers); null until the paper's pages are read
     number: int | None = None
+    # Curator test 2026-11-30: the InChIKey of the structure the card shows (curated, else the
+    # shown prediction; None for a scaffold, an invalid one, none, or while the chem process is
+    # busy); a box the curator drew or redrew (marcus.core.boxes); the curator's mark (True
+    # natural, False synthetic, None not set; a repeat shows its main structure's, a built one
+    # its scaffold's).
+    inchikey: str | None = None
+    drawn: bool = False
+    natural: bool | None = None
     # Pages (0-based) of structures with the same compound ID but another InChIKey, not linked
     # (marcus.core.main_figure.id_conflicts: the main-figure one, or its look-alikes): "check".
     same_id_pages: list[int] = []
@@ -264,6 +272,18 @@ class BuildOut(BaseModel):
 
 class StepAccepted(BaseModel):
     step_id: uuid.UUID
+
+
+class NaturalIn(BaseModel):
+    """The curator's mark (curator test 2026-11-30): true natural product, false synthetic,
+    null clears it."""
+
+    model_config = ConfigDict(extra="forbid")
+    natural: StrictBool | None
+
+
+class NaturalOut(BaseModel):
+    natural: bool | None
 
 
 class CurationIn(BaseModel):

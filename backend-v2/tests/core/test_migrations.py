@@ -826,3 +826,30 @@ def test_migration_0025_segment_numbers_up_down(migrated_db):
         assert "segment_numbers" not in inspect(engine).get_table_names()
     finally:
         command.upgrade(cfg, "head")
+
+
+def test_migration_0026_curator_features_up_down(migrated_db):
+    """0026 (curator test 2026-11-30): drawn_segments (a box the curator drew or redrew),
+    natural_marks (natural not null) and curated_rgroup_rows, one row per segment each,
+    cascading from segments; the downgrade drops all three."""
+    _assert_test_database()
+    cfg = alembic_config()
+    from marcus.core.db import get_sync_engine
+
+    engine = get_sync_engine()
+    tables = ("drawn_segments", "natural_marks", "curated_rgroup_rows")
+    try:
+        command.upgrade(cfg, "head")
+        insp = inspect(engine)
+        for t in tables:
+            assert insp.get_pk_constraint(t)["constrained_columns"] == ["segment_id"]
+            (fk,) = insp.get_foreign_keys(t)
+            assert fk["referred_table"] == "segments" and fk["options"]["ondelete"] == "CASCADE"
+        natural = {c["name"]: c for c in insp.get_columns("natural_marks")}["natural"]
+        assert natural["nullable"] is False
+        assert {"rows", "updated_at"} <= _columns(engine, "curated_rgroup_rows")
+        command.downgrade(cfg, "0025")
+        names = inspect(engine).get_table_names()
+        assert not any(t in names for t in tables)
+    finally:
+        command.upgrade(cfg, "head")

@@ -54,7 +54,7 @@ export function SegmentEditor({
   };
   // Left of Ketcher: the crop the engines read, and its page with this structure's box.
   const source = {
-    image: api.segmentImageUrl(segment.id),
+    image: api.segmentImageUrl(segment.id, segment.bbox),
     page: { url: api.pageImageUrl(paperId, segment.page), bbox: segment.bbox, page0: segment.page },
   };
   return (

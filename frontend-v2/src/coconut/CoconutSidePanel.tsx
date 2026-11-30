@@ -18,6 +18,8 @@ import {
   submitReports,
   unknownIds,
 } from "./coconutApi";
+import NaturalToggle from "../workspace/NaturalToggle";
+import CoconutCheck from "./CoconutCheck";
 import CoconutDrawing from "./CoconutDrawing";
 import CoconutLogin from "./CoconutLogin";
 import {
@@ -111,6 +113,9 @@ export default function CoconutSidePanel({
   async function send() {
     if (!structure || !token || busyNow.current || fill !== null) return;
     if (sent && !window.confirm(`${tag} was sent before. Send it again?`)) return;
+    if (segment.natural === false && !window.confirm(`${tag} is marked synthetic. Send it to COCONUT anyway?`)) {
+      return;
+    }
     busyNow.current = true;
     setBusy(true);
     setProblem(null);
@@ -179,6 +184,10 @@ export default function CoconutSidePanel({
         name={fields.name}
         smiles={structure?.smiles}
       />
+      <p className="coconut-side__check">
+        <NaturalToggle paperId={paper.id} segmentId={segment.id} natural={segment.natural} tag={tag} />
+        <CoconutCheck inchikey={segment.inchikey} tag={tag} />
+      </p>
       {heldReason !== null ? (
         <p className="coconut-side__held">{heldReason}</p>
       ) : (

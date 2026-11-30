@@ -33,8 +33,9 @@ export default function PickedColumn({
     (segmentId: string, status: CurationStatus) => {
       decide(segmentId, status);
       if (status === "accepted") onAccept?.(segmentId);
+      else if (status === "unchecked" && form === segmentId) onForm?.(null);
     },
-    [decide, onAccept],
+    [decide, onAccept, form, onForm],
   );
   const byId = useMemo(() => new Map(ws.segments.map((s) => [s.id, s])), [ws.segments]);
   const mains = rows.filter((r) => !r.builtFrom && byId.get(r.segmentId)?.page === page0);
