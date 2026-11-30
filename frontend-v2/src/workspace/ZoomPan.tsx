@@ -112,6 +112,16 @@ export function ZoomPan({
   const onMove = (e: PointerEvent<HTMLDivElement>) => {
     const d = drag.current;
     if (!d || d.id !== e.pointerId) return;
+    if (e.buttons === 0) {
+      drag.current = null; // the button came up outside: no pan on a plain move
+      return;
+    }
+    // moving: keep the pointer, so a release outside the view still ends the drag (a short
+    // press is left alone, so a click on a marker stays a click)
+    const moved = d.moved + Math.abs(d.x - e.clientX) + Math.abs(d.y - e.clientY);
+    if (moved > CLICK_SLOP && !e.currentTarget.hasPointerCapture?.(e.pointerId)) {
+      e.currentTarget.setPointerCapture?.(e.pointerId);
+    }
     const dx = d.x - e.clientX;
     const dy = d.y - e.clientY;
     e.currentTarget.scrollLeft += dx;

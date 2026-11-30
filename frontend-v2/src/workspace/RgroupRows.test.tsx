@@ -470,6 +470,16 @@ describe("Build structures (Markush Phase 3)", () => {
     expect(within(screen.getByRole("table")).getByText("3a")).toBeInTheDocument();
   });
 
+  it("Edit waits until the rows are in (no empty table from an early click)", async () => {
+    let answer!: (l: RgroupList) => void;
+    vi.spyOn(api, "getPaperRgroups").mockReturnValue(new Promise((r) => (answer = r)));
+    show();
+    const edit = await screen.findByRole("button", { name: "Edit" });
+    expect(edit).toBeDisabled();
+    await act(async () => answer(list(true, extraction())));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Edit" })).toBeEnabled());
+  });
+
   it("edited rows show as such and can be reset to the reading", async () => {
     vi.spyOn(api, "getPaperRgroups").mockResolvedValue(list(true, extraction()));
     vi.spyOn(api, "getRgroupRows").mockResolvedValue({
@@ -489,7 +499,8 @@ describe("Build structures (Markush Phase 3)", () => {
     vi.spyOn(api, "getPaperRgroups").mockResolvedValue(list(false));
     vi.spyOn(api, "putRgroupRows").mockImplementation((_s, rows) => Promise.resolve({ rows, edited: true }));
     show();
-    fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Edit" })).toBeEnabled());
+    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
     fireEvent.click(screen.getByRole("button", { name: "Add row" }));
     fireEvent.change(screen.getByLabelText("Compound 1"), { target: { value: "5" } });
     fireEvent.change(screen.getByLabelText("R1 of 5"), { target: { value: "Me" } });

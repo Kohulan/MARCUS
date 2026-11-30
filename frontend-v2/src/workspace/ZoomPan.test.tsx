@@ -72,7 +72,7 @@ describe("ZoomPan", () => {
       pointerId: 1,
       pointerType: "mouse",
     });
-    fireEvent.pointerMove(view, { clientX: 60, clientY: 100, pointerId: 1 });
+    fireEvent.pointerMove(view, { buttons: 1, clientX: 60, clientY: 100, pointerId: 1 });
     fireEvent.pointerUp(view, { pointerId: 1 });
     expect(view.scrollLeft).toBe(0); // whole page: nothing to move
     fireEvent.click(screen.getByRole("button", { name: "Zoom in, Page 1" }));
@@ -83,7 +83,7 @@ describe("ZoomPan", () => {
       pointerId: 2,
       pointerType: "mouse",
     });
-    fireEvent.pointerMove(view, { clientX: 60, clientY: 100, pointerId: 2 });
+    fireEvent.pointerMove(view, { buttons: 1, clientX: 60, clientY: 100, pointerId: 2 });
     fireEvent.pointerUp(view, { pointerId: 2 });
     expect(view.scrollLeft).toBe(40);
     rerender(
@@ -99,8 +99,33 @@ describe("ZoomPan", () => {
       pointerId: 3,
       pointerType: "mouse",
     });
-    fireEvent.pointerMove(view, { clientX: 60, clientY: 100, pointerId: 3 });
+    fireEvent.pointerMove(view, { buttons: 1, clientX: 60, clientY: 100, pointerId: 3 });
     expect(view.scrollLeft).toBe(0);
+  });
+
+  it("a drag keeps the pointer (released outside, the page stops moving)", () => {
+    class FakePointer extends MouseEvent {
+      pointerId: number;
+      pointerType: string;
+      constructor(type: string, init: PointerEventInit = {}) {
+        super(type, init);
+        this.pointerId = init.pointerId ?? 1;
+        this.pointerType = init.pointerType ?? "mouse";
+      }
+    }
+    vi.stubGlobal("PointerEvent", FakePointer);
+    const { container } = render(<ZoomPan label="Page 1">x</ZoomPan>);
+    const view = container.querySelector<HTMLElement>(".zoompan")!;
+    const capture = vi.fn();
+    view.setPointerCapture = capture;
+    fireEvent.click(screen.getByRole("button", { name: "Zoom in, Page 1" }));
+    view.scrollLeft = 0;
+    fireEvent.pointerDown(view, { button: 0, buttons: 1, clientX: 100, clientY: 100, pointerId: 4, pointerType: "mouse" });
+    fireEvent.pointerMove(view, { buttons: 1, clientX: 90, clientY: 100, pointerId: 4 });
+    expect(capture).toHaveBeenCalledWith(4);
+    // the button came up outside the window: a move without it ends the drag
+    fireEvent.pointerMove(view, { buttons: 0, clientX: 50, clientY: 100, pointerId: 4 });
+    expect(view.scrollLeft).toBe(10);
   });
 
   it("keeps its children (boxes in percent) inside the zoomed layer", () => {

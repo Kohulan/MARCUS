@@ -72,9 +72,9 @@ export default function RgroupRows({
   compact = false,
   box = null,
 }: Props) {
-  const { available, extraction, pending, start } = useRgroupReading(predictionId);
+  const { available, loaded, extraction, pending, start } = useRgroupReading(predictionId);
   // the curator's own rows (curator test 2026-11-30): shown over the reading's, built first
-  const { edited, save, reset } = useEditedRows(segmentId, box);
+  const { edited, loaded: editedLoaded, save, reset } = useEditedRows(segmentId, box);
   const [draft, setDraft] = useState<RgroupRow[] | null>(null);
   const [saving, setSaving] = useState(false);
   const client = useQueryClient();
@@ -312,7 +312,7 @@ export default function RgroupRows({
               </GlassButton>
             )}
             {askable && (
-              <GlassButton tint="clear" size="sm" onClick={startEdit}>
+              <GlassButton tint="clear" size="sm" disabled={!loaded || !editedLoaded} onClick={startEdit}>
                 Edit
               </GlassButton>
             )}

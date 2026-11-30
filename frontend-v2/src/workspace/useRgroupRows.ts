@@ -52,10 +52,12 @@ export function useEditedRows(segmentId: string, box: readonly number[] | null =
     await api.resetRgroupRows(segmentId, box);
     client.setQueryData(key, { rows: [], edited: false });
   }, [client, key, segmentId, box]);
-  return { edited: query.data?.edited ? query.data.rows : null, save, reset };
+  return { edited: query.data?.edited ? query.data.rows : null, loaded: !query.isPending, save, reset };
 }
 
 export type RgroupReading = {
+  /** The paper's list is in (or failed): until then Edit would start from nothing. */
+  loaded: boolean;
   /** The deployment reads R-groups (false also before the list is in). */
   available: boolean;
   /** The prediction's reading; undefined: never asked for. */
@@ -98,6 +100,7 @@ export function useRgroupReading(predictionId: string | undefined): RgroupReadin
   );
   return {
     available: query.data?.available ?? false,
+    loaded: !query.isPending,
     extraction: query.data?.extraction,
     pending: query.data?.pending ?? false,
     start,
