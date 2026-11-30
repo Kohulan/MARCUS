@@ -94,9 +94,10 @@ function startFields(
 }
 
 /** The structures of a molecule already listed before them (sameAs names a lower number that is
- *  in the list): they start left out of the send. */
+ *  in the list and not marked synthetic, as a synthetic one starts left out itself): they start
+ *  left out of the send. */
 function laterDuplicates(structures: SubmitStructure[]): Set<string> {
-  const listed = new Set(structures.map((s) => s.n));
+  const listed = new Set(structures.filter((s) => s.natural !== false).map((s) => s.n));
   return new Set(
     structures
       .filter((s) => (s.sameAs ?? []).some((n) => n < s.n && listed.has(n)))

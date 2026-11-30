@@ -183,7 +183,7 @@ describe("focus mode", () => {
     expect(page).toHaveAttribute("src", `/api/v2/papers/${ID}/pages/1/image`);
     expect(within(region).getByRole("img", { name: "Crop [02]" })).toHaveAttribute(
       "src",
-      "/api/v2/segments/s2/image",
+      "/api/v2/segments/s2/image?v=100-200-400-500",
     );
     // Engines listed, newest per engine, with validity.
     const engines = within(region).getByRole("table", { name: "Engines" });
@@ -769,6 +769,20 @@ describe("COCONUT form in focus mode (curator test 2026-11-30)", () => {
     fireEvent.keyDown(close, { key: "r" });
     await new Promise((r) => setTimeout(r, 50));
     expect(put).toHaveBeenCalledTimes(1);
+  });
+
+  it("Undo and Reject close the form (final review)", async () => {
+    putSpy();
+    renderAt(paper([segment("s1")]), "?s=s1&focus=1");
+    const region = await focusRegion();
+    press("a");
+    await within(region).findByRole("complementary", { name: "COCONUT [01]" });
+    fireEvent.click(await within(region).findByRole("button", { name: /^Undo/ }));
+    await waitFor(() => expect(within(region).queryByRole("complementary", { name: "COCONUT [01]" })).toBeNull());
+    press("a");
+    await within(region).findByRole("complementary", { name: "COCONUT [01]" });
+    fireEvent.click(within(region).getByRole("button", { name: /^Reject/ }));
+    await waitFor(() => expect(within(region).queryByRole("complementary", { name: "COCONUT [01]" })).toBeNull());
   });
 
   it("what was typed stays when the form is closed and opened again", async () => {

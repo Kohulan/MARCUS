@@ -11,7 +11,12 @@ import { reasonText } from "../api/reasons";
 import { isStepActive } from "../api/status";
 import type { CompareReply, Engine, PredictionOut } from "../api/types";
 
-export type CompareTarget = { kind: "segment" | "image"; id: string };
+export type CompareTarget = {
+  kind: "segment" | "image";
+  id: string;
+  /** A segment's bbox: versions its crop URL (a redraw keeps the id). */
+  bbox?: readonly number[];
+};
 
 /** One OCSR step of the target, newest first (paper steps or ImageStepOut). */
 export type CompareStep = { engine: string | null; status: string; error_class: string | null };

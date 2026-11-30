@@ -374,7 +374,9 @@ export const api = {
     sendJson<{ natural: boolean | null }>("PUT", `/segments/${enc(segmentId)}/natural`, { natural }),
   runPrediction: (segmentId: string, engine: Engine) =>
     sendJson<StepAccepted>("POST", `/segments/${enc(segmentId)}/predictions`, { engine }),
-  segmentImageUrl: (id: string) => `${BASE}/segments/${enc(id)}/image`,
+  /** `bbox`: the box the crop was cut from; a redraw keeps the id, so it versions the URL. */
+  segmentImageUrl: (id: string, bbox?: readonly number[]) =>
+    `${BASE}/segments/${enc(id)}/image${bbox ? `?v=${bbox.join("-")}` : ""}`,
   /** The segment's answers on the paper; 409 without a layout that fits (one tools call). */
   segmentOverlay: (id: string, opts?: ReadOpts) => get<OverlayReply>(`/segments/${enc(id)}/overlay`, opts),
   /** `key` is depictionKey(segment): it only busts the browser cache. */

@@ -276,7 +276,7 @@ function StructureCard({
       <div className="card__figure">
         {showCrop ? (
           <Structure
-            src={api.segmentImageUrl(segment.id)}
+            src={api.segmentImageUrl(segment.id, segment.bbox)}
             alt={`Crop ${tag}`}
             crossed={rejected}
           />

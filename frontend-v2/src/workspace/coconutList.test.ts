@@ -225,7 +225,7 @@ describe("coconutStructures: the starting fields, as the side form starts them",
       "decimer",
     );
     expect(list.send.map((s) => s.compound_id)).toEqual(["8a", null]);
-    expect(list.send[0]?.cropUrl).toBe("/api/v2/segments/s1/image");
+    expect(list.send[0]?.cropUrl).toBe("/api/v2/segments/s1/image?v=0-0-1-1");
   });
 
   it("a repeat sent for its group takes its own name, else the main card's", () => {

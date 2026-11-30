@@ -1,9 +1,11 @@
 // Curator test 2026-11-30: draw a box on a page (a drag on the page, in 300 DPI page pixels at
 // any zoom), and what the server's refusals say.
-import { fireEvent, render } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { fireEvent, render, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ApiError } from "../api/client";
-import { boxRefusalText, DrawLayer } from "./BoxTool";
+import { api, ApiError } from "../api/client";
+import { keys } from "../api/queries";
+import { boxRefusalText, DrawLayer, useBoxActions } from "./BoxTool";
 
 class FakePointer extends MouseEvent {
   pointerId: number;
@@ -71,5 +73,19 @@ describe("boxRefusalText", () => {
     expect(boxRefusalText(new ApiError(409, "too_many"))).toBe("Too many boxes on this page");
     expect(boxRefusalText(new ApiError(409, "built_touched"))).toBe("Its built structures were checked: undo them first");
     expect(boxRefusalText(new ApiError(500, "boom"))).toBe("boom");
+  });
+});
+
+describe("useBoxActions", () => {
+  it("a redraw drops the cached edited rows of that structure (the server dropped them)", async () => {
+    const client = new QueryClient();
+    client.setQueryData(keys.rgroupRows("s1"), { rows: [{ compound: "1", groups: {} }], edited: true });
+    vi.spyOn(api, "redrawBox").mockResolvedValue({ id: "s1", page: 0, idx: 0, bbox: [0, 0, 20, 20] });
+    vi.spyOn(api, "getPaper").mockResolvedValue({} as never);
+    const { result } = renderHook(() => useBoxActions("p1", () => undefined), {
+      wrapper: ({ children }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>,
+    });
+    await result.current.redraw("s1", [0, 0, 20, 20]);
+    await waitFor(() => expect(client.getQueryState(keys.rgroupRows("s1"))?.isInvalidated).toBe(true));
   });
 });

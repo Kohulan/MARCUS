@@ -6,7 +6,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useRef, useState, type PointerEvent } from "react";
 import { GlassButton } from "../ui/GlassButton";
 import { api, ApiError, errorText } from "../api/client";
-import { refreshPaper } from "../api/queries";
+import { keys, refreshPaper } from "../api/queries";
 import type { SegmentOut } from "../api/types";
 import { useToast } from "../ui/Toasts";
 import { boxStyle } from "./pageBox";
@@ -110,8 +110,13 @@ export function useBoxActions(paperId: string, reconnect: () => void) {
     [paperId, done, fail],
   );
   const redraw = useCallback(
-    (segmentId: string, bbox: Bbox) => api.redrawBox(segmentId, bbox).then(done, fail),
-    [done, fail],
+    (segmentId: string, bbox: Bbox) =>
+      api.redrawBox(segmentId, bbox).then(() => {
+        // the server dropped the old crop's edited R-group rows
+        void client.invalidateQueries({ queryKey: keys.rgroupRows(segmentId) });
+        done();
+      }, fail),
+    [client, done, fail],
   );
   const remove = useCallback((segmentId: string) => api.deleteBox(segmentId).then(done, fail), [done, fail]);
   return { add, redraw, remove };

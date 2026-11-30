@@ -229,6 +229,9 @@ async def put_bulk_curation(
 ) -> BulkCurationOut:
     """Status (and note, when the key is present) for many segments of one paper, atomically."""
     paper = await get_owned_paper(db, owner, paper_id)
+    # the paper lock a box redraw takes (marcus.core.boxes), before the segment rows: no
+    # decision lands mid-redraw, and one lock order everywhere
+    await db.execute(select(Paper.id).where(Paper.id == paper.id).with_for_update())
     ids = [item.segment_id for item in body.items]
     locked = set(
         (

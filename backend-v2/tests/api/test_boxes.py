@@ -24,7 +24,7 @@ from marcus.core.models import (
     Step,
 )
 from marcus.core.pipeline import _store_seg_cache, complete_step
-from tests.api.conftest import make_client, new_owner, ocsr_result, seed_paper
+from tests.api.conftest import finish, make_client, new_owner, ocsr_result, seed_paper, steps_of
 from tests.api.test_pick_routes import asked_paper
 
 W, H = 1000, 1400  # the test page, in "300 DPI" pixels
@@ -345,4 +345,50 @@ async def test_a_curation_save_locks_the_paper_first(app, async_db_session):
         assert r.status_code == 200
     finally:
         event.remove(engine, "before_cursor_execute", spy)
-    assert any("FROM papers" in q and "FOR UPDATE" in q for q in seen)
+    assert any("FROM papers" in q and "FOR UPDATE" in q and "segments" not in q for q in seen)
+
+
+async def test_deleting_a_drawn_box_while_it_is_read_settles_the_paper(app, async_db_session):
+    """Final review: a box drawn on a done paper reopens it; deleted before its reads finish,
+    the paper must close again (else it stays busy and counts as an active upload)."""
+    db = async_db_session
+    token, seeded = await _seeded(db)
+
+    def finish_text(s):
+        for kind in ("docling", "doi"):
+            (step,) = steps_of(s, seeded.paper_id, kind)
+            finish(s, step, {"text_path": "text.json"} if kind == "docling" else {"doi": None})
+
+    await db.run_sync(finish_text)
+    await db.commit()
+    status = await db.scalar(_fresh(select(Paper.status).where(Paper.id == seeded.paper_id)))
+    assert status == "done"
+    seg = (await _add(app, token, seeded.paper_id, [100, 100, 300, 300])).json()["id"]
+    status = await db.scalar(_fresh(select(Paper.status).where(Paper.id == seeded.paper_id)))
+    assert status == "processing"
+    assert (await _delete(app, token, seg)).status_code == 204
+    status = await db.scalar(_fresh(select(Paper.status).where(Paper.id == seeded.paper_id)))
+    assert status == "done"
+
+
+async def test_a_bulk_curation_locks_the_paper_first(app, async_db_session):
+    """Final review: the bulk route takes the paper lock a redraw takes, as the single one does."""
+    db = async_db_session
+    token, seeded = await _seeded(db)
+    seen: list[str] = []
+    engine = db.bind.sync_engine if hasattr(db.bind, "sync_engine") else db.get_bind()
+
+    def spy(conn, cursor, statement, params, context, executemany):
+        seen.append(statement)
+
+    event.listen(engine, "before_cursor_execute", spy)
+    try:
+        async with make_client(app, token) as c:
+            r = await c.put(
+                f"/api/v2/papers/{seeded.paper_id}/curation",
+                json={"items": [{"segment_id": str(seeded.segment_ids[0]), "status": "accepted"}]},
+            )
+        assert r.status_code == 200, r.text
+    finally:
+        event.remove(engine, "before_cursor_execute", spy)
+    assert any("FROM papers" in q and "FOR UPDATE" in q and "segments" not in q for q in seen)

@@ -505,6 +505,19 @@ describe("batch form: synthetic structures (curator test 2026-11-30)", () => {
   });
 });
 
+describe("batch form: a synthetic duplicate (final review)", () => {
+  it("an earlier synthetic row does not push out a later natural row of the same molecule", () => {
+    sessionStorage.setItem(TOKEN_KEY, TOKEN);
+    renderForm([
+      { segmentId: "s3", n: 3, smiles: "CCO", name: "A", sameAs: [7], natural: false },
+      { segmentId: "s7", n: 7, smiles: "OCC", name: "B", sameAs: [3] },
+    ]);
+    expect(screen.getByLabelText("Name for structure 7")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Name for structure 3")).toBeNull();
+    expect(screen.getByRole("button", { name: "Send 1 to COCONUT" })).toBeInTheDocument();
+  });
+});
+
 describe("CoconutLogin", () => {
   it("logs in and hands the token back; the password is not logged", async () => {
     const log = vi.spyOn(console, "log");

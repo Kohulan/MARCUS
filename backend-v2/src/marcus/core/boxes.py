@@ -295,7 +295,7 @@ def delete_box(session: Session, segment_id: uuid.UUID) -> None:
     found = session.get(Segment, segment_id)
     if found is None:
         raise ValueError("segment not found")
-    _paper(session, found.paper_id)
+    paper = _paper(session, found.paper_id)
     segment = lock_row(session, Segment, segment_id)
     if segment is None:
         raise ValueError("segment not found")
@@ -308,3 +308,7 @@ def delete_box(session: Session, segment_id: uuid.UUID) -> None:
     _cancel_reads(session, segment.id)
     session.delete(segment)
     session.flush()
+    # its reads may have been the paper's last work (a box drawn on a done paper reopens it)
+    from marcus.core import pipeline
+
+    pipeline.finish_check(session, paper)

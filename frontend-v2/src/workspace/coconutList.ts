@@ -84,7 +84,7 @@ export function coconutStructures(
       structuralComments: start.structuralComments,
       drawing: drawingUrl(s),
       compound_id: s.compound_id ?? main.compound_id ?? null,
-      cropUrl: api.segmentImageUrl(s.id),
+      cropUrl: api.segmentImageUrl(s.id, s.bbox),
       sameAs: dups.get(main.id) ?? [],
       inchikey: s.inchikey ?? null,
       natural: s.natural ?? null,

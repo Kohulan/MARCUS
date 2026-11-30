@@ -189,6 +189,8 @@ export default function FocusMode({ ws, rows, segment, onClose }: FocusModeProps
       },
     );
     clearTimer();
+    fromAccept.current = false;
+    setFormFor(null); // a reject closes an open form (it opens again on an accept)
     if (status === "accepted") {
       // the COCONUT form opens; the move on waits until it closes
       fromAccept.current = true;
@@ -216,6 +218,10 @@ export default function FocusMode({ ws, rows, segment, onClose }: FocusModeProps
     holdFocus();
     clearTimer();
     setLanding(null);
+    fromAccept.current = false;
+    setFormFor(null); // back to To check: nothing to send
+    // the Undo button goes with the decision: the keys stay in focus mode
+    root.current?.focus({ preventScroll: true });
     const typed = text;
     save(id, { status: "unchecked", note: noteOf(text) }).then(
       () => dropDraft(id, typed),
@@ -369,7 +375,7 @@ export default function FocusMode({ ws, rows, segment, onClose }: FocusModeProps
               )}
             </div>
             <figure className="fm-crop">
-              <Structure src={api.segmentImageUrl(id)} alt={`Crop ${tag}`} crossed={rejected} />
+              <Structure src={api.segmentImageUrl(id, segment.bbox)} alt={`Crop ${tag}`} crossed={rejected} />
               <figcaption className="fm-crop__cap">Crop</figcaption>
             </figure>
           </div>

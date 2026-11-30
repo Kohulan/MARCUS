@@ -1287,6 +1287,7 @@ def _reopen(paper: Paper, started_ip: str | None) -> None:
 
 
 reopen = _reopen
+finish_check = _finish_check  # marcus.core.boxes: a deleted drawn box may have been the last work
 
 
 def _rendered_pages(session: Session, paper: Paper) -> set[int]:
