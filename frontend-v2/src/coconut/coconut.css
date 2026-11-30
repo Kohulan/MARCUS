@@ -331,12 +331,46 @@
   background-color: var(--surface);
 }
 
-.coconut-structures__head {
+/* Select all and Remove selected, above the column heads; both stay on screen. */
+.coconut-structures__tools {
   position: sticky;
   top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  box-sizing: border-box;
+  height: 52px;
+  padding: 0 14px 0 20px;
+  border-bottom: 1px solid var(--hair);
+  background-color: var(--sunken);
+}
+
+.coconut-pick-all {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--text-2);
+  cursor: pointer;
+}
+
+.coconut-pick-all input,
+.coconut-row__pick {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--charcoal);
+  cursor: pointer;
+}
+
+.coconut-structures__head {
+  position: sticky;
+  top: 52px;
   z-index: 1;
   display: grid;
-  grid-template-columns: 56px minmax(0, 1fr) 260px 150px 64px;
+  grid-template-columns: 76px minmax(0, 1fr) 260px 150px 64px;
   column-gap: 14px;
   padding: 8px 14px 8px 20px;
   border-bottom: 1px solid var(--line);
@@ -361,7 +395,7 @@
 
 .coconut-row {
   display: grid;
-  grid-template-columns: 56px minmax(0, 1fr) 260px 150px 64px;
+  grid-template-columns: 76px minmax(0, 1fr) 260px 150px 64px;
   align-items: center;
   column-gap: 14px;
   padding: 8px 14px 8px 20px;
@@ -369,6 +403,9 @@
 }
 
 .coconut-row__tag {
+  display: flex;
+  align-items: center;
+  gap: 10px;
   font-family: var(--font-mono);
   font-weight: 500;
   font-size: 13px;
@@ -391,6 +428,128 @@
   padding: 4px;
   background-color: var(--surface);
   border: 1px solid var(--hair);
+}
+
+/* A loaded drawing is a button: a click shows it larger. */
+.coconut-drawing__open {
+  display: block;
+  font: inherit;
+  color: inherit;
+  cursor: zoom-in;
+}
+
+.coconut-drawing__open:hover {
+  border-color: var(--charcoal);
+}
+
+.coconut-drawing__open:focus-visible {
+  outline: 2px solid var(--charcoal);
+  outline-offset: 2px;
+}
+
+/* Removed from this send: listed under the rows, each with Put back. */
+.coconut-removed {
+  padding: 14px 14px 18px 20px;
+  border-top: 1px solid var(--line);
+  background-color: var(--sunken);
+}
+
+.coconut-removed__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 6px;
+}
+
+.coconut-removed__title {
+  margin: 0;
+  color: var(--text-2);
+}
+
+.coconut-removed__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.coconut-removed__item {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 14px;
+  min-height: 44px;
+  border-bottom: 1px solid var(--hair);
+}
+
+.coconut-removed__item:last-child {
+  border-bottom: 0;
+}
+
+.coconut-removed__name {
+  overflow: hidden;
+  font-size: 14px;
+  color: var(--text-2);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* The larger view of one drawing, over the form. */
+.coconut-large {
+  display: flex;
+  flex-direction: column;
+  width: min(960px, calc(100vw - 64px));
+  max-width: none;
+  max-height: calc(100dvh - 64px);
+  margin: auto;
+  padding: 0;
+  border: 1px solid var(--charcoal);
+  background-color: var(--paper);
+  color: var(--ink);
+  box-shadow: var(--lift-dialog);
+}
+
+.coconut-large::backdrop {
+  background-color: var(--scrim);
+}
+
+.coconut-large__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 16px 12px 20px;
+  border-bottom: 1px solid var(--line);
+}
+
+.coconut-large__title {
+  margin: 0;
+  overflow: hidden;
+  font-family: var(--font-mono);
+  font-weight: 500;
+  font-size: 14px;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.coconut-large__drawing {
+  flex: 1 1 auto;
+  height: min(640px, calc(100dvh - 220px));
+  margin: 16px 20px 0;
+  padding: 12px;
+  background-color: var(--surface);
+  border: 1px solid var(--hair);
+}
+
+.coconut-large__smiles {
+  margin: 12px 20px 18px;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text-2);
+  overflow-wrap: anywhere;
+  user-select: all;
 }
 
 .coconut-row__structure .coconut-row__smiles {
@@ -598,7 +757,7 @@
 
   .coconut-structures__head,
   .coconut-row {
-    grid-template-columns: 48px minmax(0, 1fr) 190px 124px 44px;
+    grid-template-columns: 68px minmax(0, 1fr) 190px 124px 44px;
     column-gap: 12px;
     padding-left: 16px;
     padding-right: 12px;

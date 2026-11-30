@@ -124,6 +124,11 @@ export default function PaperView({
     },
     [decide, onSide],
   );
+  // an accepted card's COCONUT button: opens its form again, or closes it
+  const onCoconut = useCallback(
+    (segmentId: string) => onSide(side === segmentId ? null : segmentId),
+    [onSide, side],
+  );
   const reduce = usePrefersReducedMotion();
   const pagesHead = useId();
   const listHead = useId();
@@ -258,6 +263,8 @@ export default function PaperView({
           onRun={onRun}
           onCompare={ws.openCompare}
           onEdit={ws.openEditor}
+          onCoconut={onCoconut}
+          coconutOpen={side === r.segmentId}
           onHover={onCardHover}
         />
     );

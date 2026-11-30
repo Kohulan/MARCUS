@@ -46,6 +46,29 @@ beforeEach(() => {
 });
 afterEach(() => vi.restoreAllMocks());
 
+describe("COCONUT side form draft (opened again)", () => {
+  it("hands back what was typed, null while only starting values; opens again from it", () => {
+    vi.spyOn(coconutApi, "getToken").mockReturnValue(null);
+    const onDraft = vi.fn();
+    const props = { paper: PAPER, segment: SEG, n: 2, start: START, built: null, row: null, onClose: vi.fn() };
+    const { unmount } = render(<CoconutSidePanel {...props} onDraft={onDraft} />);
+    expect(onDraft).toHaveBeenLastCalledWith(null);
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Typed" } });
+    const draft = onDraft.mock.lastCall![0];
+    expect(draft.fields.name).toBe("Typed");
+    expect(draft.startOrganisms).toEqual(START.organisms);
+    unmount();
+    // later organisms (the annotation ended) still fill the untouched organism
+    const later = { organisms: [{ name: "Millettia later", parts: "", location: "", ecosystems: "" }], note: undefined };
+    render(<CoconutSidePanel {...props} start={later} draft={draft} onDraft={onDraft} />);
+    expect(screen.getByLabelText("Name")).toHaveValue("Typed");
+    expect(screen.getByLabelText("Organism")).toHaveValue("Millettia later");
+    // back to the starting name: nothing left to keep
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Compound 20a" } });
+    expect(onDraft).toHaveBeenLastCalledWith(null);
+  });
+});
+
 describe("COCONUT side form", () => {
   it("is filled, and asks for the login at its end without a token", () => {
     vi.spyOn(coconutApi, "getToken").mockReturnValue(null);

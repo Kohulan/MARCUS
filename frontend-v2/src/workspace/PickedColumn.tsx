@@ -15,12 +15,17 @@ export default function PickedColumn({
   rows,
   page0,
   onAccept,
+  form = null,
+  onForm,
 }: {
   ws: Workspace;
   rows: ReviewRow[];
   page0: number;
   /** Accept on a card here (the Paper view's rule): the COCONUT form opens for it. */
   onAccept?: (segmentId: string) => void;
+  /** The structure whose COCONUT form is open; an accepted card's COCONUT button toggles it. */
+  form?: string | null;
+  onForm?: (segmentId: string | null) => void;
 }) {
   const paper = ws.paper!;
   const { decide, run } = useCardActions(paper.id, ws.live.reconnect);
@@ -56,6 +61,8 @@ export default function PickedColumn({
       onRun={run}
       onCompare={ws.openCompare}
       onEdit={ws.openEditor}
+      onCoconut={onForm && ((id) => onForm(form === id ? null : id))}
+      coconutOpen={form === r.segmentId}
     />
   );
 

@@ -38,6 +38,30 @@ test.describe("COCONUT batch form", { tag: "@mocked" }, () => {
     }
     await dialog.screenshot({ path: "test-results/coconut-batch-form.png" });
     await expectNoA11yViolations(page);
+
+    // a click on a drawing shows it larger; Escape closes only that view
+    await dialog.getByRole("button", { name: "Show [01] larger" }).click();
+    const big = page.getByRole("dialog", { name: /^\[01\] Tolypocladene A$/ });
+    await expect(big.getByRole("img", { name: "Structure [01], larger" })).toBeVisible();
+    const box = await big.getByRole("img", { name: "Structure [01], larger" }).boundingBox();
+    expect(box!.height).toBeGreaterThan(300);
+    await page.screenshot({ path: "test-results/coconut-batch-large.png" });
+    await expectNoA11yViolations(page);
+    await page.keyboard.press("Escape");
+    await expect(big).toBeHidden();
+    await expect(dialog).toBeVisible();
+
+    // select and remove from this send; put back
+    await dialog.getByRole("checkbox", { name: "Select [01]" }).check();
+    await dialog.getByRole("button", { name: "Remove selected (1)" }).click();
+    await expect(dialog.getByLabel("Name for structure 1")).toHaveCount(0);
+    await expect(dialog.getByRole("button", { name: "Send 1 to COCONUT" })).toBeVisible();
+    const removed = dialog.getByRole("region", { name: "Removed from this send (1)" });
+    await expect(removed).toContainText("Tolypocladene A");
+    await dialog.screenshot({ path: "test-results/coconut-batch-removed.png" });
+    await expectNoA11yViolations(page);
+    await removed.getByRole("button", { name: "Put back [01]" }).click();
+    await expect(dialog.getByLabel("Name for structure 1")).toHaveValue("Tolypocladene A");
     expect(await csp()).toEqual([]);
   });
 });

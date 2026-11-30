@@ -107,12 +107,22 @@ export default function SubmitForm({
   const [unknown, setUnknown] = useState<Set<string>>(() => unknownIds(paper.id));
   const [again, setAgain] = useState<Set<string>>(() => new Set());
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
+  // Removed from this send by the curator (still accepted in MARCUS): never sent, never
+  // checked; "Put back" returns them with what was typed. `picked`: the ticked rows.
+  const [removed, setRemoved] = useState<Set<string>>(() => new Set());
+  const [picked, setPicked] = useState<Set<string>>(() => new Set());
+  // What Remove and Put back did, said once (their buttons go or change under the focus).
+  const [said, setSaid] = useState("");
+  // Where focus goes after Remove or Put back re-rendered the rows.
+  const focusNext = useRef<(() => HTMLElement | null) | null>(null);
+  const pickAll = useRef<HTMLInputElement>(null);
+  const putBackAll = useRef<HTMLButtonElement>(null);
   const [phase, setPhase] = useState<Phase>({ kind: "form" });
   // A send's announcements (sendNews): the start, each quarter, the end; null outside a send.
   const [news, setNews] = useState<string | null>(null);
   const busy = useRef(false);
   // What the form started with, to ask before Close throws typed values away.
-  const snapshot = JSON.stringify([fields, rows]);
+  const snapshot = JSON.stringify([fields, rows, [...removed].sort()]);
   const [startSnapshot, setStartSnapshot] = useState(snapshot);
 
   // Organisms that arrive after the form opened (the annotation answered late) start it as
@@ -125,10 +135,10 @@ export default function SubmitForm({
     setSeenOrganisms(late);
     const untouched = JSON.stringify(fields.organisms) === JSON.stringify(startOrganisms);
     if (late?.length && untouched && phase.kind === "form") {
-      const [startPaper, startRowsSeen] = JSON.parse(startSnapshot) as [PaperFields, unknown];
+      const [startPaper, ...rest] = JSON.parse(startSnapshot) as [PaperFields, ...unknown[]];
       setFields((f) => ({ ...f, organisms: late }));
       setStartOrganisms(late);
-      setStartSnapshot(JSON.stringify([{ ...startPaper, organisms: late }, startRowsSeen]));
+      setStartSnapshot(JSON.stringify([{ ...startPaper, organisms: late }, ...rest]));
       setFromInitial(true);
     }
   }
@@ -150,20 +160,57 @@ export default function SubmitForm({
 
   const rowOf = (id: string): StructureFields => rows[id] ?? { name: "", structuralComments: "" };
   const held = (id: string) => sent.has(id) || unknown.has(id);
-  const toSend = structures.filter((s) => !held(s.segmentId) || again.has(s.segmentId));
+  const shown = structures.filter((s) => !removed.has(s.segmentId));
+  const gone = structures.filter((s) => removed.has(s.segmentId));
+  const toSend = shown.filter((s) => !held(s.segmentId) || again.has(s.segmentId));
+  const pickedShown = shown.filter((s) => picked.has(s.segmentId));
+  const allPicked = shown.length > 0 && pickedShown.length === shown.length;
   const unnamed = toSend.filter((s) => !rowOf(s.segmentId).name.trim()).length;
   const missing = missingFields(
     fields,
     toSend.map((s) => rowOf(s.segmentId)),
   );
   const problem =
-    missing.length > 0
+    structures.length > 0 && shown.length === 0
+      ? "Every structure is removed: put one back to send"
+      : missing.length > 0
       ? `Fill in ${missing.join(", ")}`
       : unnamed > 0
         ? `${unnamed} ${unnamed === 1 ? "structure needs" : "structures need"} a name`
         : null;
   const sending = phase.kind === "sending";
   const canSend = toSend.length > 0 && problem === null && !sending && token !== null;
+
+  useEffect(() => {
+    if (pickAll.current) pickAll.current.indeterminate = pickedShown.length > 0 && !allPicked;
+  });
+  useEffect(() => {
+    const target = focusNext.current;
+    if (!target) return;
+    focusNext.current = null;
+    target()?.focus();
+  });
+
+  const tagsOf = (list: SubmitStructure[]) => list.map((s) => structureTag(s.n)).join(", ");
+
+  function removePicked() {
+    if (pickedShown.length === 0) return;
+    const ids = new Set(pickedShown.map((s) => s.segmentId));
+    setRemoved((r) => new Set([...r, ...ids]));
+    setPicked(new Set());
+    setSaid(`Removed ${tagsOf(pickedShown)} from this send`);
+    focusNext.current =
+      shown.length > ids.size ? () => pickAll.current : () => putBackAll.current;
+  }
+
+  function putBack(list: SubmitStructure[]) {
+    const ids = new Set(list.map((s) => s.segmentId));
+    setRemoved((r) => new Set([...r].filter((id) => !ids.has(id))));
+    setSaid(`Put back ${tagsOf(list)}`);
+    const one = list.length === 1 ? list[0]!.segmentId : null;
+    focusNext.current = () =>
+      (one && document.getElementById(`coconut-pick-${one}`)) || pickAll.current;
+  }
 
   function setPaper<K extends keyof PaperFields>(key: K, value: PaperFields[K]) {
     setFields((f) => ({ ...f, [key]: value }));
@@ -341,12 +388,37 @@ export default function SubmitForm({
           </fieldset>
 
           <div className="coconut-structures">
+            <div className="coconut-structures__tools">
+              <label className="coconut-pick-all">
+                <input
+                  ref={pickAll}
+                  type="checkbox"
+                  checked={allPicked}
+                  disabled={sending || shown.length === 0}
+                  onChange={(e) => {
+                    setSaid("");
+                    setPicked(
+                      e.target.checked ? new Set(shown.map((s) => s.segmentId)) : new Set(),
+                    );
+                  }}
+                />
+                Select all
+              </label>
+              <GlassButton
+                tint="clear"
+                size="sm"
+                disabled={sending || pickedShown.length === 0}
+                onClick={removePicked}
+              >
+                {pickedShown.length > 0 ? `Remove selected (${pickedShown.length})` : "Remove selected"}
+              </GlassButton>
+            </div>
             <div className="coconut-structures__head" aria-hidden="true">
               <span className="mono-label">Structure</span>
               <span className="mono-label">Name</span>
             </div>
             <ol className="coconut-rows">
-              {structures.map((s) => {
+              {shown.map((s) => {
                 const id = s.segmentId;
                 const row = rowOf(id);
                 const wasSent = sent.has(id);
@@ -361,10 +433,22 @@ export default function SubmitForm({
                     aria-labelledby={tagId}
                     className={out ? "coconut-row coconut-row--out" : "coconut-row"}
                   >
-                    <span id={tagId} className="coconut-row__tag">
-                      {structureTag(s.n)}
+                    <span className="coconut-row__tag">
+                      <input
+                        id={`coconut-pick-${id}`}
+                        type="checkbox"
+                        className="coconut-row__pick"
+                        aria-label={`Select ${structureTag(s.n)}`}
+                        checked={picked.has(id)}
+                        disabled={sending}
+                        onChange={(e) => {
+                          setSaid("");
+                          setPicked((x) => toggle(x, id, e.target.checked));
+                        }}
+                      />
+                      <span id={tagId}>{structureTag(s.n)}</span>
                     </span>
-                    <StructureCell structure={s} />
+                    <StructureCell structure={s} name={row.name} />
                     <input
                       className="coconut-input coconut-row__name"
                       aria-label={`Name for structure ${s.n}`}
@@ -441,6 +525,43 @@ export default function SubmitForm({
                 );
               })}
             </ol>
+            {gone.length > 0 ? (
+              <section className="coconut-removed" aria-labelledby="coconut-removed-head">
+                <div className="coconut-removed__head">
+                  <h3 id="coconut-removed-head" className="mono-label coconut-removed__title">
+                    {`Removed from this send (${gone.length})`}
+                  </h3>
+                  <GlassButton
+                    ref={putBackAll}
+                    tint="clear"
+                    size="sm"
+                    disabled={sending}
+                    onClick={() => putBack(gone)}
+                  >
+                    Put back all
+                  </GlassButton>
+                </div>
+                <ul className="coconut-removed__list">
+                  {gone.map((s) => (
+                    <li key={s.segmentId} className="coconut-removed__item">
+                      <span className="coconut-row__tag">{structureTag(s.n)}</span>
+                      <span className="coconut-removed__name">
+                        {rowOf(s.segmentId).name.trim() || s.smiles}
+                      </span>
+                      <GlassButton
+                        tint="clear"
+                        size="sm"
+                        label={`Put back ${structureTag(s.n)}`}
+                        disabled={sending}
+                        onClick={() => putBack([s])}
+                      >
+                        Put back
+                      </GlassButton>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ) : null}
           </div>
         </div>
 
@@ -507,9 +628,11 @@ export default function SubmitForm({
         </section>
       ) : null}
       {body}
-      {/* Kept mounted (the results replace the form): the send's news, else the form's problem. */}
+      {/* Kept mounted (the results replace the form): the send's news, else what Remove or Put
+          back did and the form's problem. */}
       <p className="visually-hidden" role="status" aria-live="polite">
-        {news ?? (phase.kind === "form" && token ? problem || "" : "")}
+        {news ??
+          (phase.kind === "form" && token ? [said, problem].filter(Boolean).join(". ") : "")}
       </p>
     </Modal>
   );

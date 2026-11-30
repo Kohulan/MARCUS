@@ -20,7 +20,14 @@ import {
 } from "./coconutApi";
 import CoconutDrawing from "./CoconutDrawing";
 import CoconutLogin from "./CoconutLogin";
-import { type BuiltFrom, jsonFileName, marcusJson, sideStart, sideStructure } from "./sideForm";
+import {
+  type BuiltFrom,
+  jsonFileName,
+  marcusJson,
+  type SideDraft,
+  sideStart,
+  sideStructure,
+} from "./sideForm";
 import { drawingUrl } from "./start";
 import { EMPTY_ORGANISM, Field, OrganismFields } from "./SubmitForm";
 import type { OrganismDraft, PaperFields, StructureFields } from "./types";
@@ -37,6 +44,10 @@ type Props = {
   row: RgroupRow | null;
   /** The paper's annotation is running: its organisms fill the form when it ends. */
   annotating?: boolean;
+  /** What the curator typed the last time this form was open (closed and opened again). */
+  draft?: SideDraft | undefined;
+  /** Each change: what was typed, or null while the form holds only its starting values. */
+  onDraft?: ((draft: SideDraft | null) => void) | undefined;
   onClose: () => void;
 };
 
@@ -48,21 +59,35 @@ export default function CoconutSidePanel({
   built,
   row,
   annotating = false,
+  draft,
+  onDraft,
   onClose,
 }: Props) {
   const id = useId();
-  // the typed fields start from what MARCUS knows when the form opens
-  const [first] = useState(() => sideStart(segment, paper, start, built, row));
-  const [paperFields, setPaper] = useState<PaperFields>(first.paper);
-  const [fields, setFields] = useState<StructureFields>(first.fields);
+  // the typed fields start from what MARCUS knows when the form opens, or from what the
+  // curator typed before it was closed
+  const [fresh] = useState(() => sideStart(segment, paper, start, built, row));
+  const [paperFields, setPaper] = useState<PaperFields>(draft?.paper ?? fresh.paper);
+  const [fields, setFields] = useState<StructureFields>(draft?.fields ?? fresh.fields);
   // Organisms that arrive after the form opened (the annotation ended later, or was corrected)
   // fill it as if they had been there, unless the curator has changed the organisms meanwhile.
-  const [startOrganisms, setStartOrganisms] = useState(first.paper.organisms);
+  const [startOrganisms, setStartOrganisms] = useState(
+    draft?.startOrganisms ?? fresh.paper.organisms,
+  );
   if (JSON.stringify(start.organisms) !== JSON.stringify(startOrganisms)) {
     const untouched = JSON.stringify(paperFields.organisms) === JSON.stringify(startOrganisms);
     setStartOrganisms(start.organisms);
     if (untouched) setPaper((p) => ({ ...p, organisms: start.organisms }));
   }
+  // kept for the next opening while it differs from the starting values
+  const changed =
+    JSON.stringify([paperFields, fields]) !==
+    JSON.stringify([{ ...fresh.paper, organisms: startOrganisms }, fresh.fields]);
+  const saveDraft = useRef(onDraft);
+  saveDraft.current = onDraft;
+  useEffect(() => {
+    saveDraft.current?.(changed ? { paper: paperFields, fields, startOrganisms } : null);
+  }, [changed, paperFields, fields, startOrganisms]);
   const [token, setToken] = useState<string | null>(() => getToken());
   const [busy, setBusy] = useState(false);
   const busyNow = useRef(false);
@@ -142,7 +167,8 @@ export default function CoconutSidePanel({
       className="coconut-side"
       aria-labelledby={`${id}-title`}
       onKeyDown={(e) => {
-        if (e.key === "Escape") {
+        // an Escape the larger drawing's dialog handled closes only that dialog
+        if (e.key === "Escape" && !e.defaultPrevented) {
           e.stopPropagation();
           onClose();
         }
@@ -159,7 +185,9 @@ export default function CoconutSidePanel({
       <CoconutDrawing
         className="coconut-side__drawing"
         url={drawingUrl(segment)}
-        alt={`Structure ${tag}`}
+        tag={tag}
+        name={fields.name}
+        smiles={structure?.smiles}
       />
       {heldReason !== null ? (
         <p className="coconut-side__held">{heldReason}</p>

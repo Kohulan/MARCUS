@@ -26,7 +26,8 @@ import { type CoconutStart, coconutStart } from "./coconutList";
 import ModePrompt, { BackToPick } from "./ModePrompt";
 import PickPanel from "./PagePicker";
 import PickedColumn from "./PickedColumn";
-import SideForm from "./SideForm";
+import SideForm, { SideDrafts } from "./SideForm";
+import type { SideDraft } from "../coconut/sideForm";
 import PaperView from "./PaperView";
 import ReviewGrid from "./ReviewGrid";
 import { SegmentEditor } from "./SegmentEditor";
@@ -126,6 +127,8 @@ function PaperFrame({ ws, paper }: { ws: WorkspaceState; paper: PaperDetail }) {
   // The Paper view's COCONUT form (Accept there, or Use this one in Compare); it closes when
   // the view changes, so a form closed before never comes back.
   const [paperForm, setPaperForm] = useState<string | null>(null);
+  // what was typed in each side form, so a closed form opens again as it was left
+  const [sideDrafts] = useState(() => new Map<string, SideDraft>());
   const pickPageOpen = paper.ocsr_mode === "pick" && pickPage !== null;
   useEffect(() => {
     if (pickPage === null) setPickForm(null); // back on the page tiles: the form goes
@@ -180,6 +183,7 @@ function PaperFrame({ ws, paper }: { ws: WorkspaceState; paper: PaperDetail }) {
   }
   return (
     <RgroupPaper.Provider value={paper.id}>
+    <SideDrafts.Provider value={sideDrafts}>
     <main className="ws">
       <header className="ws-head">
         <div className="ws-head__title">
@@ -279,7 +283,14 @@ function PaperFrame({ ws, paper }: { ws: WorkspaceState; paper: PaperDetail }) {
           reconnect={ws.live.reconnect}
           side={(page0) => (
             <>
-              <PickedColumn ws={ws} rows={rows} page0={page0} onAccept={setPickForm} />
+              <PickedColumn
+                ws={ws}
+                rows={rows}
+                page0={page0}
+                onAccept={setPickForm}
+                form={pickForm}
+                onForm={setPickForm}
+              />
               {pickForm !== null && (
                 <SideForm
                   key={pickForm}
@@ -347,6 +358,7 @@ function PaperFrame({ ws, paper }: { ws: WorkspaceState; paper: PaperDetail }) {
         />
       )}
     </main>
+    </SideDrafts.Provider>
     </RgroupPaper.Provider>
   );
 }

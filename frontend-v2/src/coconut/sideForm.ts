@@ -4,7 +4,7 @@ import type { PaperDetail, RgroupRow, SegmentOut } from "../api/types";
 import { structureTag } from "../ui/tag";
 import { heldReason } from "./held";
 import { type BuiltFrom, drawingUrl, structureStart } from "./start";
-import type { PaperFields, StructureFields, SubmitStructure } from "./types";
+import type { OrganismDraft, PaperFields, StructureFields, SubmitStructure } from "./types";
 import { shownStructure } from "../workspace/cardState";
 import { type CoconutStart, heldLabels, submissionTitle } from "../workspace/coconutList";
 
@@ -17,6 +17,13 @@ export type SideStructure =
 
 /** The form's starting values. */
 export type SideStart = { paper: PaperFields; fields: StructureFields };
+
+/**
+ * What the curator typed in a side form, kept while the paper is open so a closed form opens
+ * again as it was left. `startOrganisms`: the organisms it started with (late ones still fill
+ * untouched organisms).
+ */
+export type SideDraft = SideStart & { startOrganisms: OrganismDraft[] };
 
 /** The structure the card shows now (an edit or a new read counts), by the batch form's rule. */
 export function sideStructure(segment: SegmentOut, n: number, paperEngine: string): SideStructure {

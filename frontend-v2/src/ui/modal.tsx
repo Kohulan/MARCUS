@@ -90,7 +90,8 @@ export function Modal({
       aria-labelledby={labelledBy}
       aria-busy={busy}
       onKeyDown={(e) => {
-        if (e.key !== "Escape") return;
+        // handled already: a dialog opened from this one closed on it (only the innermost goes)
+        if (e.key !== "Escape" || e.defaultPrevented) return;
         e.preventDefault();
         onClose();
       }}

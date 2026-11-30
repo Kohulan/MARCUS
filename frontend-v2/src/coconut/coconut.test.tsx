@@ -843,6 +843,95 @@ describe("SubmitForm starting values and drawings", () => {
   });
 });
 
+describe("SubmitForm: remove from this send", () => {
+  const names = () =>
+    screen.queryAllByRole("textbox", { name: /^Name for structure \d+$/ }).map((el) => (el as HTMLInputElement).value);
+
+  it("removes the selected rows from this send; they are listed with Put back and never sent", async () => {
+    sessionStorage.setItem(TOKEN_KEY, TOKEN);
+    stubFetch(okServer());
+    renderForm();
+    fireEvent.change(screen.getByLabelText("Name for structure 3"), { target: { value: "Propane typed" } });
+    const remove = screen.getByRole("button", { name: "Remove selected" });
+    expect(remove).toBeDisabled();
+    fireEvent.click(screen.getByRole("checkbox", { name: "Select [01]" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Select [03]" }));
+    fireEvent.click(screen.getByRole("button", { name: "Remove selected (2)" }));
+
+    expect(names()).toEqual(["Ethylamine"]);
+    const gone = screen.getByRole("region", { name: "Removed from this send (2)" });
+    expect(within(gone).getAllByRole("listitem").map((li) => li.textContent)).toEqual([
+      "[01]EthanolPut back",
+      "[03]Propane typedPut back",
+    ]);
+    expect(screen.getByRole("status")).toHaveTextContent("Removed [01], [03] from this send");
+    // focus stays in the rows' tools (the Remove button went disabled under it)
+    expect(screen.getByRole("checkbox", { name: "Select all" })).toHaveFocus();
+
+    fillPaper();
+    fireEvent.click(screen.getByRole("button", { name: "Send 1 to COCONUT" }));
+    expect(await screen.findByText("Report 1")).toBeInTheDocument();
+    const sent = calls.flatMap((c) => bodyOf(c).mutate.map((m) => m.attributes));
+    expect(sent.map((a) => a.suggested_changes.new_molecule_data.name)).toEqual(["Ethylamine"]);
+    expect([...sentIds("p1")]).toEqual(["s2"]);
+  });
+
+  it("Put back returns a row with what was typed; Put back all returns every row", () => {
+    sessionStorage.setItem(TOKEN_KEY, TOKEN);
+    renderForm();
+    fireEvent.change(screen.getByLabelText("Name for structure 1"), { target: { value: "Ethanol typed" } });
+    fireEvent.click(screen.getByRole("checkbox", { name: "Select all" }));
+    fireEvent.click(screen.getByRole("button", { name: "Remove selected (3)" }));
+    expect(names()).toEqual([]);
+    expect(screen.getByRole("button", { name: "Put back all" })).toHaveFocus();
+    expect(screen.getByText("Every structure is removed: put one back to send", { selector: "#coconut-status" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Send 0 to COCONUT" })).toBeDisabled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Put back [01]" }));
+    expect(names()).toEqual(["Ethanol typed"]);
+    expect(screen.getByRole("checkbox", { name: "Select [01]" })).toHaveFocus();
+    expect(screen.getByRole("checkbox", { name: "Select [01]" })).not.toBeChecked();
+    fireEvent.click(screen.getByRole("button", { name: "Put back all" }));
+    expect(names()).toEqual(["Ethanol typed", "Ethylamine", "Propane"]);
+    expect(screen.queryByRole("region", { name: /^Removed from this send/ })).toBeNull();
+  });
+
+  it("Select all is checked, mixed or clear as the rows are", () => {
+    sessionStorage.setItem(TOKEN_KEY, TOKEN);
+    renderForm();
+    const all = screen.getByRole("checkbox", { name: "Select all" }) as HTMLInputElement;
+    fireEvent.click(all);
+    expect(screen.getAllByRole("checkbox", { name: /^Select \[\d+\]$/ }).every((c) => (c as HTMLInputElement).checked)).toBe(true);
+    fireEvent.click(screen.getByRole("checkbox", { name: "Select [02]" }));
+    expect(all.checked).toBe(false);
+    expect(all.indeterminate).toBe(true);
+    fireEvent.click(all);
+    expect(all.checked).toBe(true);
+    fireEvent.click(all);
+    expect(screen.getAllByRole("checkbox", { name: /^Select \[\d+\]$/ }).some((c) => (c as HTMLInputElement).checked)).toBe(false);
+    expect(all.indeterminate).toBe(false);
+  });
+
+  it("a click on a drawing shows it larger; Escape closes only the larger view", () => {
+    sessionStorage.setItem(TOKEN_KEY, TOKEN);
+    renderForm([{ segmentId: "s1", n: 1, smiles: "CCO", name: "Ethanol", drawing: "/api/v2/segments/s1/depiction?v=1" }]);
+    fireEvent.change(screen.getByLabelText("Name for structure 1"), { target: { value: "Ethanol typed" } });
+    fireEvent.click(screen.getByRole("button", { name: "Show [01] larger" }));
+    const big = screen.getByRole("dialog", { name: "[01] Ethanol typed" });
+    expect(within(big).getByRole("img", { name: "Structure [01], larger" })).toHaveAttribute(
+      "src",
+      "/api/v2/segments/s1/depiction?v=1",
+    );
+    expect(within(big).getByText("CCO")).toBeInTheDocument();
+    expect(within(big).getByRole("button", { name: "Close" })).toHaveFocus();
+    const confirm = vi.spyOn(window, "confirm");
+    fireEvent.keyDown(big, { key: "Escape" });
+    expect(screen.queryByRole("dialog", { name: "[01] Ethanol typed" })).toBeNull();
+    expect(screen.getByRole("dialog", { name: "Send to COCONUT" })).toBeInTheDocument();
+    expect(confirm).not.toHaveBeenCalled(); // the form was not asked to close
+  });
+});
+
 describe("SubmitForm closing", () => {
   function escape() {
     fireEvent.keyDown(screen.getByRole("dialog", { hidden: true }), { key: "Escape" });

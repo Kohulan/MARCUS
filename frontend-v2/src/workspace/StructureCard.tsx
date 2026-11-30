@@ -108,6 +108,13 @@ export type StructureCardProps = {
   onCompare?: ((segmentId: string) => void) | undefined;
   /** Opens the structure editor for the segment (the card menu's Edit). */
   onEdit?: ((segmentId: string) => void) | undefined;
+  /**
+   * The Paper view and the pick page: an accepted card's COCONUT button opens (or closes) its
+   * COCONUT side form, so a closed form can be opened again.
+   */
+  onCoconut?: ((segmentId: string) => void) | undefined;
+  /** This card's COCONUT side form is open. */
+  coconutOpen?: boolean;
   /** The paper's file name, for the card menu's downloads (`<name>-<n>.mol`, `.svg`). */
   paperName?: string;
 
@@ -145,6 +152,8 @@ function StructureCard({
   onRun,
   onCompare: onCompareGiven,
   onEdit,
+  onCoconut,
+  coconutOpen = false,
   builtFrom = null,
   paperName = "structure",
   compact = false,
@@ -355,6 +364,8 @@ function StructureCard({
           onDecide={onDecide}
           onRun={onRun}
           onCompare={onCompare}
+          onCoconut={onCoconut}
+          coconutOpen={coconutOpen}
         />
         <CardMenu
           tag={tag}
@@ -415,6 +426,8 @@ function CardActions({
   onDecide,
   onRun,
   onCompare,
+  onCoconut,
+  coconutOpen = false,
 }: {
   segmentId: string;
   tag: string;
@@ -425,6 +438,8 @@ function CardActions({
   onDecide: StructureCardProps["onDecide"];
   onRun: StructureCardProps["onRun"];
   onCompare: StructureCardProps["onCompare"];
+  onCoconut: StructureCardProps["onCoconut"];
+  coconutOpen?: boolean | undefined;
 }) {
   const own = asEngine(paperEngine) ?? "decimer";
   const compare = onCompare && (() => onCompare(segmentId));
@@ -474,6 +489,19 @@ function CardActions({
         onPick={(engine) => onRun(segmentId, engine)}
         onCompare={compare}
       />
+    );
+  }
+  if (state === "accepted" && onCoconut) {
+    return (
+      <GlassButton
+        tint="clear"
+        size="sm"
+        label={`COCONUT form ${tag}`}
+        expanded={coconutOpen}
+        onClick={() => onCoconut(segmentId)}
+      >
+        COCONUT
+      </GlassButton>
     );
   }
   if (state === "not-read") {
