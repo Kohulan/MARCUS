@@ -38,6 +38,7 @@ import KeyHelp from "./KeyHelp";
 import { builtFromText } from "./built";
 import RgroupRows from "./RgroupRows";
 import SideForm from "./SideForm";
+import { ZoomPan } from "./ZoomPan";
 import { boxStyle } from "./pageBox";
 import { resultWord, rgroupNotice } from "./rgroups";
 import StructureActions from "./StructureActions";
@@ -600,52 +601,54 @@ function FocusPage({
         </span>
         <span aria-hidden="true">+</span>
       </p>
-      <div className="fm-page__sheet">
-        <img
-          className="fm-page__img"
-          src={src}
-          alt={label}
-          decoding="async"
-          onLoad={(e) =>
-            setSize({
-              src,
-              w: e.currentTarget.naturalWidth,
-              h: e.currentTarget.naturalHeight,
-            })
-          }
-        />
-        {natural &&
-          onPage.map(({ segment: s, target, row }) => {
-            const current = s.id === segment.id;
-            const state = row?.state ?? "to-check";
-            const t = structureTag(row?.n ?? 0);
-            const cls = `fm-marker fm-marker--${state}${current ? " fm-marker--current" : ""}`;
-            return current ? (
-              <span
-                key={s.id}
-                className={cls}
-                style={box(s)}
-                data-testid={`marker-${s.id}`}
-              >
-                <span className="fm-marker__tag">{t}</span>
-              </span>
-            ) : (
-              <button
-                key={s.id}
-                type="button"
-                className={cls}
-                style={box(s)}
-                data-testid={`marker-${s.id}`}
-                aria-label={`Open ${t}`}
-                onClick={() => onPick(target)}
-              >
-                <span className="fm-marker__tag" aria-hidden="true">
-                  {t}
+      <ZoomPan label={label}>
+        <div className="fm-page__sheet">
+          <img
+            className="fm-page__img"
+            src={src}
+            alt={label}
+            decoding="async"
+            onLoad={(e) =>
+              setSize({
+                src,
+                w: e.currentTarget.naturalWidth,
+                h: e.currentTarget.naturalHeight,
+              })
+            }
+          />
+          {natural &&
+            onPage.map(({ segment: s, target, row }) => {
+              const current = s.id === segment.id;
+              const state = row?.state ?? "to-check";
+              const t = structureTag(row?.n ?? 0);
+              const cls = `fm-marker fm-marker--${state}${current ? " fm-marker--current" : ""}`;
+              return current ? (
+                <span
+                  key={s.id}
+                  className={cls}
+                  style={box(s)}
+                  data-testid={`marker-${s.id}`}
+                >
+                  <span className="fm-marker__tag">{t}</span>
                 </span>
-              </button>
-            );
-          })}
-      </div>
+              ) : (
+                <button
+                  key={s.id}
+                  type="button"
+                  className={cls}
+                  style={box(s)}
+                  data-testid={`marker-${s.id}`}
+                  aria-label={`Open ${t}`}
+                  onClick={() => onPick(target)}
+                >
+                  <span className="fm-marker__tag" aria-hidden="true">
+                    {t}
+                  </span>
+                </button>
+              );
+            })}
+        </div>
+      </ZoomPan>
       <p className="fm-bbox">{`BBOX ${tag}  X0 ${x0} · Y0 ${y0} · X1 ${x1} · Y1 ${y1} PX`}</p>
     </div>
   );

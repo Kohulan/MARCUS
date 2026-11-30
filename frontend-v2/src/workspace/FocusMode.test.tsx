@@ -203,6 +203,15 @@ describe("focus mode", () => {
     expect(within(region).getByText("Compound 22c · 7-methylpredurallone")).toBeInTheDocument();
   });
 
+  it("the page zooms (curator test 2026-11-30): its image and boxes sit in the zoomed layer", async () => {
+    renderAt(paper([segment("s1")]), "?s=s1&focus=1");
+    const region = await focusRegion();
+    const page = within(region).getByRole("img", { name: "Page 1" });
+    expect(page.closest(".zoompan__layer")).not.toBeNull();
+    fireEvent.click(within(region).getByRole("button", { name: "Zoom in, Page 1" }));
+    expect(page.closest<HTMLElement>(".zoompan__layer")!.style.width).toBe("150%");
+  });
+
   it("draws the box from bbox [x0, y0, x1, y1] scaled to the page image", async () => {
     renderAt(paper([segment("s1", { bbox: [248, 702, 1240, 1404] })]), "?s=s1&focus=1");
     const region = await focusRegion();

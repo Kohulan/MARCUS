@@ -6,6 +6,7 @@ import { structureTag } from "../ui/tag";
 import type { CardState } from "./cardState";
 import { boxStyle } from "./pageBox";
 import { rgroupTag } from "./rgroups";
+import { ZoomPan } from "./ZoomPan";
 
 export type PageMarker = {
   segmentId: string;
@@ -26,7 +27,8 @@ export type PageMarker = {
 };
 
 /** Whether the page image can be shown: rendered, still to come, or failed with a reason. */
-export type PageImage = { kind: "ready" } | { kind: "waiting" } | { kind: "failed"; reason: string };
+export type PageImage =
+  { kind: "ready" } | { kind: "waiting" } | { kind: "failed"; reason: string };
 
 type Props = {
   paperId: string;
@@ -76,7 +78,11 @@ function PageWithBoxes({
   const base = api.pageImageUrl(paperId, page0);
   const src = attempt === 0 ? base : `${base}?attempt=${attempt}`;
   // The image's natural size, from its load (markers wait for it).
-  const [size, setSize] = useState<{ src: string; w: number; h: number } | null>(null);
+  const [size, setSize] = useState<{
+    src: string;
+    w: number;
+    h: number;
+  } | null>(null);
   const natural = size !== null && size.src === src ? size : null;
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
   const broken = failedSrc === src;
@@ -103,55 +109,65 @@ function PageWithBoxes({
         <span aria-hidden="true">+</span>
       </figcaption>
       {ready ? (
-        <div className="pv-page__sheet">
-          <img
-            className="pv-page__img"
-            src={src}
-            alt={label}
-            loading="lazy"
-            decoding="async"
-            onLoad={(e) =>
-              setSize({ src, w: e.currentTarget.naturalWidth, h: e.currentTarget.naturalHeight })
-            }
-            onError={() => setFailedSrc(src)}
-          />
-          {natural &&
-            markers.map((m) => {
-              const lit = m.segmentId === selected || m.segmentId === hovered;
-              const cls = ["pv-marker", `pv-marker--${m.state}`];
-              if (lit) cls.push("pv-marker--lit");
-              return (
-                <button
-                  key={m.segmentId}
-                  type="button"
-                  className={cls.join(" ")}
-                  style={boxStyle(m.bbox, natural.w, natural.h)}
-                  data-marker={m.segmentId}
-                  aria-label={
-                    (m.read
-                      ? `Read box ${m.n} on page ${page0 + 1}`
-                      : `Structure ${structureTag(m.n)} on page ${page0 + 1}`) +
-                    (m.rgroups.length > 0 ? `, ${rgroupTag(m.rgroups)}` : "")
-                  }
-                  aria-current={m.segmentId === selected ? "true" : undefined}
-                  onClick={() => onPick(m.target)}
-                  onMouseEnter={() => onHover(m.target)}
-                  onMouseLeave={() => onHover(null)}
-                  onFocus={() => onHover(m.target)}
-                  onBlur={() => onHover(null)}
-                >
-                  {/* Both labels hang above the box: under it the paper prints its captions
+        <ZoomPan label={label}>
+          <div className="pv-page__sheet">
+            <img
+              className="pv-page__img"
+              src={src}
+              alt={label}
+              loading="lazy"
+              decoding="async"
+              onLoad={(e) =>
+                setSize({
+                  src,
+                  w: e.currentTarget.naturalWidth,
+                  h: e.currentTarget.naturalHeight,
+                })
+              }
+              onError={() => setFailedSrc(src)}
+            />
+            {natural &&
+              markers.map((m) => {
+                const lit = m.segmentId === selected || m.segmentId === hovered;
+                const cls = ["pv-marker", `pv-marker--${m.state}`];
+                if (lit) cls.push("pv-marker--lit");
+                return (
+                  <button
+                    key={m.segmentId}
+                    type="button"
+                    className={cls.join(" ")}
+                    style={boxStyle(m.bbox, natural.w, natural.h)}
+                    data-marker={m.segmentId}
+                    aria-label={
+                      (m.read
+                        ? `Read box ${m.n} on page ${page0 + 1}`
+                        : `Structure ${structureTag(m.n)} on page ${page0 + 1}`) +
+                      (m.rgroups.length > 0 ? `, ${rgroupTag(m.rgroups)}` : "")
+                    }
+                    aria-current={m.segmentId === selected ? "true" : undefined}
+                    onClick={() => onPick(m.target)}
+                    onMouseEnter={() => onHover(m.target)}
+                    onMouseLeave={() => onHover(null)}
+                    onFocus={() => onHover(m.target)}
+                    onBlur={() => onHover(null)}
+                  >
+                    {/* Both labels hang above the box: under it the paper prints its captions
                       ("21a (R = OH)"), which the curator reads (curator test 2026-11-30). */}
-                  <span className="pv-marker__labels" aria-hidden="true">
-                    <span className="pv-marker__tag">{m.read ? "+" : structureTag(m.n)}</span>
-                    {m.rgroups.length > 0 && (
-                      <span className="pv-marker__rgroups">{rgroupTag(m.rgroups)}</span>
-                    )}
-                  </span>
-                </button>
-              );
-            })}
-        </div>
+                    <span className="pv-marker__labels" aria-hidden="true">
+                      <span className="pv-marker__tag">
+                        {m.read ? "+" : structureTag(m.n)}
+                      </span>
+                      {m.rgroups.length > 0 && (
+                        <span className="pv-marker__rgroups">
+                          {rgroupTag(m.rgroups)}
+                        </span>
+                      )}
+                    </span>
+                  </button>
+                );
+              })}
+          </div>
+        </ZoomPan>
       ) : (
         <div
           className={
@@ -165,7 +181,11 @@ function PageWithBoxes({
           ) : broken ? (
             <div className="pv-page__retry">
               <p className="pv-page__why">The page image could not be loaded</p>
-              <GlassButton tint="clear" size="sm" onClick={() => setAttempt((a) => a + 1)}>
+              <GlassButton
+                tint="clear"
+                size="sm"
+                onClick={() => setAttempt((a) => a + 1)}
+              >
                 Try again
               </GlassButton>
             </div>

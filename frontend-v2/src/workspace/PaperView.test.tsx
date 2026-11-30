@@ -406,6 +406,14 @@ describe("Paper view", () => {
     expect(screen.getByRole("img", { name: "Page 1" })).toHaveAttribute("loading", "lazy");
     expect(screen.queryByRole("img", { name: "Page 3" })).not.toBeInTheDocument();
   });
+
+  it("a ready page zooms on its own (curator test 2026-11-30)", async () => {
+    renderAt(paper([segment("s1", { page: 0 })]));
+    const img = await screen.findByRole("img", { name: "Page 1" });
+    expect(img.closest(".zoompan__layer")).not.toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Zoom in, Page 1" }));
+    expect(img.closest<HTMLElement>(".zoompan__layer")!.style.width).toBe("150%");
+  });
 });
 
 describe("Paper view fixes (F9 review)", () => {
