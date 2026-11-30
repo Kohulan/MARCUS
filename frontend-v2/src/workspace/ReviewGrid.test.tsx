@@ -567,6 +567,8 @@ describe("the card menu (More)", () => {
       "s2",
       { status: "rejected", smiles: "CCBr", molfile: null, note: "keep" },
       false, // the editor's save keeps the status: no decision
+      null,
+      expect.any(Array), // the box the card showed
     ]);
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Edit structure" })).toBeNull());
     expect(within(card("[02]")).getByRole("button", { name: "More for [02]" })).toHaveFocus();
@@ -682,8 +684,8 @@ describe("selection and bulk review", () => {
     const items = bulk.mock.calls[0]![1];
     expect(bulk.mock.calls[0]![0]).toBe(ID);
     expect(items).toEqual([
-      { segment_id: "s1", status: "accepted" },
-      { segment_id: "s2", status: "accepted" },
+      { segment_id: "s1", status: "accepted", box: expect.any(Array) },
+      { segment_id: "s2", status: "accepted", box: expect.any(Array) },
     ]);
     for (const item of items) expect(Object.hasOwn(item, "note")).toBe(false);
     // optimistic: two stamps before the server answers, and the note stays in the cache

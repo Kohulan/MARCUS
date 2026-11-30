@@ -34,6 +34,8 @@ type Props = {
   tag: string;
   /** The card's size: the table scrolls inside a short box. */
   compact?: boolean;
+  /** The scaffold's box: an edit from a card showing a box redrawn since is refused. */
+  box?: readonly number[] | null;
 };
 
 const cell = (row: RgroupRow, label: string): string =>
@@ -68,10 +70,11 @@ export default function RgroupRows({
   labels,
   tag,
   compact = false,
+  box = null,
 }: Props) {
   const { available, extraction, pending, start } = useRgroupReading(predictionId);
   // the curator's own rows (curator test 2026-11-30): shown over the reading's, built first
-  const { edited, save, reset } = useEditedRows(segmentId);
+  const { edited, save, reset } = useEditedRows(segmentId, box);
   const [draft, setDraft] = useState<RgroupRow[] | null>(null);
   const [saving, setSaving] = useState(false);
   const client = useQueryClient();

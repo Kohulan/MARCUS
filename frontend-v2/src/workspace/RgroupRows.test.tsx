@@ -78,6 +78,7 @@ function show(compact = false, failures: BuildFailure[] | null = null) {
         failures={failures}
         labels={["R1", "R2"]}
         tag="[03]"
+        box={[1, 2, 30, 40]}
         compact={compact}
       />,
     ),
@@ -445,6 +446,7 @@ describe("Build structures (Markush Phase 3)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(put).toHaveBeenCalledTimes(1));
     expect(put.mock.calls[0]![0]).toBe(SEG);
+    expect(put.mock.calls[0]![2]).toEqual([1, 2, 30, 40]); // the box shown
     expect(put.mock.calls[0]![1]).toEqual([
       { compound: "3a", groups: { R1: "OH", R2: "H" } },
       { compound: "3b", groups: { R1: "H", R2: "OMe" } },
@@ -479,7 +481,7 @@ describe("Build structures (Markush Phase 3)", () => {
     expect(await screen.findByText("9z")).toBeInTheDocument();
     expect(screen.getByText("Edited")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Reset" }));
-    await waitFor(() => expect(reset).toHaveBeenCalledWith(SEG));
+    await waitFor(() => expect(reset).toHaveBeenCalledWith(SEG, [1, 2, 30, 40]));
     expect(await screen.findByText("3a")).toBeInTheDocument();
   });
 

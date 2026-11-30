@@ -185,7 +185,7 @@ export default function CoconutSidePanel({
         smiles={structure?.smiles}
       />
       <p className="coconut-side__check">
-        <NaturalToggle paperId={paper.id} segmentId={segment.id} natural={segment.natural} tag={tag} />
+        <NaturalToggle paperId={paper.id} segmentId={segment.id} natural={segment.natural} tag={tag} box={segment.bbox} />
         <CoconutCheck inchikey={segment.inchikey} tag={tag} />
       </p>
       {heldReason !== null ? (

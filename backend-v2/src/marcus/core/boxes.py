@@ -208,7 +208,11 @@ def _is_candidate(session: Session, paper: Paper, segment: Segment) -> bool:
 
 
 def redraw_box(
-    session: Session, segment_id: uuid.UUID, bbox: list[int], started_ip: str | None = None
+    session: Session,
+    segment_id: uuid.UUID,
+    bbox: list[int],
+    started_ip: str | None = None,
+    seen: list[int] | None = None,
 ) -> Segment:
     """Redraw a box in place (same id, page, idx and [nn] number): its new crop, drawn; the old
     crop's predictions, R-group readings and edited rows, drawing flag, frozen prediction and the
@@ -223,6 +227,8 @@ def redraw_box(
     segment = lock_row(session, Segment, segment_id)
     if segment is None:
         raise ValueError("segment not found")
+    if seen is not None and list(segment.bbox) != list(seen):
+        raise BoxRefused("box_changed")  # redrawn meanwhile (another tab)
     if is_built_idx(segment.idx):
         raise BoxRefused("built")
     if _decided(session, segment.id):

@@ -347,7 +347,7 @@ function StructureCard({
         {state === "accepted" && (paperId || segment.inchikey) ? (
           <p className="card__coconut">
             {paperId ? (
-              <NaturalToggle paperId={paperId} segmentId={segment.id} natural={segment.natural} tag={tag} />
+              <NaturalToggle paperId={paperId} segmentId={segment.id} natural={segment.natural} tag={tag} box={segment.bbox} />
             ) : null}
             <CoconutCheck inchikey={segment.inchikey} tag={tag} />
           </p>
@@ -367,6 +367,7 @@ function StructureCard({
             predictionId={scaffold.id}
             segmentId={segment.id}
             failures={segment.build_failures ?? null}
+            box={segment.bbox}
             labels={rgroups}
             tag={tag}
             compact

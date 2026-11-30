@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   api,
   ApiError,
+  BOX_CHANGED_TEXT,
   CLIENT_HEADER,
   errorText,
   ownerReady,
@@ -214,6 +215,17 @@ describe("api", () => {
     reply = json(200, body);
     await api.putCuration("s1", body, false, "pr7");
     expect(calls[1]?.url).toBe("/api/v2/segments/s1/curation");
+  });
+
+  it("putCuration sends the box the card showed (a redraw in another tab is refused)", async () => {
+    const body = { status: "accepted", smiles: null, molfile: null, note: null } as const;
+    reply = json(200, body);
+    await api.putCuration("s1", body, true, null, [1, 2, 30, 40]);
+    expect(calls[0]?.url).toBe("/api/v2/segments/s1/curation?decision=true&box=1%2C2%2C30%2C40");
+    reply = json(200, { natural: false });
+    await api.putNatural("s1", false, [1, 2, 30, 40]);
+    expect(calls[1]?.url).toBe("/api/v2/segments/s1/natural?box=1%2C2%2C30%2C40");
+    expect(errorText(new ApiError(409, "box_changed"))).toBe(BOX_CHANGED_TEXT);
   });
 
   it("putCuration sends the full record as JSON", async () => {

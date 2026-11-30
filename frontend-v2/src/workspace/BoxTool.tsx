@@ -3,9 +3,9 @@
 // on the page (DrawLayer) gives the box in the 300 DPI page's pixels at any zoom (toPagePx); the
 // server cuts the crop and the engines read it (marcus.core.boxes).
 import { useQueryClient } from "@tanstack/react-query";
-import { useCallback, useRef, useState, type PointerEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type PointerEvent } from "react";
 import { GlassButton } from "../ui/GlassButton";
-import { api, ApiError, errorText } from "../api/client";
+import { api, ApiError, errorText, isBoxChanged } from "../api/client";
 import { keys, refreshPaper } from "../api/queries";
 import type { SegmentOut } from "../api/types";
 import { useToast } from "../ui/Toasts";
@@ -104,14 +104,20 @@ export function useBoxActions(paperId: string, reconnect: () => void) {
     reconnect(); // the new reads stream in
     refreshPaper(client, paperId);
   }, [client, paperId, reconnect]);
-  const fail = useCallback((err: unknown) => toast(boxRefusalText(err), "error"), [toast]);
+  const fail = useCallback(
+    (err: unknown) => {
+      toast(boxRefusalText(err), "error");
+      if (isBoxChanged(err)) refreshPaper(client, paperId); // redrawn in another tab
+    },
+    [toast, client, paperId],
+  );
   const add = useCallback(
     (page0: number, bbox: Bbox) => api.addBox(paperId, page0, bbox).then(done, fail),
     [paperId, done, fail],
   );
   const redraw = useCallback(
-    (segmentId: string, bbox: Bbox) =>
-      api.redrawBox(segmentId, bbox).then(() => {
+    (segmentId: string, bbox: Bbox, seen: readonly number[] | null = null) =>
+      api.redrawBox(segmentId, bbox, seen).then(() => {
         // the server dropped the old crop's edited R-group rows
         void client.invalidateQueries({ queryKey: keys.rgroupRows(segmentId) });
         done();
@@ -125,6 +131,8 @@ export function useBoxActions(paperId: string, reconnect: () => void) {
 /** What the selected structure's box allows (Redraw, Delete box), from its card's state. */
 export type SelectedBox = {
   segmentId: string;
+  /** The box the card shows: sent with a redraw (another tab's redraw since is refused). */
+  bbox: readonly number[];
   canRedraw: boolean;
   canDelete: boolean;
   /** The card has a structure of the curator's own: a redraw asks first (it goes). */
@@ -148,6 +156,7 @@ export function selectedBox(
   const decided = DECIDED.includes(state);
   return {
     segmentId: segment.id,
+    bbox: segment.bbox,
     canRedraw: !built && !decided,
     canDelete: !!segment.drawn && segment.idx >= 900 && segment.idx < 1000 && !decided && !hasBuilt,
     edited: !!(segment.curation?.smiles || segment.curation?.molfile),
@@ -155,6 +164,40 @@ export function selectedBox(
 }
 
 export type DrawMode = "new" | "redraw";
+
+/**
+ * A page's drawing state: Box or Redraw pressed, then the drag's end hands the box over. Redraw
+ * keeps the structure it was pressed for (a selection that moves on meanwhile changes nothing) and
+ * sends the box that card showed. Esc ends a drawing; nothing else hears that Esc (focus mode
+ * stays open).
+ */
+export function useBoxDrawing(
+  selected: SelectedBox | null,
+  onNew: (bbox: Bbox) => void,
+  onRedraw: (segmentId: string, bbox: Bbox, seen: readonly number[]) => void,
+) {
+  const [state, setState] = useState<{ mode: DrawMode; target: SelectedBox | null } | null>(null);
+  useEffect(() => {
+    if (state === null) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      e.preventDefault();
+      e.stopPropagation();
+      setState(null);
+    };
+    document.addEventListener("keydown", onKey, true); // before focus mode's own Esc
+    return () => document.removeEventListener("keydown", onKey, true);
+  }, [state]);
+  const toggle = (mode: DrawMode) =>
+    setState((s) => (s?.mode === mode ? null : { mode, target: mode === "redraw" ? selected : null }));
+  const drawn = (bbox: Bbox) => {
+    if (state?.mode === "new") onNew(bbox);
+    else if (state?.mode === "redraw" && state.target) onRedraw(state.target.segmentId, bbox, state.target.bbox);
+    setState(null);
+  };
+  const cancel = useCallback(() => setState(null), []);
+  return { mode: state?.mode ?? null, toggle, drawn, cancel };
+}
 
 /** The box tool's buttons in a page's zoom bar: Box, Redraw (asks first when the structure was
  *  edited), Delete box (asks first). A pressed Box or Redraw reads Cancel. */
@@ -186,7 +229,7 @@ export function BoxTools({
       >
         {drawing === "new" ? "Cancel" : "Box"}
       </GlassButton>
-      {selected?.canRedraw && (
+      {(selected?.canRedraw || drawing === "redraw") && (
         <GlassButton
           tint="clear"
           size="sm"
@@ -194,7 +237,7 @@ export function BoxTools({
           expanded={drawing === "redraw"}
           disabled={!ready}
           onClick={() => {
-            const ask = drawing !== "redraw" && selected.edited;
+            const ask = drawing !== "redraw" && selected?.edited;
             if (ask && !window.confirm("Redraw drops this structure's edits. Go on?")) return;
             onToggle("redraw");
           }}

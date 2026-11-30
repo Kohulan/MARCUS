@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, ConfigDict, Field, StrictInt
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from marcus.api.box_version import BoxParam, parse_box
 from marcus.api.deps import current_owner, get_owned_paper, get_owned_segment, not_found, work_ip
 from marcus.core.boxes import BadBox, BoxRefused, add_box, delete_box, redraw_box
 from marcus.core.db import get_db
@@ -71,12 +72,14 @@ async def redraw(
     segment_id: uuid.UUID,
     body: BoxIn,
     request: Request,
+    box: str | None = BoxParam,
     owner: Owner = Depends(current_owner),
     db: AsyncSession = Depends(get_db),
 ) -> BoxOut:
     segment, _ = await get_owned_segment(db, owner, segment_id)
     ip = work_ip(request)
-    seg = await _run(db, lambda s: redraw_box(s, segment.id, list(body.bbox), ip))
+    seen = parse_box(box)
+    seg = await _run(db, lambda s: redraw_box(s, segment.id, list(body.bbox), ip, seen))
     return BoxOut(id=seg.id, page=seg.page, idx=seg.idx, bbox=list(seg.bbox))
 
 

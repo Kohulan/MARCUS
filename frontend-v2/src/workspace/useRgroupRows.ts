@@ -34,7 +34,7 @@ export function useRgroupList(paperId: string, enabled: boolean) {
  * A scaffold's rows as the curator edited them (curator test 2026-11-30): null when not edited.
  * `save` and `reset` write them and update the cache at once.
  */
-export function useEditedRows(segmentId: string) {
+export function useEditedRows(segmentId: string, box: readonly number[] | null = null) {
   const client = useQueryClient();
   const key = keys.rgroupRows(segmentId);
   const query = useQuery({
@@ -44,14 +44,14 @@ export function useEditedRows(segmentId: string) {
   });
   const save = useCallback(
     async (rows: RgroupRow[]) => {
-      client.setQueryData(key, await api.putRgroupRows(segmentId, rows));
+      client.setQueryData(key, await api.putRgroupRows(segmentId, rows, box));
     },
-    [client, key, segmentId],
+    [client, key, segmentId, box],
   );
   const reset = useCallback(async () => {
-    await api.resetRgroupRows(segmentId);
+    await api.resetRgroupRows(segmentId, box);
     client.setQueryData(key, { rows: [], edited: false });
-  }, [client, key, segmentId]);
+  }, [client, key, segmentId, box]);
   return { edited: query.data?.edited ? query.data.rows : null, save, reset };
 }
 

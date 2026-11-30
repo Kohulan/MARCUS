@@ -266,6 +266,25 @@ describe("useSaveCuration optimistic write", () => {
     stop();
   });
 
+  it("a save sends the cached segment's box; box_changed fetches the paper again", async () => {
+    client.setQueryData(keys.paper("p1"), paper(null));
+    const put = vi.spyOn(api, "putCuration").mockRejectedValueOnce(new ApiError(409, "box_changed"));
+    const getPaper = vi.spyOn(api, "getPaper").mockResolvedValue(paper(null));
+    const stop = new QueryObserver(client, {
+      queryKey: keys.paper("p1"),
+      queryFn: () => api.getPaper("p1"),
+      staleTime: Infinity,
+    }).subscribe(() => undefined);
+    getPaper.mockClear();
+    const { result } = renderHook(() => useSaveCuration("p1"), { wrapper });
+    await act(async () => {
+      await result.current.save("s1", { status: "accepted" }).catch(() => undefined);
+    });
+    expect(put.mock.calls[0]![4]).toEqual([0, 0, 1, 1]);
+    await vi.waitFor(() => expect(getPaper).toHaveBeenCalled(), { timeout: 3000 });
+    stop();
+  });
+
   it("a save the server refused (4xx) is not fetched again", async () => {
     client.setQueryData(keys.paper("p1"), paper(null));
     const getPaper = vi.spyOn(api, "getPaper").mockResolvedValue(paper(null));
@@ -437,7 +456,7 @@ describe("a decision on a main-figure structure covers its repeats", () => {
     vi.spyOn(api, "getPaper").mockImplementation(() => new Promise(() => undefined));
     const { result } = renderHook(() => useBulkCuration("p1"), { wrapper });
     await act(() => result.current.bulk([{ segment_id: "s1", status: "rejected" }]));
-    expect(bulk).toHaveBeenCalledWith("p1", [{ segment_id: "s1", status: "rejected" }]);
+    expect(bulk).toHaveBeenCalledWith("p1", [{ segment_id: "s1", status: "rejected", box: [0, 0, 1, 1] }]);
     expect(statuses()).toEqual(["rejected", "rejected"]);
 
     client.setQueryData(keys.paper("p1"), grouped());
@@ -469,7 +488,7 @@ describe("a decision names the prediction the card showed", () => {
       client.setQueryData(keys.paper("p1"), p);
     });
     await act(() => done);
-    expect(put.mock.calls[0]!.slice(2)).toEqual([true, "pA"]);
+    expect(put.mock.calls[0]!.slice(2)).toEqual([true, "pA", [0, 0, 1, 1]]); // and the box shown
   });
 
   it("not for an edit with a structure of its own, nor a note", async () => {
@@ -479,9 +498,9 @@ describe("a decision names the prediction the card showed", () => {
     await act(() =>
       result.current.save("s1", { status: "accepted", structure: { smiles: "CCN", molfile: null } }),
     );
-    expect(put.mock.calls.at(-1)!.length).toBe(3);
+    expect(put.mock.calls.at(-1)![3]).toBeNull(); // no prediction named
     await act(() => result.current.save("s1", { note: "n" }));
-    expect(put.mock.calls.at(-1)!.length).toBe(3);
+    expect(put.mock.calls.at(-1)![3]).toBeNull();
   });
 
   it("bulk items carry each card's shown prediction where it is known", async () => {
@@ -496,8 +515,8 @@ describe("a decision names the prediction the card showed", () => {
       ]),
     );
     expect(bulk).toHaveBeenCalledWith("p1", [
-      { segment_id: "s1", status: "accepted", shown_prediction_id: "pA" },
-      { segment_id: "s2", status: "accepted" },
+      { segment_id: "s1", status: "accepted", shown_prediction_id: "pA", box: [0, 0, 1, 1] },
+      { segment_id: "s2", status: "accepted", box: [0, 0, 1, 1] },
     ]);
   });
 });

@@ -10,7 +10,7 @@ function show(natural: boolean | null) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
-      <NaturalToggle paperId="p1" segmentId="s1" natural={natural} tag="[01]" />
+      <NaturalToggle paperId="p1" segmentId="s1" natural={natural} tag="[01]" box={[1, 2, 30, 40]} />
     </QueryClientProvider>,
   );
 }
@@ -28,10 +28,10 @@ describe("NaturalToggle", () => {
     const put = vi.spyOn(api, "putNatural").mockImplementation((_s, natural) => Promise.resolve({ natural }));
     show(null);
     fireEvent.click(screen.getByRole("button", { name: "Synthetic [01]" }));
-    await waitFor(() => expect(put).toHaveBeenCalledWith("s1", false));
+    await waitFor(() => expect(put).toHaveBeenCalledWith("s1", false, [1, 2, 30, 40])); // the box shown
     expect(screen.getByRole("button", { name: "Synthetic [01]" })).toHaveAttribute("aria-pressed", "true");
     fireEvent.click(screen.getByRole("button", { name: "Synthetic [01]" }));
-    await waitFor(() => expect(put).toHaveBeenLastCalledWith("s1", null));
+    await waitFor(() => expect(put).toHaveBeenLastCalledWith("s1", null, [1, 2, 30, 40]));
     expect(screen.getByRole("button", { name: "Synthetic [01]" })).toHaveAttribute("aria-pressed", "false");
   });
 

@@ -1,11 +1,11 @@
 // Curator test 2026-11-30: draw a box on a page (a drag on the page, in 300 DPI page pixels at
 // any zoom), and what the server's refusals say.
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, renderHook, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { api, ApiError } from "../api/client";
 import { keys } from "../api/queries";
-import { boxRefusalText, DrawLayer, useBoxActions } from "./BoxTool";
+import { boxRefusalText, DrawLayer, type SelectedBox, useBoxActions, useBoxDrawing } from "./BoxTool";
 
 class FakePointer extends MouseEvent {
   pointerId: number;
@@ -85,7 +85,45 @@ describe("useBoxActions", () => {
     const { result } = renderHook(() => useBoxActions("p1", () => undefined), {
       wrapper: ({ children }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>,
     });
-    await result.current.redraw("s1", [0, 0, 20, 20]);
+    await result.current.redraw("s1", [0, 0, 20, 20], [5, 5, 50, 50]);
+    expect(api.redrawBox).toHaveBeenCalledWith("s1", [0, 0, 20, 20], [5, 5, 50, 50]); // the box it saw
     await waitFor(() => expect(client.getQueryState(keys.rgroupRows("s1"))?.isInvalidated).toBe(true));
+  });
+});
+
+describe("useBoxDrawing", () => {
+  const sel = (id: string, bbox: number[]): SelectedBox => ({
+    segmentId: id,
+    bbox,
+    canRedraw: true,
+    canDelete: false,
+    edited: false,
+  });
+
+  it("Redraw keeps the box it was pressed for, even when the selection moves on", () => {
+    const onNew = vi.fn();
+    const onRedraw = vi.fn();
+    const { result, rerender } = renderHook(({ s }) => useBoxDrawing(s, onNew, onRedraw), {
+      initialProps: { s: sel("a", [1, 1, 50, 50]) as SelectedBox | null },
+    });
+    act(() => result.current.toggle("redraw"));
+    rerender({ s: sel("b", [9, 9, 90, 90]) });
+    act(() => result.current.drawn([10, 10, 60, 60]));
+    expect(onRedraw).toHaveBeenCalledWith("a", [10, 10, 60, 60], [1, 1, 50, 50]);
+    expect(result.current.mode).toBeNull();
+  });
+
+  it("Esc ends a drawing, and nothing else hears it", () => {
+    const outer = vi.fn();
+    document.addEventListener("keydown", outer);
+    const { result } = renderHook(() => useBoxDrawing(null, vi.fn(), vi.fn()));
+    act(() => result.current.toggle("new"));
+    expect(result.current.mode).toBe("new");
+    act(() => {
+      fireEvent.keyDown(document.body, { key: "Escape" });
+    });
+    expect(result.current.mode).toBeNull();
+    expect(outer).not.toHaveBeenCalled();
+    document.removeEventListener("keydown", outer);
   });
 });
