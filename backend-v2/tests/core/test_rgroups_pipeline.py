@@ -212,6 +212,13 @@ def test_a_failed_run_keeps_earlier_rows_and_says_why(db_session):
         result(labels=["R1", "X"], rows=[]),  # other labels than were asked for
         result(labels=["R2", "R1"], rows=[]),  # not in the asked order
         result(labels=["R1", "R2", "word"], rows=[], caption_labels=["word"]),  # no R label
+        # code review 2026-11-30: the shape, a label outside the result, one that was asked
+        # for, and labels out of order are refused, never a crash
+        result(rows=[], caption_labels=5),
+        result(rows=[], caption_labels=[1]),
+        result(rows=[], caption_labels=["R3"]),  # not among the result's labels
+        result(rows=[], caption_labels=["R1"]),  # R1 was asked for
+        result(labels=["R3", "R1", "R2"], rows=[], caption_labels=["R3"]),  # out of order
     ],
 )
 def test_a_malformed_result_is_refused_before_anything_changes(db_session, bad):

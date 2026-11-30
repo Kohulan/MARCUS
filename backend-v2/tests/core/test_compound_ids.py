@@ -187,6 +187,11 @@ def test_a_page_without_crops():
         # Docling dropped a hyphen in one mention: the spelling with it is the name
         ("inhibitor, 8prenyldaidzein (28) and 8-prenyldaidzein (28)", {"28": "8-prenyldaidzein"}),
         ("8prenyldaidzein (28), 8prenyldaidzein (28), 8-prenyldaidzein (28)", {"28": "8-prenyldaidzein"}),
+        # code review 2026-11-30: a word broken between letters never outvotes the majority;
+        # a locant-only piece and both kinds of break in one name are joined
+        ("genistein (5) a genistein (5) b genistein (5) c genis- tein (5)", {"5": "genistein"}),
+        ("gave 2,6- dimethoxyphenol (3)", {"3": "2,6-dimethoxyphenol"}),
+        ("and N-(2-hydroxy- ethyl)-4- methylbenzamide (7)", {"7": "N-(2-hydroxy-ethyl)-4-methylbenzamide"}),
         # not names
         ("compound (2)", {}),
         ("alpha  (2)", {}),  # two spaces: no name

@@ -50,6 +50,14 @@
   }
 }
 
+/* The drawer (below 1600 px) leaves the columns as they are without it: below 1280 px the
+   list stays 340 px here too (the rule above would let it grow to 400 px). */
+@media (max-width: 1279px) {
+  .pv--side {
+    grid-template-columns: minmax(280px, 1.1fr) minmax(280px, 1fr) minmax(330px, 340px);
+  }
+}
+
 /* A control the keyboard reaches is scrolled clear of the sticky caption, and on the pages a
    marker's tag too (WCAG 2.4.11). */
 .pv-col {
@@ -610,8 +618,8 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .pv-ann__key {
-    padding-top: 0;
+  .pv-ann .pv-ann__key {
+    padding-top: 0; /* over the base rule below, which comes later */
   }
 }
 

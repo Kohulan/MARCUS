@@ -283,7 +283,7 @@ def test_a_captions_values_are_its_rows_over_the_models(stub):
     doc = _captioned("22b (R1 = R² = H)", "22c (R1 = OCH3, R² = H)", "22e (R1 = R² = OCH₃)")
     pid = _paper(page=2, doc=doc)
     out = read_scaffold(get_reader(), pid, 2, ["R2"], (100, 300, 400, 530))
-    assert out["labels"] == ["R2", "R1"]
+    assert out["labels"] == ["R1", "R2"]  # in label order (code review 2026-11-30)
     assert out["caption_labels"] == ["R1"]  # the pipeline accepts it as the captions' own
     assert out["rows"] == [
         {"compound": "22c", "groups": {"R2": "H", "R1": "OCH3"}},

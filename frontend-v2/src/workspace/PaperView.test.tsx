@@ -502,7 +502,8 @@ describe("Paper view: annotation", () => {
     const p = await panel();
     expect(await within(p).findByText("Annotating…", { selector: "span" })).toBeInTheDocument();
     expect(within(p).queryByRole("button", { name: "Annotate" })).toBeNull();
-    const status = screen.getByRole("region", { name: "Status" });
+    // the status bar has nothing to say (a done paper): no bar, no landmark, no "Annotating…"
+    const status = document.querySelector<HTMLElement>(".ws-status")!;
     expect(within(status).queryByText("Annotating…")).toBeNull();
     await settle(annotation({ status: "running", step: annStep() }));
     expect(within(p).getByText("Annotating…", { selector: "span" })).toBeInTheDocument();

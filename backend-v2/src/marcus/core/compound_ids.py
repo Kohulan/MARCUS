@@ -216,6 +216,19 @@ def _wordlike(token: str) -> bool:
     return _balanced(token)
 
 
+_LOCANTS = re.compile(r"[\d,′'″()\[\]αβ+\-]+-")  # "2,6-", "3′,5′-", "(2S)-"
+
+
+def _name_piece(token: str) -> bool:
+    """A piece a name may start with before a hyphen at a line end: locants only ("2,6-") or
+    letters that are no sentence word ("N-(2-hydroxy-", unbalanced is fine here)."""
+    if _LOCANTS.fullmatch(token):
+        return True
+    if not _ASCII_LETTER.search(token) or token in _STOP or token.lower() in _STOP:
+        return False
+    return not (token.endswith(_SENTENCE_END) or _NOT_IN_NAMES.search(token))
+
+
 def _balanced(token: str) -> bool:
     return all(token.count(o) == token.count(c) for o, c in _PAIRS.items())
 
@@ -236,21 +249,33 @@ def _aside(token: str) -> bool:
 
 def name_before(text: str, lo: int, p: int) -> str | None:
     """The compound name written right before the ID mention at `p`, or None."""
+    return _name_before(text, lo, p)[0]
+
+
+def _name_before(text: str, lo: int, p: int) -> tuple[str | None, bool]:
+    """name_before, and whether a hyphen in it is one MARCUS put back between two letters at a
+    line end ("genis- tein"): the PDF may have hyphenated a plain word there."""
     tokens = _tokens_before(text, lo, p)
     if not tokens:
-        return None
+        return None, False
     # a name the PDF broke over a line ("1,2- dihydropyridine-3-carboxamide)"): its pieces
     # until the brackets balance (a chemical name has no spaces)
-    last, used = _clean(tokens[0]), 1
-    while not _balanced(last) and used < len(tokens):
-        last, used = _clean(tokens[used]) + last, used + 1
-    # broken after a hyphen at a line end ("4′,7-dihydroxy-3′,5′- diprenylisoflavone")
-    while used < len(tokens) and tokens[used].endswith("-") and _wordlike(_clean(tokens[used])):
-        last, used = _clean(tokens[used]) + last, used + 1
+    # One walk back over the pieces of a name the PDF broke: while the brackets do not balance
+    # ("1,2- dihydropyridin-3-yl)acetamide"), or the piece before ends in a hyphen at a line
+    # end ("3′,5′- diprenylisoflavone", "2,6- dimethoxyphenol", "N-(2-hydroxy- ethyl)-4-
+    # methylbenzamide": both kinds in one name).
+    last, used, soft = _clean(tokens[0]), 1, False
+    while used < len(tokens):
+        before = _clean(tokens[used])
+        if _balanced(last) and not (tokens[used].endswith("-") and _name_piece(before)):
+            break
+        if before.endswith("-") and before[-2:-1].isalpha() and last[:1].isalpha():
+            soft = True
+        last, used = before + last, used + 1
     words = [last]
     if _SUFFIX.fullmatch(words[0]):  # "salsubstolin A": the suffix needs its word
         if used == len(tokens) or not _wordlike(head := _clean(tokens[used])):
-            return None
+            return None, False
         words.insert(0, head)
         used += 1
     joins = _CLASS  # the last word must be a class word to take the one before it
@@ -262,33 +287,40 @@ def name_before(text: str, lo: int, p: int) -> str | None:
         words.insert(0, head)
         used += 1
     if not _wordlike(words[0]):
-        return None
+        return None, False
     name = " ".join(words)
-    return name if len(name) >= 4 else None
+    return (name, soft) if len(name) >= 4 else (None, False)
 
 
 def names(doc: dict) -> dict[str, str]:
     """Compound ID -> the name the text writes most often before "(<id>)"."""
     text = " ".join(str(t.get("text", "")) for t in doc.get("texts") or [] if isinstance(t, dict))
     found: dict[str, Counter] = defaultdict(Counter)
+    written: set[str] = set()  # names written so somewhere, not only put back at a line end
     lo = 0  # a name never reaches back over the mention before it
     for i, m in enumerate(_ID_MENTION.finditer(text)):
         if i == MAX_ID_MENTIONS:
             break
         p, lo_here, lo = m.start(), lo, m.end()
-        if name := name_before(text, lo_here, p):
+        name, soft = _name_before(text, lo_here, p)
+        if name:
             found[m.group(1)][name] += 1
-    return {cid: _most_written(counts) for cid, counts in found.items()}
+            if not soft:
+                written.add(name)
+    return {cid: _most_written(counts, written) for cid, counts in found.items()}
 
 
-def _most_written(counts: Counter) -> str:
+def _most_written(counts: Counter, written: set[str]) -> str:
     """The name written most often; spellings that differ only in hyphens count as one, written
-    with the most hyphens (Docling drops a hyphen, "8prenyldaidzein", never adds one)."""
+    with the most hyphens (Docling drops one: "8prenyldaidzein" for 8-prenyldaidzein). A
+    spelling whose hyphen only MARCUS put back at a line end ("genis- tein": the PDF may have
+    hyphenated a plain word) gets no such say: the most written one wins (code review
+    2026-11-30)."""
     groups: dict[str, list[str]] = defaultdict(list)
     for name in counts:
         groups[name.replace("-", "").lower()].append(name)
     best = max(groups.values(), key=lambda g: sum(counts[n] for n in g))
-    return max(best, key=lambda n: (n.count("-"), counts[n]))
+    return max(best, key=lambda n: (n.count("-") if n in written else -1, counts[n]))
 
 
 def figure_labels(doc: dict) -> tuple[dict[int, list[Box]], dict[str, str]]:

@@ -558,9 +558,15 @@
   user-select: all;
 }
 
+/* The SMILES that is sent, whole: wrapped under the drawing, never cut to an ellipsis (code
+   review 2026-11-30: the curator reads what goes to COCONUT). */
 .coconut-row__structure .coconut-row__smiles {
   max-width: 100%;
   font-size: 12px;
+  white-space: normal;
+  overflow: visible;
+  overflow-wrap: anywhere;
+  text-overflow: clip;
 }
 
 .coconut-row--out .coconut-row__drawing {
@@ -755,7 +761,7 @@
   overflow-wrap: anywhere;
 }
 
-/* Down to the tool's 1024 px minimum: a narrower paper cell and name column keep the SMILES. */
+/* Down to the tool's 1024 px minimum: a narrower paper cell and structure column. */
 @media (max-width: 1279px) {
   .coconut__columns {
     grid-template-columns: 320px minmax(0, 1fr);

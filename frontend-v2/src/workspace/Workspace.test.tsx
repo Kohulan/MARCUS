@@ -730,9 +730,9 @@ describe("status bar", () => {
       paper: paper({ status: "done", pages: 1 }),
       steps: [...before, step({ kind: "annotate", page: null, status: "running" })],
     });
-    const status = await screen.findByRole("region", { name: "Status" });
-    // the state at the counts row's end; the status band shows no bar and no annotation
+    // the state at the counts row's end; the status bar shows no bar and no annotation
     expect(await findState("Done")).toBeInTheDocument();
+    const status = document.querySelector<HTMLElement>(".ws-status")!;
     expect(within(status).queryByText("Annotating…")).toBeNull();
     expect(within(status).queryByRole("progressbar")).toBeNull();
   });
@@ -807,8 +807,11 @@ describe("status bar", () => {
   it("a done paper with nothing else to say has no status line", async () => {
     renderWorkspace({ paper: paper({ status: "done" }) });
     await findState("Done");
-    const status = await screen.findByRole("region", { name: "Status" });
+    const status = document.querySelector<HTMLElement>(".ws-status")!;
     expect(status.querySelector(".ws-status__line")).toBeNull();
+    // no empty landmark (code review 2026-11-30), and no second rule under the counts row
+    expect(screen.queryByRole("region", { name: "Status" })).toBeNull();
+    expect(status).toHaveClass("ws-status--quiet");
   });
 });
 
