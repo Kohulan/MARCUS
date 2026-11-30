@@ -34,9 +34,11 @@ async def test_put_sets_changes_and_clears_the_mark(app, async_db_session):
     r = await _put(app, token, seg, False)
     assert r.status_code == 200 and r.json() == {"natural": False}
     assert await _mark(db, seg) is False
-    assert (await _put(app, token, seg, True)).json() == {"natural": True}
+    resp = await _put(app, token, seg, True)
+    assert resp.json() == {"natural": True}
     assert await _mark(db, seg) is True
-    assert (await _put(app, token, seg, None)).json() == {"natural": None}
+    resp = await _put(app, token, seg, None)
+    assert resp.json() == {"natural": None}
     assert await _mark(db, seg) is None
 
 
@@ -61,7 +63,8 @@ async def test_another_owners_segment_is_404(app, async_db_session):
     alice, _ = await new_owner(db)
     _, mallory = await new_owner(db)
     seeded = await seed_paper(db, alice)
-    assert (await _put(app, mallory, seeded.segment_ids[0], True)).status_code == 404
+    resp = await _put(app, mallory, seeded.segment_ids[0], True)
+    assert resp.status_code == 404
     assert await _mark(db, seeded.segment_ids[0]) is None
 
 
@@ -70,7 +73,9 @@ async def test_bad_body_is_422(app, async_db_session):
     alice, token = await new_owner(db)
     seeded = await seed_paper(db, alice)
     async with make_client(app, token) as c:
-        r = await c.put(f"/api/v2/segments/{seeded.segment_ids[0]}/natural", json={"natural": "yes"})
+        r = await c.put(
+            f"/api/v2/segments/{seeded.segment_ids[0]}/natural", json={"natural": "yes"}
+        )
     assert r.status_code == 422
 
 

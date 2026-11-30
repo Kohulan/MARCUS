@@ -28,7 +28,8 @@ async def test_put_then_get_gives_the_edited_rows(app, async_db_session):
         assert r.status_code == 200, r.text
         assert r.json() == {"rows": EDITED, "edited": True}
         assert await _rows(c, seg) == {"rows": EDITED, "edited": True}
-        assert (await c.delete(f"/api/v2/segments/{seg}/rgroup-rows")).status_code == 204
+        resp = await c.delete(f"/api/v2/segments/{seg}/rgroup-rows")
+        assert resp.status_code == 204
         assert await _rows(c, seg) == {"rows": ROWS, "edited": False}
 
 
@@ -55,7 +56,8 @@ async def test_a_label_no_reading_has_is_fine_a_bad_row_is_422(app, async_db_ses
             [{"compound": str(i), "groups": {"R1": "H"}} for i in range(201)],
         ]
         for rows in bad:
-            assert (await c.put(url, json={"rows": rows})).status_code == 422, rows
+            resp = await c.put(url, json={"rows": rows})
+            assert resp.status_code == 422, rows
 
 
 async def test_another_owners_rows_are_404(app, async_db_session):
@@ -64,9 +66,8 @@ async def test_another_owners_rows_are_404(app, async_db_session):
     _, _, _, seg = await seed_scaffold(async_db_session, alice)
     async with make_client(app, mallory) as c:
         assert (await c.get(f"/api/v2/segments/{seg}/rgroup-rows")).status_code == 404
-        assert (
-            await c.put(f"/api/v2/segments/{seg}/rgroup-rows", json={"rows": EDITED})
-        ).status_code == 404
+        resp = await c.put(f"/api/v2/segments/{seg}/rgroup-rows", json={"rows": EDITED})
+        assert resp.status_code == 404
 
 
 @pytest.mark.usefixtures("enabled")

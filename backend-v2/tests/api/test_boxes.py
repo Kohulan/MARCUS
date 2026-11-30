@@ -90,7 +90,8 @@ async def test_new_box_is_a_structure_the_engines_read(app, async_db_session):
     row = await db.scalar(_fresh(select(Segment).where(Segment.id == seg)))
     crop = storage.segment_crop_path(seeded.paper_id, row.image_sha256)
     assert Image.open(crop).size == (200, 200)
-    assert await db.get(DrawnSegment, seg) is not None
+    drawn = await db.get(DrawnSegment, seg)
+    assert drawn is not None
     cur = await db.scalar(_fresh(select(Curation).where(Curation.segment_id == seg)))
     assert cur.status == "unchecked"
     assert {st.kind for st in await _steps(db, seg, "pending")} == {"ocsr"}
@@ -142,10 +143,13 @@ async def test_another_owners_paper_is_404(app, async_db_session):
     db = async_db_session
     _, seeded = await _seeded(db)
     _, mallory = await new_owner(db)
-    assert (await _add(app, mallory, seeded.paper_id, [100, 100, 300, 300])).status_code == 404
+    resp = await _add(app, mallory, seeded.paper_id, [100, 100, 300, 300])
+    assert resp.status_code == 404
     seg = seeded.segment_ids[0]
-    assert (await _redraw(app, mallory, seg, [100, 100, 300, 300])).status_code == 404
-    assert (await _delete(app, mallory, seg)).status_code == 404
+    resp = await _redraw(app, mallory, seg, [100, 100, 300, 300])
+    assert resp.status_code == 404
+    resp = await _delete(app, mallory, seg)
+    assert resp.status_code == 404
 
 
 # --- redraw ----------------------------------------------------------------------------------
@@ -203,7 +207,8 @@ async def test_redraw_cancels_the_old_reads_and_drops_their_late_results(app, as
     seg = seeded.segment_ids[0]
     old = [st.id for st in await _steps(db, seg, "pending")]
     assert old
-    assert (await _redraw(app, token, seg, [100, 100, 300, 300])).status_code == 200
+    resp = await _redraw(app, token, seg, [100, 100, 300, 300])
+    assert resp.status_code == 200
     for sid in old:
         st = await db.scalar(_fresh(select(Step).where(Step.id == sid)))
         assert st.status == "cancelled"
@@ -264,7 +269,8 @@ async def test_redraw_drops_untouched_built_children(app, async_db_session):
     db.add(Curation(segment_id=child.id, status="unchecked"))
     child_id = child.id
     await db.commit()
-    assert (await _redraw(app, token, scaffold, [100, 100, 300, 300])).status_code == 200
+    resp = await _redraw(app, token, scaffold, [100, 100, 300, 300])
+    assert resp.status_code == 200
     assert await db.scalar(_fresh(select(Segment).where(Segment.id == child_id))) is None
 
 
@@ -273,8 +279,10 @@ async def test_redraw_of_a_pick_candidate_is_409(app, async_db_session):
     alice, token = await new_owner(db)
     pid = await asked_paper(db, alice)
     async with make_client(app, token) as c:
-        assert (await c.put(f"/api/v2/papers/{pid}/mode", json={"mode": "pick"})).status_code == 200
-        assert (await c.post(f"/api/v2/papers/{pid}/pages/0/segment")).status_code == 202
+        resp = await c.put(f"/api/v2/papers/{pid}/mode", json={"mode": "pick"})
+        assert resp.status_code == 200
+        resp = await c.post(f"/api/v2/papers/{pid}/pages/0/segment")
+        assert resp.status_code == 202
     from tests.api.test_pick_routes import finish_segmenting
 
     await finish_segmenting(db, pid)
@@ -291,7 +299,8 @@ async def test_a_drawn_box_can_be_deleted_a_found_one_not(app, async_db_session)
     db = async_db_session
     token, seeded = await _seeded(db)
     seg = uuid.UUID((await _add(app, token, seeded.paper_id, [100, 100, 300, 300])).json()["id"])
-    assert (await _delete(app, token, seg)).status_code == 204
+    resp = await _delete(app, token, seg)
+    assert resp.status_code == 204
     assert await db.scalar(_fresh(select(Segment).where(Segment.id == seg))) is None
     r = await _delete(app, token, seeded.segment_ids[0])
     assert r.status_code == 409 and r.json() == {"detail": "not_drawn"}
@@ -313,7 +322,8 @@ async def test_a_decided_drawn_box_is_not_deleted(app, async_db_session):
 async def test_drawn_boxes_stay_out_of_the_segmentation_cache(app, async_db_session):
     db = async_db_session
     token, seeded = await _seeded(db)
-    assert (await _add(app, token, seeded.paper_id, [100, 100, 300, 300])).status_code == 201
+    resp = await _add(app, token, seeded.paper_id, [100, 100, 300, 300])
+    assert resp.status_code == 201
 
     def store(s):
         s.query(SegCache).filter(SegCache.paper_id == seeded.paper_id).delete()
@@ -366,7 +376,8 @@ async def test_deleting_a_drawn_box_while_it_is_read_settles_the_paper(app, asyn
     seg = (await _add(app, token, seeded.paper_id, [100, 100, 300, 300])).json()["id"]
     status = await db.scalar(_fresh(select(Paper.status).where(Paper.id == seeded.paper_id)))
     assert status == "processing"
-    assert (await _delete(app, token, seg)).status_code == 204
+    resp = await _delete(app, token, seg)
+    assert resp.status_code == 204
     status = await db.scalar(_fresh(select(Paper.status).where(Paper.id == seeded.paper_id)))
     assert status == "done"
 
