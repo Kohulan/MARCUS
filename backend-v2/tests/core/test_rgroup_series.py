@@ -12,7 +12,17 @@ from pathlib import Path
 
 import pytest
 
-from marcus.core.rgroup_series import drawing_compounds, keep_series, series_boxes, series_of
+from marcus.core.rgroup_series import (
+    caption_groups,
+    drawing_compounds,
+    drawing_id,
+    keep_bare_id,
+    keep_series,
+    page_captions,
+    series_boxes,
+    series_of,
+    with_captions,
+)
 
 H = 792.0  # page height in PDF points
 PAPERS = json.loads(
@@ -180,14 +190,81 @@ def test_three_papers_each_drawing_keeps_its_own_rows(name, page, idx):
     text of the pages, every drawing's box, the rows the reader gave (`rows`) and the compounds
     the drawing stands for, written down by looking at the page (`truth`). The kept rows are the
     true ones of those the reader gave; a drawing marked `open` has no series label and keeps
-    its rows as read."""
+    its rows as read unless a bare ID under it says what it stands for."""
     paper = PAPERS[name]
     segments = [s for s in paper["segments"] if s["page"] == page]
     seg = next(s for s in segments if s["idx"] == idx)
     boxes = series_boxes(paper["doc"]).get(page, [])
-    own = drawing_compounds(seg["bbox"], boxes, [s["bbox"] for s in segments])
-    kept = [r["compound"] for r in keep_series([{"compound": c} for c in seg["rows"]], own)]
+    drawings = [s["bbox"] for s in segments]
+    own = drawing_compounds(seg["bbox"], boxes, drawings)
+    rows = [{"compound": c} for c in seg["rows"]]
+    # no series label: the bare ID under the drawing (owner, 2026-11-30: Scheme 1's "2a" and "3")
+    kept_rows = (
+        keep_series(rows, own)
+        if own
+        else keep_bare_id(rows, drawing_id(seg["bbox"], paper["doc"], page, drawings))
+    )
+    kept = [r["compound"] for r in kept_rows]
     if "open" in seg:
         assert kept == seg["rows"]
     else:
         assert kept == [c for c in seg["rows"] if c in seg["truth"]]
+
+
+# --- a caption's own values (curator test 2026-11-30) ------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("21a (R = OH)", [("21a", {"R": "OH"})]),
+        ("22b (R1 = R² = H)", [("22b", {"R1": "H", "R2": "H"})]),
+        ("22c (R1 = OCH3, R² = H)", [("22c", {"R1": "OCH3", "R2": "H"})]),
+        ("22e (R1 = R² = OCH₃)", [("22e", {"R1": "OCH3", "R2": "OCH3"})]),
+        ("17: R = CH3", [("17", {"R": "CH3"})]),
+        ("3a: R1 = OMe; 3b: R1 = H", [("3a", {"R1": "OMe"}), ("3b", {"R1": "H"})]),
+        # not captions with values
+        ("Acarbose (1a)", []),
+        ("(IC50 = 3.2 μM)", []),
+        ("24c", []),
+        ("5 (R = the group shown in Figure 2)", []),  # prose, not a substituent
+        ("20a-f", []),
+    ],
+)
+def test_caption_groups(text, expected):
+    assert caption_groups(text) == expected
+
+
+def test_each_page5_drawing_of_the_jnp_paper_gets_its_own_captions():
+    """JNP PMC13200251 page 5 (live data): every captioned drawing gets the values printed under
+    it, 22b/c/e with R1 (which the model missed), none another drawing's."""
+    paper = PAPERS["PMC13200251"]
+    segs = [s for s in paper["segments"] if s["page"] == 4]
+    drawings = [s["bbox"] for s in segs]
+    captions = page_captions(paper["doc"], 4)
+    boxes = series_boxes(paper["doc"]).get(4, [])
+    got = {}
+    for s in segs:
+        own = drawing_compounds(s["bbox"], boxes, drawings)
+        if own:
+            got[s["idx"]] = {c: captions[c] for c in sorted(own) if c in captions}
+    assert got == {
+        1: {"21a": {"R": "OH"}, "21b": {"R": "OCH3"}},
+        2: {"21c": {"R": "H"}, "21e": {"R": "OCH3"}},
+        3: {"21d": {"R": "H"}, "21f": {"R": "OCH3"}},
+        4: {"22b": {"R1": "H", "R2": "H"}, "22c": {"R1": "OCH3", "R2": "H"},
+            "22e": {"R1": "OCH3", "R2": "OCH3"}},
+        5: {"22d": {"R": "H"}, "22f": {"R": "OCH3"}},
+        7: {"24a": {"R": "OCH3"}, "24b": {"R": "OH"}, "24d": {"R": "CHO"}, "24e": {"R": "CN"}},
+    }  # fmt: skip
+
+
+def test_with_captions_overrides_adds_and_spells_labels_as_asked():
+    rows = [{"compound": "22c", "groups": {"R²": "OH"}}, {"compound": "9", "groups": {"R²": "Me"}}]
+    out, labels = with_captions(rows, ["R²"], {"22c": {"R1": "OCH3", "R2": "H"}, "22e": {"R2": "OCH3"}})
+    assert labels == ["R²", "R1"]
+    assert out == [
+        {"compound": "22c", "groups": {"R²": "H", "R1": "OCH3"}},
+        {"compound": "9", "groups": {"R²": "Me", "R1": ""}},
+        {"compound": "22e", "groups": {"R²": "OCH3", "R1": ""}},
+    ]

@@ -521,6 +521,26 @@ describe("Check this drawing", () => {
   });
 });
 
+describe("badges about the engines' readings (curator test 2026-11-30)", () => {
+  it("an edited card has no agreement badge and no drawing check; a decided one no drawing check", async () => {
+    const agree3 = { agree_state: "agree3", agree: 3, agree_of: 3, check_drawing: true } as const;
+    renderGrid(
+      paper([
+        segment("s1", agree3),
+        segment("s2", { ...agree3, curation: curation({ status: "accepted", smiles: "CCCl" }) }),
+        segment("s3", { ...agree3, curation: curation({ status: "accepted" }) }),
+      ]),
+    );
+    await waitFor(() => expect(cards()).toHaveLength(3));
+    expect(within(card("[01]")).getByText("3 agree")).toBeInTheDocument();
+    expect(within(card("[01]")).getByText("Check this drawing")).toBeInTheDocument();
+    expect(within(card("[02]")).queryByText("3 agree")).toBeNull(); // the curator's structure
+    expect(within(card("[02]")).queryByText("Check this drawing")).toBeNull();
+    expect(within(card("[03]")).getByText("3 agree")).toBeInTheDocument(); // the engines' structure
+    expect(within(card("[03]")).queryByText("Check this drawing")).toBeNull(); // checked: accepted
+  });
+});
+
 describe("the card menu (More)", () => {
   it("Edit opens the editor on that structure; a save keeps the note; focus returns to More", async () => {
     const put = vi
@@ -804,6 +824,36 @@ describe("selection follows the visible cards (F7 fix round 1)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Accept 1" }));
     await waitFor(() => expect(bulk).toHaveBeenCalledTimes(1));
     expect(bulk.mock.calls[0]![1].map((i) => i.segment_id)).toEqual(["s1"]);
+  });
+
+  it("bulk decisions leave decided cards in the selection as they are (curator test 2026-11-30)", async () => {
+    const bulk = vi.spyOn(api, "putBulkCuration").mockResolvedValue({ updated: 2 });
+    renderGrid(
+      paper([
+        segment("s1"),
+        segment("s2", { curation: curation({ status: "rejected" }) }),
+        segment("s3"),
+        segment("s4", { curation: curation({ status: "accepted" }) }),
+      ]),
+    );
+    await waitFor(() => expect(cards()).toHaveLength(4));
+    fireEvent.click(screen.getByRole("button", { name: "Select all shown" }));
+    expect(screen.getByText("2 already decided: left as they are")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Reject 2" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Accept 2" }));
+    await waitFor(() => expect(bulk).toHaveBeenCalledTimes(1));
+    expect(bulk.mock.calls[0]![1].map((i) => i.segment_id)).toEqual(["s1", "s3"]);
+  });
+
+  it("only decided cards selected: the bulk decision changes them (the curator means to)", async () => {
+    const bulk = vi.spyOn(api, "putBulkCuration").mockResolvedValue({ updated: 1 });
+    renderGrid(paper([segment("s1"), segment("s2", { curation: curation({ status: "rejected" }) })]));
+    await waitFor(() => expect(cards()).toHaveLength(2));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Select [02]" }));
+    expect(screen.queryByText(/already decided/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Accept 1" }));
+    await waitFor(() => expect(bulk).toHaveBeenCalledTimes(1));
+    expect(bulk.mock.calls[0]![1].map((i) => i.segment_id)).toEqual(["s2"]);
   });
 
   it("after a decision on a card, focus goes to the next card", async () => {

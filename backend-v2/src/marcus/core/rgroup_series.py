@@ -24,7 +24,8 @@ from __future__ import annotations
 import re
 from collections.abc import Sequence
 
-from marcus.core.compound_ids import text_boxes
+from marcus.core.compound_ids import id_boxes, read_ids, text_boxes
+from marcus.core.rgroup_labels import as_label, canonical
 
 BELOW_PX = 160  # how far below the drawing its series label may start (page pixels)
 RIGHT_PX = 160  # how far to the right of the drawing its legend may start (page pixels)
@@ -138,3 +139,113 @@ def keep_series(rows: list[dict], compounds: set[str]) -> list[dict]:
     if not compounds:
         return rows
     return [r for r in rows if r.get("compound") in compounds]
+
+
+def drawing_id(
+    bbox: Sequence[int], doc: dict, page: int, drawings: Sequence[Sequence[int]] | None = None
+) -> str | None:
+    """The compound ID printed by the drawing (marcus.core.compound_ids rule B, with the page's
+    other `drawings`), as its card shows it; None without one."""
+    own = tuple(bbox)
+    crops = [tuple(d) for d in drawings or []]
+    if own not in crops:
+        crops.append(own)
+    return read_ids(crops, id_boxes(doc).get(page, []))[crops.index(own)]
+
+
+def keep_bare_id(rows: list[dict], compound_id: str | None) -> list[dict]:
+    """With no series label, a bare ID under the drawing still says what it stands for (owner,
+    2026-11-30, curator test: Scheme 1's "2a" drawing got rows 2a-2f, 2c-2f do not exist): "2a"
+    keeps row 2a only. The "3" drawing's    one row of another compound stays wrong there: a bare number can stand for a table's series
+    (BJOC 18/23: the "7" drawing is 7, 8 and 9), so only an ID with a letter, one compound,
+    limits the rows. No such ID: the rows as read."""
+    if compound_id is None or compound_id.isdigit():
+        return rows
+    return [r for r in rows if str(r.get("compound") or "") == compound_id]
+
+
+# --- a caption's own values ("21a (R = OH)") ------------------------------------------------
+# Curator test 2026-11-30 (JNP PMC13200251 page 5): a drawing captioned "21a (R = OH)" and
+# "21b (R = OCH3)" is one structure with its values printed under it. The model read none of
+# them for 6 of 8 such drawings ("No R-group definitions found"), and for 22b/22c/22e it missed
+# R1, which only the captions give ("22c (R1 = OCH3, R² = H)"). The caption is the paper's own
+# word: its values are taken as the rows of its compounds, over the model's.
+
+_CAPTION = re.compile(r"^(\d{1,3}[a-z]?)\s*\((.*)\)\s*$")  # "21a (R = OH)"
+_ASSIGN_SPLIT = re.compile(r"[,;]")
+MAX_CAPTION_VALUE = 40  # a substituent as printed ("OCH3", "CH2OH"); longer is prose
+
+
+def _caption_value(text: str) -> str:
+    value = text.translate(str.maketrans("₀₁₂₃₄₅₆₇₈₉", "0123456789")).strip().rstrip(".")
+    return value if 0 < len(value) <= MAX_CAPTION_VALUE and " " not in value else ""
+
+
+def _assignments(body: str) -> dict[str, str]:
+    """{label: value} of "R1 = R² = OCH₃, R3 = H": every label of a chain takes its value;
+    {} when a part is no assignment of labels (prose in brackets is no caption)."""
+    groups: dict[str, str] = {}
+    for part in _ASSIGN_SPLIT.split(body):
+        sides = [s.strip() for s in part.split("=")]
+        if len(sides) < 2:
+            return {}
+        value = _caption_value(sides[-1])
+        labels = [canonical(s) for s in sides[:-1]]
+        if not value or not all(as_label(lab) == lab for lab in labels):
+            return {}
+        for lab in labels:
+            groups[lab] = value
+    return groups
+
+
+def caption_groups(text: str) -> list[tuple[str, dict[str, str]]]:
+    """(compound, {label: value}) of each compound a caption gives values for: "21a (R = OH)",
+    "22c (R1 = OCH3, R² = H)", "17: R = CH3", "3a: R1 = OMe; 3b: R1 = H"; [] for other text."""
+    t = text.strip()
+    if (m := _CAPTION.match(t)) and _ITEM.match(t):
+        groups = _assignments(m.group(2))
+        return [(m.group(1), groups)] if groups else []
+    starts = list(_COLON.finditer(t))
+    if not starts or starts[0].start() != 0:
+        return []
+    out = []
+    for i, m in enumerate(starts):
+        end = starts[i + 1].start() if i + 1 < len(starts) else len(t)
+        body = t[m.start() : end].split(":", 1)[1].strip().rstrip(";,").strip()
+        if groups := _assignments(body):
+            out.append((m.group(1), groups))
+    return out
+
+
+def page_captions(doc: dict, page: int) -> dict[str, dict[str, str]]:
+    """compound -> its values, of every caption on `page` (0-based) of a Docling document."""
+    out: dict[str, dict[str, str]] = {}
+    for item in doc.get("texts") or []:
+        if not isinstance(item, dict):
+            continue
+        if not any(p.get("page_no") == page + 1 for p in item.get("prov") or []):
+            continue
+        for compound, groups in caption_groups(str(item.get("text") or "")):
+            out.setdefault(compound, groups)
+    return out
+
+
+def with_captions(
+    rows: list[dict], labels: list[str], captions: dict[str, dict[str, str]]
+) -> tuple[list[dict], list[str]]:
+    """The rows with the captions' values over the model's (same compound), the captions'
+    compounds the model missed after them, and the labels with those only captions name. A
+    caption label takes the spelling of the asked label it equals (canonical)."""
+    spelled = {canonical(lab): lab for lab in labels}
+    caps = {c: {spelled.get(canonical(k), k): v for k, v in g.items()} for c, g in captions.items()}
+    all_labels = list(labels)
+    for groups in caps.values():
+        all_labels += [k for k in groups if k not in all_labels]
+    blank = dict.fromkeys(all_labels, "")
+    out, seen = [], set()
+    for row in rows:
+        groups = {**blank, **row["groups"], **caps.get(row["compound"], {})}
+        out.append({"compound": row["compound"], "groups": groups})
+        seen.add(row["compound"])
+    out += [{"compound": c, "groups": {**blank, **g}} for c, g in caps.items() if c not in seen]
+    return out, all_labels

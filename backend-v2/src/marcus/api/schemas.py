@@ -157,6 +157,8 @@ class SegmentOut(BaseModel):
     # without one.
     compound_id: str | None = None
     compound_name: str | None = None
+    # the fixed [nn] number (marcus.core.numbers); null until the paper's pages are read
+    number: int | None = None
     # Pages (0-based) of structures with the same compound ID but another InChIKey, not linked
     # (marcus.core.main_figure.id_conflicts: the main-figure one, or its look-alikes): "check".
     same_id_pages: list[int] = []

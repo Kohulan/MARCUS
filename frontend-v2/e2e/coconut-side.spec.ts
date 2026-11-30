@@ -84,7 +84,24 @@ test.describe("COCONUT side form", { tag: "@mocked" }, () => {
     expect(doc.format).toBe("marcus-coconut-1");
     expect(doc.structure.tag).toBe("[01]");
     await expectNoA11yViolations(page);
+    await form.getByLabel("Name").fill("Typed in the side form");
     await form.getByRole("button", { name: "Close" }).click();
     await expect(form).toHaveCount(0);
+
+    // the accepted card opens it again, as it was left (owner, 2026-11-30)
+    const again = page.getByRole("button", { name: "COCONUT form [01]" });
+    await expect(again).toHaveAttribute("aria-expanded", "false");
+    await page.getByRole("article", { name: "[01] · Page 1, Accepted" }).screenshot({ path: "test-results/coconut-side-card.png" });
+    await again.click();
+    await expect(form.getByLabel("Name")).toHaveValue("Typed in the side form");
+    await expect(again).toHaveAttribute("aria-expanded", "true");
+    // its drawing shows larger on a click; Escape closes only that view
+    await form.getByRole("button", { name: "Show [01] larger" }).click();
+    const big = page.getByRole("dialog", { name: "[01] Typed in the side form" });
+    await expect(big).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(big).toBeHidden();
+    await expect(form).toBeVisible();
+    expect(await csp()).toEqual([]);
   });
 });

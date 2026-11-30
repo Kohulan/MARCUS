@@ -19,7 +19,12 @@ const PAPER = {
   title: "Prenylated Isoflavones", display_name: "jnp.pdf", engine: "decimer",
   first_author: "Fang", year: 2026,
 } as unknown as PaperDetail;
-const START = { organisms: [{ name: "Millettia dura", parts: "", location: "", ecosystems: "" }], note: undefined };
+const START = {
+  suggestions: [{ name: "Millettia dura", parts: "", location: "", ecosystems: "" }],
+  note: "Model suggestions",
+};
+/** The curator picks the suggested organism (the field starts empty, owner 2026-11-30). */
+const pick = (name = "Millettia dura") => fireEvent.click(screen.getByRole("button", { name }));
 
 function panel(segment: SegmentOut, onClose = vi.fn()) {
   return (
@@ -45,6 +50,29 @@ beforeEach(() => {
   localStorage.clear(); // the sent records
 });
 afterEach(() => vi.restoreAllMocks());
+
+describe("COCONUT side form draft (opened again)", () => {
+  it("hands back what was typed, null while only starting values; opens again from it", () => {
+    vi.spyOn(coconutApi, "getToken").mockReturnValue(null);
+    const onDraft = vi.fn();
+    const props = { paper: PAPER, segment: SEG, n: 2, start: START, built: null, row: null, onClose: vi.fn() };
+    const { unmount } = render(<CoconutSidePanel {...props} onDraft={onDraft} />);
+    expect(onDraft).toHaveBeenLastCalledWith(null);
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Typed" } });
+    pick();
+    const draft = onDraft.mock.lastCall![0];
+    expect(draft.fields.name).toBe("Typed");
+    expect(draft.paper.organisms.map((o: { name: string }) => o.name)).toEqual(["Millettia dura"]);
+    unmount();
+    render(<CoconutSidePanel {...props} draft={draft} onDraft={onDraft} />);
+    expect(screen.getByLabelText("Name")).toHaveValue("Typed");
+    expect(screen.getByLabelText("Organism")).toHaveValue("Millettia dura");
+    // back to the starting values: nothing left to keep
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Compound 20a" } });
+    pick(); // picked again: it goes
+    expect(onDraft).toHaveBeenLastCalledWith(null);
+  });
+});
 
 describe("COCONUT side form", () => {
   it("is filled, and asks for the login at its end without a token", () => {
@@ -75,6 +103,7 @@ describe("COCONUT side form", () => {
       .mockResolvedValue([{ segmentId: "s2", ok: true, reportId: "r1" }]);
     show();
     fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Fangflavone" } });
+    pick();
     fireEvent.click(screen.getByRole("button", { name: "Send to COCONUT" }));
     await waitFor(() => expect(send).toHaveBeenCalledTimes(1));
     const [token, items] = send.mock.calls[0]!;
@@ -117,6 +146,7 @@ describe("final review (fable, 2026-11-25)", () => {
     const { rerender } = render(panel(SEG));
     const edited = { ...SEG, curation: { status: "accepted" as const, smiles: "CCO", molfile: null, note: null } };
     rerender(panel(edited));
+    pick();
     fireEvent.click(screen.getByRole("button", { name: "Send to COCONUT" }));
     await waitFor(() => expect(spy).toHaveBeenCalled());
     expect(spy.mock.calls[0]![1][0]!.report.suggested_changes.new_molecule_data.canonical_smiles).toBe("CCO");
@@ -129,7 +159,7 @@ describe("final review (fable, 2026-11-25)", () => {
     expect(screen.getByText("Accept [02] to send it")).toBeInTheDocument();
   });
 
-  it("sends only the organism the form shows, and says it is the model's suggestion", async () => {
+  it("starts with no organism; a suggestion fills it, picked again it goes; only it is sent (owner, 2026-11-30)", async () => {
     vi.spyOn(coconutApi, "getToken").mockReturnValue("tok");
     const spy = send();
     render(
@@ -138,22 +168,35 @@ describe("final review (fable, 2026-11-25)", () => {
         segment={SEG}
         n={2}
         start={{
-          organisms: [
-            { name: "Millettia dura", parts: "", location: "", ecosystems: "" },
-            { name: "Hidden plant", parts: "", location: "", ecosystems: "" },
+          suggestions: [
+            { name: "Millettia dura", parts: "roots", location: "Kenya", ecosystems: "" },
+            { name: "Psoralea corylifolia", parts: "", location: "", ecosystems: "" },
           ],
-          note: "Organisms: model suggestion",
+          note: "Model suggestions",
         }}
         built={null}
         row={null}
         onClose={vi.fn()}
       />,
     );
-    expect(screen.getByText("Organisms: model suggestion")).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: "Model suggestions" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Organism")).toHaveValue("");
+    expect(screen.getByText("Fill in organism")).toBeInTheDocument();
+    const psoralea = screen.getByRole("button", { name: "Psoralea corylifolia" });
+    fireEvent.click(screen.getByRole("button", { name: "Millettia dura roots · Kenya" }));
+    expect(screen.getByLabelText("Organism")).toHaveValue("Millettia dura");
+    expect(screen.getByLabelText("Parts")).toHaveValue("roots");
+    expect(screen.getByLabelText("Location")).toHaveValue("Kenya");
+    fireEvent.click(psoralea); // another one replaces it
+    expect(screen.getByLabelText("Organism")).toHaveValue("Psoralea corylifolia");
+    expect(psoralea).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(psoralea); // picked again: it goes
+    expect(screen.getByLabelText("Organism")).toHaveValue("");
+    fireEvent.click(psoralea);
     fireEvent.click(screen.getByRole("button", { name: "Send to COCONUT" }));
     await waitFor(() => expect(spy).toHaveBeenCalled());
     const refs = spy.mock.calls[0]![1][0]!.report.suggested_changes.new_molecule_data.references;
-    expect(refs[0]!.organisms.map((o) => o.name)).toEqual(["Millettia dura"]);
+    expect(refs[0]!.organisms.map((o) => o.name)).toEqual(["Psoralea corylifolia"]);
   });
 
   it("an unknown outcome is recorded, so the next send asks first", async () => {
@@ -162,6 +205,7 @@ describe("final review (fable, 2026-11-25)", () => {
       { segmentId: "s2", ok: false, error: coconutApi.UNKNOWN_ERROR },
     ]);
     render(panel(SEG));
+    pick();
     fireEvent.click(screen.getByRole("button", { name: "Send to COCONUT" }));
     await waitFor(() => expect(coconutApi.unknownIds(PAPER.id).has("s2")).toBe(true));
   });
@@ -172,6 +216,7 @@ describe("final review (fable, 2026-11-25)", () => {
       { segmentId: "s2", ok: false, error: coconutApi.AUTH_ERROR },
     ]);
     render(panel(SEG));
+    pick();
     fireEvent.click(screen.getByRole("button", { name: "Send to COCONUT" }));
     expect(await screen.findByRole("heading", { name: "Log in to COCONUT" })).toBeInTheDocument();
     expect(sessionStorage.getItem(coconutApi.TOKEN_KEY)).toBeNull();
@@ -182,12 +227,15 @@ describe("final review (fable, 2026-11-25)", () => {
     vi.spyOn(coconutApi, "getToken").mockReturnValue("tok");
     render(panel({ ...SEG, compound_id: null }));
     expect(screen.getByRole("button", { name: "Send to COCONUT" })).toBeDisabled();
+    expect(screen.getByText("Fill in name, organism")).toBeInTheDocument();
+    pick();
     expect(screen.getByText("Fill in name")).toBeInTheDocument();
   });
 
   it("Send waits for a DOI (COCONUT needs one on each reference)", () => {
     vi.spyOn(coconutApi, "getToken").mockReturnValue("tok");
     render(panel(SEG));
+    pick();
     const send = screen.getByRole("button", { name: "Send to COCONUT" });
     expect(send).toBeEnabled();
     fireEvent.change(screen.getByLabelText("DOI"), { target: { value: "  " } });
@@ -196,10 +244,10 @@ describe("final review (fable, 2026-11-25)", () => {
   });
 
   describe("the annotation ends after the form opened (owner 2026-11-27)", () => {
-    const EMPTY = { organisms: [], note: undefined };
+    const EMPTY = { suggestions: [], note: undefined };
     const LATE = {
-      organisms: [{ name: "Wikstroemia nutans", parts: "stems, roots", location: "China", ecosystems: "" }],
-      note: "Organisms: model suggestion",
+      suggestions: [{ name: "Wikstroemia nutans", parts: "stems, roots", location: "China", ecosystems: "" }],
+      note: "Model suggestions",
     };
     function late(start: typeof EMPTY | typeof LATE, annotating: boolean) {
       return (
@@ -208,17 +256,18 @@ describe("final review (fable, 2026-11-25)", () => {
       );
     }
 
-    it("says it waits, then fills the organism, its parts and place", () => {
+    it("says it waits, then offers the organism; a click fills it with its parts and place", () => {
       vi.spyOn(coconutApi, "getToken").mockReturnValue(null);
       const { rerender } = render(late(EMPTY, true));
       expect(screen.getByLabelText("Organism")).toHaveValue("");
       expect(screen.getByRole("status")).toHaveTextContent("Annotation running");
       rerender(late(LATE, false));
+      expect(screen.queryByText(/Annotation running/)).toBeNull();
+      expect(screen.getByLabelText("Organism")).toHaveValue(""); // never filled in by itself
+      fireEvent.click(screen.getByRole("button", { name: /^Wikstroemia nutans/ }));
       expect(screen.getByLabelText("Organism")).toHaveValue("Wikstroemia nutans");
       expect(screen.getByLabelText("Parts")).toHaveValue("stems, roots");
       expect(screen.getByLabelText("Location")).toHaveValue("China");
-      expect(screen.getByText("Organisms: model suggestion")).toBeInTheDocument();
-      expect(screen.queryByText(/Annotation running/)).toBeNull();
     });
 
     it("keeps what the curator typed meanwhile", () => {

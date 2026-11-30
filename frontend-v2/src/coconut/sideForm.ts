@@ -6,7 +6,7 @@ import { heldReason } from "./held";
 import { type BuiltFrom, drawingUrl, structureStart } from "./start";
 import type { PaperFields, StructureFields, SubmitStructure } from "./types";
 import { shownStructure } from "../workspace/cardState";
-import { type CoconutStart, heldLabels, submissionTitle } from "../workspace/coconutList";
+import { heldLabels, submissionTitle } from "../workspace/coconutList";
 
 export type { BuiltFrom };
 
@@ -17,6 +17,10 @@ export type SideStructure =
 
 /** The form's starting values. */
 export type SideStart = { paper: PaperFields; fields: StructureFields };
+
+/** What the curator typed in a side form, kept while the paper is open so a closed form opens
+ * again as it was left, and the batch form starts its row from it. */
+export type SideDraft = SideStart;
 
 /** The structure the card shows now (an edit or a new read counts), by the batch form's rule. */
 export function sideStructure(segment: SegmentOut, n: number, paperEngine: string): SideStructure {
@@ -31,10 +35,10 @@ export function sideStructure(segment: SegmentOut, n: number, paperEngine: strin
   return { structure: { segmentId: segment.id, n, smiles, drawing: drawingUrl(segment) }, heldReason: null };
 }
 
+/** The form's starting values; the organism starts empty (owner, 2026-11-30: suggestions). */
 export function sideStart(
   segment: SegmentOut,
   paper: PaperDetail,
-  start: CoconutStart,
   built: BuiltFrom | null,
   row: RgroupRow | null,
 ): SideStart {
@@ -44,7 +48,7 @@ export function sideStart(
       doi: paper.doi ?? "",
       evidence: paper.title ?? "",
       comment: "",
-      organisms: start.organisms,
+      organisms: [],
     },
     fields: structureStart(segment, built, row),
   };

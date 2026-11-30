@@ -260,6 +260,66 @@ def test_rows_of_another_series_are_dropped_by_the_label_under_the_drawing(stub)
     assert [r["compound"] for r in out["rows"]] == ["3a"]
 
 
+def _captioned(*captions: str) -> dict:
+    """DOC with `captions` printed one under another below the drawing (100, 300, 400, 530)."""
+    texts = [
+        {
+            "label": "text",
+            "text": text,
+            "prov": [{"page_no": 3, "bbox": {"l": 40, "t": 792 - 130 - 12 * i, "r": 110,
+                                             "b": 792 - 140 - 12 * i, "coord_origin": "BOTTOMLEFT"}}],
+        }  # fmt: skip
+        for i, text in enumerate(captions)
+    ]
+    return {**DOC, "pages": {"3": {"size": {"width": 612.0, "height": 792.0}}}, "texts": [*DOC["texts"], *texts]}
+
+
+def test_a_captions_values_are_its_rows_over_the_models(stub):
+    """Curator test 2026-11-30 (JNP PMC13200251 page 5): "22c (R1 = OCH3, R² = H)" printed under
+    the drawing gives 22c's values; the model missed R1 (not asked: the drawing's misread "R7"
+    is no label of the page) and 22e. The caption wins; its label R1 joins the labels."""
+    stub.content = _answer(("22c", {"R2": "OH"}))
+    doc = _captioned("22b (R1 = R² = H)", "22c (R1 = OCH3, R² = H)", "22e (R1 = R² = OCH₃)")
+    pid = _paper(page=2, doc=doc)
+    out = read_scaffold(get_reader(), pid, 2, ["R2"], (100, 300, 400, 530))
+    assert out["labels"] == ["R2", "R1"]
+    assert out["rows"] == [
+        {"compound": "22c", "groups": {"R2": "H", "R1": "OCH3"}},
+        {"compound": "22b", "groups": {"R2": "H", "R1": "H"}},
+        {"compound": "22e", "groups": {"R2": "OCH3", "R1": "OCH3"}},
+    ]
+
+
+def test_captions_give_the_rows_when_the_model_reads_none_or_no_rows_at_all(stub):
+    """"No R-group definitions found" on 6 of 8 captioned drawings (curator test 2026-11-30):
+    the captions' rows stand, also when the model's answer is no rows at all."""
+    doc = _captioned("21a (R = OH)", "21b (R = OCH3)")
+    pid = _paper(page=2, doc=doc)
+    for content in (_answer(), "not json"):
+        stub.content = content
+        out = read_scaffold(get_reader(), pid, 2, ["R"], (100, 300, 400, 530))
+        assert out["rows"] == [
+            {"compound": "21a", "groups": {"R": "OH"}},
+            {"compound": "21b", "groups": {"R": "OCH3"}},
+        ]
+    # a drawing elsewhere on the page has no captions: the model's bad answer is an error
+    with pytest.raises(BadResult):
+        read_scaffold(get_reader(), pid, 2, ["R"], (2000, 300, 2300, 530))
+
+
+def test_a_bare_id_with_a_letter_under_the_drawing_limits_its_rows(stub):
+    """Owner, 2026-11-30 (curator test, Scheme 1): the drawing labelled "2a" got rows 2a-2f;
+    2c-2f do not exist. A bare number ("7": a table's series 7-9) keeps the rows as read."""
+    stub.content = _answer(("2a", {"R": "H"}), ("2b", {"R": "OMe"}))
+    pid = _paper(page=2, doc=_captioned("2a"))
+    out = read_scaffold(get_reader(), pid, 2, ["R"], (100, 300, 400, 530))
+    assert [r["compound"] for r in out["rows"]] == ["2a"]
+    stub.content = _answer(("7", {"R": "H"}), ("8", {"R": "OMe"}))
+    pid = _paper(page=2, doc=_captioned("7"))
+    out = read_scaffold(get_reader(), pid, 2, ["R"], (100, 300, 400, 530))
+    assert [r["compound"] for r in out["rows"]] == ["7", "8"]
+
+
 def test_a_label_the_page_text_never_names_is_not_asked_for(stub):
     """OCSR's extra label (DECIMER's Z beside R1, R2) is no column: the model is asked for the
     labels the page text names, and the result says which those were."""

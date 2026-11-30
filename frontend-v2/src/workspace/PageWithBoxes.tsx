@@ -140,14 +140,14 @@ function PageWithBoxes({
                   onFocus={() => onHover(m.target)}
                   onBlur={() => onHover(null)}
                 >
-                  <span className="pv-marker__tag" aria-hidden="true">
-                    {m.read ? "+" : structureTag(m.n)}
+                  {/* Both labels hang above the box: under it the paper prints its captions
+                      ("21a (R = OH)"), which the curator reads (curator test 2026-11-30). */}
+                  <span className="pv-marker__labels" aria-hidden="true">
+                    <span className="pv-marker__tag">{m.read ? "+" : structureTag(m.n)}</span>
+                    {m.rgroups.length > 0 && (
+                      <span className="pv-marker__rgroups">{rgroupTag(m.rgroups)}</span>
+                    )}
                   </span>
-                  {m.rgroups.length > 0 && (
-                    <span className="pv-marker__rgroups" aria-hidden="true">
-                      {rgroupTag(m.rgroups)}
-                    </span>
-                  )}
                 </button>
               );
             })}

@@ -4,7 +4,7 @@ import { reasonText } from "../api/reasons";
 import { isStepActive } from "../api/status";
 import type { PaperDetail, SegmentOut, StepOut } from "../api/types";
 import { shownStructure, stateOf, type CardState } from "./cardState";
-import { alsoOnText, groupState, listedSegments, repeatPages, repeatsOf } from "./mainFigure";
+import { alsoOnText, groupState, listedSegments, repeatPages, repeatsOf, tagNumbers } from "./mainFigure";
 import { newestFirst } from "./pageFailures";
 
 /** One structure of the paper as the review views show it. */
@@ -56,14 +56,14 @@ export function useReviewRows(
     const repeats = repeatPages(segments);
     const groups = repeatsOf(segments);
     const listed = listedSegments(segments);
-    const nOf = new Map(listed.map((s, i) => [s.id, i + 1]));
-    return listed.map((segment, i) => {
+    const nOf = tagNumbers(listed, segments);
+    return listed.map((segment) => {
       const own = stepsBySegment.get(segment.id) ?? NO_STEPS;
       const state = groupState(stateOf(segment, own, paper), segment, groups.get(segment.id) ?? []);
       const newest = state === "failed" ? own[0] : undefined;
       return {
         segmentId: segment.id,
-        n: i + 1,
+        n: nOf.get(segment.id)!,
         state,
         reason: newest ? reasonText(newest.error_class) : null,
         failedEngine: newest?.engine ?? null,

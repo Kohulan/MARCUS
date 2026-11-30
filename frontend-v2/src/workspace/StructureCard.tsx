@@ -108,6 +108,13 @@ export type StructureCardProps = {
   onCompare?: ((segmentId: string) => void) | undefined;
   /** Opens the structure editor for the segment (the card menu's Edit). */
   onEdit?: ((segmentId: string) => void) | undefined;
+  /**
+   * The Paper view and the pick page: an accepted card's COCONUT button opens (or closes) its
+   * COCONUT side form, so a closed form can be opened again.
+   */
+  onCoconut?: ((segmentId: string) => void) | undefined;
+  /** This card's COCONUT side form is open. */
+  coconutOpen?: boolean;
   /** The paper's file name, for the card menu's downloads (`<name>-<n>.mol`, `.svg`). */
   paperName?: string;
 
@@ -145,6 +152,8 @@ function StructureCard({
   onRun,
   onCompare: onCompareGiven,
   onEdit,
+  onCoconut,
+  coconutOpen = false,
   builtFrom = null,
   paperName = "structure",
   compact = false,
@@ -170,7 +179,12 @@ function StructureCard({
   const shown = shownStructure(segment, paperEngine);
   const { smiles, edited, rgroups } = shown;
   const meta = metaText(shown);
-  const agree = agreeText(segment);
+  // The engines' agreement is about their readings: a structure the curator drew is not
+  // theirs, so it has no badge; "Check this drawing" asks for a check a decision or an edit
+  // has made (curator test 2026-11-30: both stayed on an edited, accepted card).
+  const agree = edited ? null : agreeText(segment);
+  const decided = state === "accepted" || state === "rejected";
+  const flagged = Boolean(segment.check_drawing) && !edited && !decided;
   const scaffold = scaffoldPrediction(shown);
   const note = curation?.note?.split(/\r?\n/, 1)[0]?.trim() ?? "";
   const rejected = state === "rejected";
@@ -212,7 +226,7 @@ function StructureCard({
         where,
         STATE_WORD[state],
         rgroups.length > 0 && rgroupTag(rgroups),
-        segment.check_drawing && CHECK_DRAWING,
+        flagged && CHECK_DRAWING,
       ]
         .filter(Boolean)
         .join(", ")}
@@ -303,7 +317,7 @@ function StructureCard({
             )}
           </p>
         )}
-        {segment.check_drawing && (
+        {flagged && (
           <p className="card__flag">
             <span>{CHECK_DRAWING}</span>
             {onEdit && (
@@ -355,6 +369,8 @@ function StructureCard({
           onDecide={onDecide}
           onRun={onRun}
           onCompare={onCompare}
+          onCoconut={onCoconut}
+          coconutOpen={coconutOpen}
         />
         <CardMenu
           tag={tag}
@@ -415,6 +431,8 @@ function CardActions({
   onDecide,
   onRun,
   onCompare,
+  onCoconut,
+  coconutOpen = false,
 }: {
   segmentId: string;
   tag: string;
@@ -425,6 +443,8 @@ function CardActions({
   onDecide: StructureCardProps["onDecide"];
   onRun: StructureCardProps["onRun"];
   onCompare: StructureCardProps["onCompare"];
+  onCoconut: StructureCardProps["onCoconut"];
+  coconutOpen?: boolean | undefined;
 }) {
   const own = asEngine(paperEngine) ?? "decimer";
   const compare = onCompare && (() => onCompare(segmentId));
@@ -474,6 +494,19 @@ function CardActions({
         onPick={(engine) => onRun(segmentId, engine)}
         onCompare={compare}
       />
+    );
+  }
+  if (state === "accepted" && onCoconut) {
+    return (
+      <GlassButton
+        tint="clear"
+        size="sm"
+        label={`COCONUT form ${tag}`}
+        expanded={coconutOpen}
+        onClick={() => onCoconut(segmentId)}
+      >
+        COCONUT
+      </GlassButton>
     );
   }
   if (state === "not-read") {

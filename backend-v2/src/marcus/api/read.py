@@ -46,6 +46,7 @@ from marcus.core.models import (
     Segment,
     Step,
 )
+from marcus.core.numbers import give_numbers, numbers_of, review_order
 from marcus.core.picks import candidate_clause
 from marcus.core.pipeline import (
     ACTIVE,
@@ -738,6 +739,33 @@ async def build_failures_of(db: AsyncSession, paper_id: uuid.UUID) -> dict[uuid.
     return {sid: failures for sid, failures in rows.all()}
 
 
+def shown_labels_of(
+    ids: dict[uuid.UUID, str], names: dict[str, str], built: dict[uuid.UUID, BuiltSegment]
+) -> tuple[dict[uuid.UUID, str], dict[uuid.UUID, str]]:
+    """(segment id -> compound ID, segment id -> name) as the cards show them: a built
+    structure's ID is its row's; a name is the text's under today's rule, else (a built
+    structure) the one stored at its build (an older rule cut names, curator test 2026-11-30)."""
+    shown_ids = {**ids, **{sid: b.row_key for sid, b in built.items()}}
+    named = {}
+    for sid in shown_ids.keys() | built.keys():
+        name = names.get(shown_ids[sid]) if sid in shown_ids else None
+        if not name and sid in built:
+            name = built[sid].name
+        if name:
+            named[sid] = name
+    return shown_ids, named
+
+
+async def compound_labels(
+    db: AsyncSession, paper: Paper, segments: list[Segment]
+) -> tuple[dict[uuid.UUID, str], dict[uuid.UUID, str]]:
+    """The compound IDs and names of the paper's structures (`segments`: no candidates), as the
+    cards show them (for the export)."""
+    labels = await figure_labels(paper.id)
+    boxes, names = labels if labels is not None else NO_LABELS
+    return shown_labels_of(segment_ids(segments, boxes), names, await built_of(db, paper.id))
+
+
 async def segments_out(
     db: AsyncSession, paper: Paper, main_page: int | None
 ) -> tuple[list[SegmentOut], CountFix, bool]:
@@ -781,12 +809,10 @@ async def segments_out(
 
     built = await built_of(db, paper.id)
     failures = await build_failures_of(db, paper.id)
-    shown_ids = {**ids, **{sid: b.row_key for sid, b in built.items()}}
+    shown_ids, named = shown_labels_of(ids, names, built)
 
-    def name_of(seg_id: uuid.UUID) -> str | None:
-        if seg_id in built and built[seg_id].name:
-            return built[seg_id].name
-        return names.get(shown_ids[seg_id]) if seg_id in shown_ids else None
+    built_from = {sid: b.scaffold_segment_id for sid, b in built.items()}
+    numbers = await fixed_numbers(db, paper.id, segments, built_from, links)
 
     flagged = set(
         await db.scalars(
@@ -804,8 +830,9 @@ async def segments_out(
             bbox=list(seg.bbox),
             repeat_of=repeats.get(seg.id),
             check_drawing=seg.id in flagged,
+            number=numbers.get(seg.id),
             compound_id=shown_ids.get(seg.id),
-            compound_name=name_of(seg.id),
+            compound_name=named.get(seg.id),
             same_id_pages=sorted({page_of[o] for o in conflicts.get(seg.id, [])}),
             **agreement_out(
                 paper.engine,
@@ -828,6 +855,31 @@ async def segments_out(
         for seg in shown
     ]
     return out, fix, links is not None
+
+
+async def fixed_numbers(
+    db: AsyncSession,
+    paper_id: uuid.UUID,
+    segments: list[Segment],
+    built_from: dict[uuid.UUID, uuid.UUID],
+    repeats: dict[uuid.UUID, uuid.UUID] | None,
+) -> dict[uuid.UUID, int]:
+    """The structures' fixed [nn] numbers (marcus.core.numbers), the new ones given now when
+    the pages are read and the repeat links known (`repeats` not None); else those given so
+    far (the frontend numbers the others by their place)."""
+    if repeats is None or await pages_in_flight(db, paper_id):
+        return await numbers_of(db, paper_id)
+    return await give_numbers(db, paper_id, review_order(segments, built_from, set(repeats)))
+
+
+async def pages_in_flight(db: AsyncSession, paper_id: uuid.UUID) -> bool:
+    """A page of the paper is still being rendered or segmented."""
+    found = await db.scalar(
+        select(Step.id)
+        .where(Step.paper_id == paper_id, Step.kind.in_(PAGE_KINDS), Step.status.in_(ACTIVE))
+        .limit(1)
+    )
+    return found is not None
 
 
 async def steps_out(db: AsyncSession, paper_id: uuid.UUID) -> list[StepOut]:

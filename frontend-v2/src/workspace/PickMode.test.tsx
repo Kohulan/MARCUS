@@ -261,6 +261,22 @@ describe("mode pick", () => {
     expect(screen.queryByRole("complementary", { name: "COCONUT [01]" })).toBeNull();
   });
 
+  it("beside the page, the accepted card's COCONUT button opens the closed form again (owner, 2026-11-30)", async () => {
+    const pred = { id: "p1", engine: "decimer", engine_version: "1", smiles: "c1ccccc1", molfile: null, valid: true, ms: 1, cached: false, created_at: "2026-11-18T10:00:00Z" };
+    renderAt(paper([segment("s1", { page: 1, candidate: false, compound_id: "12", predictions: [pred] })]));
+    vi.spyOn(api, "segmentPage").mockResolvedValue({ step_id: null });
+    vi.spyOn(api, "putCuration").mockImplementation((_id, body) => Promise.resolve({ ...body }) as never);
+    fireEvent.click(await screen.findByRole("button", { name: "Page 2" }));
+    const side = await screen.findByRole("region", { name: "Picked on page 2" });
+    fireEvent.click(within(side).getByRole("button", { name: "Accept [01]" }));
+    let form = await screen.findByRole("complementary", { name: "COCONUT [01]" });
+    fireEvent.change(await within(form).findByLabelText("Name"), { target: { value: "Typed" } });
+    fireEvent.click(within(form).getByRole("button", { name: "Close" }));
+    fireEvent.click(await within(side).findByRole("button", { name: "COCONUT form [01]" }));
+    form = await screen.findByRole("complementary", { name: "COCONUT [01]" });
+    expect(within(form).getByLabelText("Name")).toHaveValue("Typed");
+  });
+
   it("Use this one in Compare (an accept) opens the COCONUT form too (owner, 2026-11-26)", async () => {
     const pred = (id: string, engine: string) => ({ id, engine, engine_version: "1", smiles: "c1ccccc1", molfile: null, valid: true, ms: 1, cached: false, created_at: "2026-11-18T10:00:00Z" });
     renderAt(paper([segment("s1", { page: 1, candidate: false, compound_id: "12", predictions: [pred("pm", "molparser"), pred("pd", "decimer"), pred("ps", "molscribe")] })]));

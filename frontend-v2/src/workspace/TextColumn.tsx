@@ -22,7 +22,7 @@ import {
   type FieldSpan,
   type HitAt,
 } from "./annotation";
-import { doclingBlocks, newestDocling, type TextBlock } from "./doclingText";
+import { doclingBlocks, newestDocling, shownOffset, type TextBlock } from "./doclingText";
 import { scrollWithin } from "./scrollWithin";
 import { annotationBusy, useAnnotation, useAnnotationActions } from "./useAnnotation";
 
@@ -140,10 +140,22 @@ export default function TextColumn({
     (startedId !== null && !annotationQuery.isError && annotation?.step?.id !== startedId);
   const values = annotation?.values ?? null;
   const positions = useMemo(() => (annotation ? shownPositions(annotation) : {}), [annotation]);
-  const ranges = useMemo(
-    () => (values ? blockRanges(values, positions) : NO_RANGES),
-    [values, positions],
-  );
+  // the positions count in Docling's text; the shown text left Docling's spaces inside
+  // accented words out (doclingText joinAccents)
+  const ranges = useMemo(() => {
+    if (!values) return NO_RANGES;
+    const out = new Map<number, FieldSpan[]>();
+    for (const [i, spans] of blockRanges(values, positions)) {
+      const removed = blocks[i]?.removed ?? [];
+      out.set(
+        i,
+        removed.length === 0
+          ? spans
+          : spans.map(([s, e, f]) => [shownOffset(removed, s), shownOffset(removed, e), f]),
+      );
+    }
+    return out;
+  }, [values, positions, blocks]);
   const fields = annotation?.fields;
   const label = useCallback((key: string) => fieldLabel(fields, key), [fields]);
   const [at, setAt] = useState<HitAt | null>(null);
@@ -211,7 +223,11 @@ export default function TextColumn({
             block={b}
             spans={ranges.get(i)}
             {...(hit && at && hit[0] === i
-              ? { curStart: hit[1], curEnd: hit[2], curField: at.field }
+              ? {
+                  curStart: shownOffset(b.removed, hit[1]),
+                  curEnd: shownOffset(b.removed, hit[2]),
+                  curField: at.field,
+                }
               : {})}
             label={label}
           />

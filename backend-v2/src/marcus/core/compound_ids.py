@@ -37,15 +37,31 @@ _NUMBER = re.compile(r"^\(?\s*(\d{1,3}[a-z]?['′]?)\s*\)?$")
 _NAMED = re.compile(r"\((\d{1,3}[a-z]?)\)\s*$")  # "Taveuniamide L (1)"
 _LETTER = re.compile(r"^([a-z])$")
 
-# "<name> (<id>)": up to three words and a suffix ("salsubstolin A") before " (1)". Read in
-# linear time (security scan 2026-11-23 F1: one pattern over the whole text backtracked over
-# every long word, O(n^2), from text an uploaded PDF controls): find each " (<id>)", then walk
-# back over at most four tokens before it (_name_start).
+# "<name> (<id>)": the name written right before " (1)", whole: a chemical name is one token
+# with its locants, primes, commas and brackets ("8-prenyldaidzein", "4′,7-dihydroxy-3′,5′-
+# diprenylisoflavone", "7-methoxy-3-(4-methoxyphenyl)-4H-chromen-4-one"); a letter suffix takes
+# the word before it ("salsubstolin A"), a class word the words before it ("betulinic acid",
+# "caffeic acid methyl ester"). Read in linear time (security scan 2026-11-23 F1: one pattern
+# over the whole text backtracked, O(n^2), on text an uploaded PDF controls): find each
+# " (<id>)", then walk back over at most four space-separated tokens before it, never past
+# the mention before it.
 _ID_MENTION = re.compile(r"\s\((\d{1,3}[a-z]?)\)")
-_WORD_RUN = re.compile(r"[\w\-′']*")  # a word's characters; on the reversed text, a run going left
 _ASCII_LETTER = re.compile(r"[A-Za-z]")
 _SUFFIX = re.compile(r"[A-Z]{1,2}\d?")
-_SPACE = re.compile(r"\s")
+MAX_NAME_TOKENS = 4
+_LEAD = ",;:\"'“‘«"  # punctuation of the sentence before a name
+_TRAIL = ",;:"
+_PAIRS = {"(": ")", "[": "]", "{": "}"}
+# a name's last word that needs the word before it ("betulinic acid"), and the words that may
+# stand between ("caffeic acid methyl ester")
+_CLASS = {
+    "acid", "acids", "ester", "esters", "ether", "lactone", "lactam", "oxide", "anhydride",
+    "glycoside", "glucoside", "alcohol", "aldehyde", "amide",
+}  # fmt: skip
+_JOIN = _CLASS | {"methyl", "ethyl"}
+_NOT_IN_NAMES = re.compile(r"[<>^@]")  # markup and formula text
+_ATOM_NUMBER = re.compile(r"[A-Z]-?\d{1,2}[a-z]?")  # "C-22", "H3": a position, not a compound
+_SENTENCE_END = (".", "。")
 MAX_ID_MENTIONS = 20_000  # " (<id>)" mentions read per paper; a paper has a few hundred
 _STOP = {
     "compound", "compounds", "of", "and", "the", "for", "to", "in", "with", "by", "as", "that",
@@ -160,53 +176,105 @@ def read_ids(bboxes: Sequence[Sequence[int]], boxes: list[Box]) -> list[str | No
     return [None if how == 2 and value in first else value for value, how in found]
 
 
-def _name_start(text: str, rev: str, lo: int, p: int) -> int | None:
-    """Where the name before the ID mention at `p` (text[p] is its space) starts, or None: the
-    leftmost s >= lo with text[s:p] = (W\\s){0,2}W(\\sS)?, W = [A-Za-z][\\w\\-′']*, S = _SUFFIX.
-    A word runs up to a space, so the leftmost start is the one with the most tokens (at most
-    4, the 4th a suffix), at the first ASCII letter of its first token. `rev` is text reversed:
-    a token is matched on it from its end, in time linear in its length."""
-    n = len(text)
-    tokens: list[tuple[int, int]] = []  # (start, end) in text, nearest the mention first
+def _tokens_before(text: str, lo: int, p: int) -> list[str]:
+    """The space-separated tokens right before the mention at `p` (text[p] is its space),
+    nearest first, at most MAX_NAME_TOKENS, none reaching back to `lo`. Two spaces end the
+    walk (no name across them). Time linear in the length walked."""
+    tokens: list[str] = []
     end = p
-    while len(tokens) < 4 and end > lo:
-        start = n - _WORD_RUN.match(rev, n - end, n - lo).end()
+    while len(tokens) < MAX_NAME_TOKENS and end > lo:
+        start = end
+        while start > lo and not text[start - 1].isspace():
+            start -= 1
         if start == end:
             break
-        tokens.append((start, end))
-        if start - 1 <= lo or not _SPACE.match(text, start - 1):
+        tokens.append(text[start:end])
+        if start - 1 <= lo:
             break
         end = start - 1  # one space, then the token before
-    for k in range(len(tokens), 0, -1):
-        if k == 4 and not _SUFFIX.fullmatch(text, *tokens[0]):
-            continue
-        if not all(_ASCII_LETTER.match(text, s) for s, _ in tokens[: k - 1]):
-            continue  # a word after the first starts with a letter
-        if first := _ASCII_LETTER.search(text, *tokens[k - 1]):
-            return first.start()
-    return None
+    return tokens
+
+
+def _clean(token: str) -> str:
+    """A token without the sentence's punctuation around it: leading quotes and commas, an
+    opening bracket the token never closes, a trailing comma."""
+    token = token.lstrip(_LEAD)
+    while token[:1] in _PAIRS and token.count(token[0]) > token.count(_PAIRS[token[0]]):
+        token = token[1:].lstrip(_LEAD)
+    return token.rstrip(_TRAIL)
+
+
+def _wordlike(token: str) -> bool:
+    """A token that can be (part of) a name: a letter, no stop word, not the end of a sentence
+    ("research."), not a bracketed aside ("(CT)", "C9-C10)"), not a group ("-OAc"), no markup."""
+    if not _ASCII_LETTER.search(token) or token in _STOP or token.lower() in _STOP:
+        return False
+    if token.endswith(_SENTENCE_END) or token.startswith("-") or _NOT_IN_NAMES.search(token):
+        return False
+    if _ATOM_NUMBER.fullmatch(token) or _aside(token):
+        return False
+    return _balanced(token)
+
+
+def _balanced(token: str) -> bool:
+    return all(token.count(o) == token.count(c) for o, c in _PAIRS.items())
+
+
+def _aside(token: str) -> bool:
+    """A bracketed group with at most a short tail: "(CT)", "(R2)n", "(OC2C)2" (a formula
+    or an abbreviation), not "(+)-catechin" or "(R)-3-methylheptanoic acid"."""
+    if token[:1] not in _PAIRS:
+        return False
+    depth = 0
+    for i, ch in enumerate(token):
+        depth += ch in _PAIRS
+        depth -= ch in _PAIRS.values()
+        if depth == 0:
+            return len(token) - i - 1 < 3
+    return False
+
+
+def name_before(text: str, lo: int, p: int) -> str | None:
+    """The compound name written right before the ID mention at `p`, or None."""
+    tokens = _tokens_before(text, lo, p)
+    if not tokens:
+        return None
+    # a name the PDF broke over a line ("1,2- dihydropyridine-3-carboxamide)"): its pieces
+    # until the brackets balance (a chemical name has no spaces)
+    last, used = _clean(tokens[0]), 1
+    while not _balanced(last) and used < len(tokens):
+        last, used = _clean(tokens[used]) + last, used + 1
+    words = [last]
+    if _SUFFIX.fullmatch(words[0]):  # "salsubstolin A": the suffix needs its word
+        if used == len(tokens) or not _wordlike(head := _clean(tokens[used])):
+            return None
+        words.insert(0, head)
+        used += 1
+    joins = _CLASS  # the last word must be a class word to take the one before it
+    while used < len(tokens) and words[0].lower() in joins:
+        joins = _JOIN
+        before = tokens[used]
+        if before[-1:] in ".;:," or not _wordlike(head := _clean(before)):
+            break
+        words.insert(0, head)
+        used += 1
+    if not _wordlike(words[0]):
+        return None
+    name = " ".join(words)
+    return name if len(name) >= 4 else None
 
 
 def names(doc: dict) -> dict[str, str]:
     """Compound ID -> the name the text writes most often before "(<id>)"."""
     text = " ".join(str(t.get("text", "")) for t in doc.get("texts") or [] if isinstance(t, dict))
-    rev = text[::-1]
     found: dict[str, Counter] = defaultdict(Counter)
     lo = 0  # a name never reaches back over the mention before it
     for i, m in enumerate(_ID_MENTION.finditer(text)):
         if i == MAX_ID_MENTIONS:
             break
         p, lo_here, lo = m.start(), lo, m.end()
-        start = _name_start(text, rev, lo_here, p)
-        if start is None:
-            continue
-        words = [w for w in text[start:p].split() if w not in _STOP]
-        if not words:
-            continue
-        name = " ".join(words[-2:]) if re.fullmatch(r"[A-Z]{1,2}\d?", words[-1]) else words[-1]
-        if len(name) < 4 or name.lower() in _STOP:
-            continue
-        found[m.group(1)][name] += 1
+        if name := name_before(text, lo_here, p):
+            found[m.group(1)][name] += 1
     return {cid: counts.most_common(1)[0][0] for cid, counts in found.items()}
 
 

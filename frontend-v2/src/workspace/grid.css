@@ -568,3 +568,9 @@
     animation: none;
   }
 }
+
+.rg-bulk__kept {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-2);
+}

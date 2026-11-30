@@ -7,7 +7,7 @@ EXPECTED = {
     "owners", "papers", "steps", "segments", "predictions", "curation",
     "image_jobs", "seg_cache", "ocsr_cache", "annotations", "rgroup_extractions", "main_figures",
     "inherited_statuses", "drawing_flags", "background_steps", "built_segments",
-    "scaffold_builds",
+    "scaffold_builds", "segment_numbers",
 }  # fmt: skip
 
 # 0002: column + index
@@ -801,4 +801,28 @@ def test_migration_0023_built_structures_up_down(migrated_db):
     finally:
         with engine.begin() as conn:
             conn.execute(text("DELETE FROM owners"))
+        command.upgrade(cfg, "head")
+
+
+def test_migration_0025_segment_numbers_up_down(migrated_db):
+    """0025: segment_numbers, one fixed number per segment (cascading from segments and papers),
+    unique per paper; the downgrade drops it."""
+    _assert_test_database()
+    cfg = alembic_config()
+    from marcus.core.db import get_sync_engine
+
+    engine = get_sync_engine()
+    try:
+        command.upgrade(cfg, "head")
+        insp = inspect(engine)
+        assert "segment_numbers" in insp.get_table_names()
+        assert insp.get_pk_constraint("segment_numbers")["constrained_columns"] == ["segment_id"]
+        uniques = {u["name"]: u["column_names"] for u in insp.get_unique_constraints("segment_numbers")}
+        assert uniques["uq_segment_numbers_paper_number"] == ["paper_id", "number"]
+        assert {fk["options"].get("ondelete") for fk in insp.get_foreign_keys("segment_numbers")} == {
+            "CASCADE"
+        }
+        command.downgrade(cfg, "0024")
+        assert "segment_numbers" not in inspect(engine).get_table_names()
+    finally:
         command.upgrade(cfg, "head")

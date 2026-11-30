@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { DoclingDoc } from "../api/types";
-import { doclingBlocks, type TextBlock } from "./doclingText";
+import { doclingBlocks, joinAccents, shownOffset, type TextBlock } from "./doclingText";
 
 /**
  * The parity fixture shared with the backend (backend-v2 tests/core/test_annotation.py): the
@@ -19,6 +19,16 @@ const text = (i: number, label: string, value: string) => ({
   label,
   text: value,
 });
+
+/** The blocks without where their shown text left Docling's characters out. */
+const plain = (blocks: { kind: string; text: string }[]) => blocks.map(({ kind, text }) => ({ kind, text }));
+
+/** A block's text with the spaces joinAccents left out put back (they are all spaces). */
+function withRemoved(b: { text: string; removed: number[] }): string {
+  let text = b.text;
+  for (const at of b.removed) text = `${text.slice(0, at)} ${text.slice(at)}`;
+  return text;
+}
 
 describe("doclingBlocks", () => {
   it("keeps body order through a group and maps section_header to a heading", () => {
@@ -40,7 +50,7 @@ describe("doclingBlocks", () => {
       ],
       groups: [{ self_ref: "#/groups/0", children: [{ $ref: "#/texts/1" }, { $ref: "#/texts/2" }] }],
     };
-    expect(doclingBlocks(doc)).toEqual([
+    expect(plain(doclingBlocks(doc))).toEqual([
       { kind: "heading", text: "Results" },
       { kind: "paragraph", text: "First item." },
       { kind: "paragraph", text: "Second item." },
@@ -60,7 +70,7 @@ describe("doclingBlocks", () => {
     const doc: DoclingDoc = {
       texts: [text(0, "section_header", "Intro"), text(1, "text", "Body.")],
     };
-    expect(doclingBlocks(doc)).toEqual([
+    expect(plain(doclingBlocks(doc))).toEqual([
       { kind: "heading", text: "Intro" },
       { kind: "paragraph", text: "Body." },
     ]);
@@ -79,7 +89,7 @@ describe("doclingBlocks", () => {
       texts: [text(0, "text", "Kept."), text(1, "text", "   ")],
       groups: [{ self_ref: "#/groups/0", children: [{ $ref: "#/groups/0" }, { $ref: "#/texts/0" }] }],
     };
-    expect(doclingBlocks(doc)).toEqual([{ kind: "paragraph", text: "Kept." }]);
+    expect(plain(doclingBlocks(doc))).toEqual([{ kind: "paragraph", text: "Kept." }]);
   });
 
   it("walks a text item's own children: nested list items under a list_item", () => {
@@ -109,13 +119,36 @@ describe("doclingBlocks", () => {
   it("returns plain strings: markup in the text stays text", () => {
     const hostile = "<img src=x onerror=window.__xss=1>";
     const doc: DoclingDoc = { texts: [text(0, "text", hostile)] };
-    expect(doclingBlocks(doc)).toEqual([{ kind: "paragraph", text: hostile }]);
+    expect(plain(doclingBlocks(doc))).toEqual([{ kind: "paragraph", text: hostile }]);
   });
 });
 
 describe("doclingBlocks parity with the backend", () => {
   it("gives the shared fixture's blocks", () => {
     expect(PARITY.blocks.length).toBeGreaterThan(5);
-    expect(doclingBlocks(PARITY.doc)).toEqual(PARITY.blocks);
+    // the shown text leaves Docling's spaces inside accented words out (joinAccents): put back,
+    // it is the backend's block text, whose positions the marks use
+    const blocks = doclingBlocks(PARITY.doc);
+    expect(blocks.map((b) => ({ kind: b.kind, text: withRemoved(b) }))).toEqual(PARITY.blocks);
+  });
+});
+
+describe("joinAccents (Docling's spaces inside accented words, curator test 2026-11-30)", () => {
+  it("joins the word Docling split after a combining mark; keeps a space before a non-letter", () => {
+    const docling = "Kai Lü ersen, Institut fü r Chemie; IR (ATR) ν̃ 3320 cm";
+    const { text, removed } = joinAccents(docling);
+    expect(text).toBe("Kai Lüersen, Institut für Chemie; IR (ATR) ν̃ 3320 cm");
+    expect(removed).toEqual([7, 27]);
+  });
+
+  it("moves an offset of Docling's text to the shown text", () => {
+    const removed = [7, 27];
+    expect(shownOffset(removed, 4)).toBe(4); // before the first space
+    expect(shownOffset(removed, 8)).toBe(7); // after it
+    expect(shownOffset(removed, 40)).toBe(38); // after both
+  });
+
+  it("leaves text without such spaces as it is", () => {
+    expect(joinAccents("Lüersen (precomposed)")).toEqual({ text: "Lüersen (precomposed)", removed: [] });
   });
 });

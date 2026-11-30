@@ -7,10 +7,7 @@ boxes are DECIMER Segmentation's at 300 DPI, as MARCUS made them (MEASURE.md).
 """
 
 import json
-import random
-import re
 import time
-from collections import Counter, defaultdict
 from pathlib import Path
 
 import pytest
@@ -160,56 +157,43 @@ def test_a_page_without_crops():
     assert compound_ids.read_ids([], boxes[1]) == []
 
 
-# --- names in linear time (security scan 2026-11-23 F1) -------------------------------------
-# The one pattern names() used before: over text an uploaded PDF controls it backtracked over
-# every long word, O(n^2) (a 16,000-letter word: 10.8 s in the API's chem process).
-_ONE_PATTERN = re.compile(
-    r"((?:[A-Za-z][\w\-′']*\s){0,2}[A-Za-z][\w\-′']*(?:\s[A-Z]{1,2}\d?)?)\s\((\d{1,3}[a-z]?)\)"
-)
-
-
-def _one_pattern_names(doc: dict) -> dict[str, str]:
-    text = " ".join(str(t.get("text", "")) for t in doc.get("texts") or [])
-    found: dict[str, Counter] = defaultdict(Counter)
-    for m in _ONE_PATTERN.finditer(text):
-        words = [w for w in m.group(1).split() if w not in compound_ids._STOP]
-        if not words:
-            continue
-        name = " ".join(words[-2:]) if re.fullmatch(r"[A-Z]{1,2}\d?", words[-1]) else words[-1]
-        if len(name) < 4 or name.lower() in compound_ids._STOP:
-            continue
-        found[m.group(2)][name] += 1
-    return {cid: counts.most_common(1)[0][0] for cid, counts in found.items()}
-
-
-_PIECES = [
-    "a", "Z", "AB", "X1", "q", "1", "8a", "-", "′", "'", "_", "é", "α", " ", " ", "  ", "\t",
-    " ", "(", ")", "(1)", " (1)", " (12a)", " (3)", "(0)", ",", ".", "of", "the",
-    "compound", "Figure", "salsubstolin", " A", "N2", "8-O-methyl",
-]  # fmt: skip
-
-
-def test_names_are_those_the_one_pattern_found():
-    rng = random.Random(7)
-    assert compound_ids.names(DOC) == _one_pattern_names(DOC)
-    for _ in range(5000):
-        texts = [
-            "".join(rng.choice(_PIECES) for _ in range(rng.randint(0, 30)))
-            for _ in range(rng.randint(0, 3))
-        ]
-        doc = {"texts": [{"text": t} for t in texts]}
-        assert compound_ids.names(doc) == _one_pattern_names(doc), texts
+# --- names: the whole name before " (<id>)", in linear time ------------------------------
+# (security scan 2026-11-23 F1: one pattern over the text backtracked, O(n^2); curator test
+# 2026-11-30: the old walk cut names at their first letter and kept one word, so COCONUT got
+# "prenyldaidzein" for 8-prenyldaidzein and "H-chromen-4-one" for a whole IUPAC name.)
 
 
 @pytest.mark.parametrize(
     ("text", "expected"),
     [
         ("the new salsubstolin A (1)", {"1": "salsubstolin A"}),
-        ("8-O-methylsterigmatocystin (3)", {"3": "O-methylsterigmatocystin"}),
+        ("8-O-methylsterigmatocystin (3)", {"3": "8-O-methylsterigmatocystin"}),
         ("isopolisin B (4) and isopolisin B (4)", {"4": "isopolisin B"}),
+        # curator test, J. Nat. Prod. 10.1021/acs.jnatprod.6c00411
+        ("Psoralea corylifolia gave 8-prenyldaidzein (28)", {"28": "8-prenyldaidzein"}),
+        ("and 4′,7-dihydroxy-3′,5′-diprenylisoflavone (25b)", {"25b": "4′,7-dihydroxy-3′,5′-diprenylisoflavone"}),
+        ("7-methoxy-3-(4-methoxyphenyl)-4H-chromen-4-one (23)", {"23": "7-methoxy-3-(4-methoxyphenyl)-4H-chromen-4-one"}),
+        ("7-O-isoprenylneobavaisoflavone (27)", {"27": "7-O-isoprenylneobavaisoflavone"}),
+        ("(+)-catechin (5)", {"5": "(+)-catechin"}),
+        ("(isolated as moracin M (3))", {"3": "moracin M"}),
+        ("from the bark: betulinic acid (6)", {"6": "betulinic acid"}),
+        ("caffeic acid methyl ester (7)", {"7": "caffeic acid methyl ester"}),
+        ("20-hydroxylucidenic acid P (8)", {"8": "20-hydroxylucidenic acid P"}),
+        # a name broken over a line: its pieces until the brackets balance
+        ("gave N-(2-oxo-1,2- dihydropyridin-3-yl)acetamide (9)", {"9": "N-(2-oxo-1,2-dihydropyridin-3-yl)acetamide"}),
+        ("as a dihydropyridin-3-yl)acetamide (10)", {}),  # never balanced: no name
+        # not names
         ("compound (2)", {}),
         ("alpha  (2)", {}),  # two spaces: no name
         ("(5) (2)", {}),
+        ("as shown in this research. (3)", {}),
+        ("the signal of C-22 (4)", {}),
+        ("the group -OAc (5)", {}),
+        ("a substituent (R2)n (6)", {}),
+        ("the method (CT) (7)", {}),
+        ("<a>m</a> (8)", {}),
+        ("when methyl (9)", {"9": "methyl"}),  # "methyl" alone takes no word before it
+        ("compound A (1)", {}),  # a suffix after a stop word
     ],
 )
 def test_names_of_short_texts(text, expected):

@@ -194,6 +194,15 @@ describe("focus mode", () => {
     expect(within(region).getAllByText("CCO").length).toBeGreaterThan(0);
   });
 
+  it("names the compound as its grid card does (curator test 2026-11-30)", async () => {
+    renderAt(
+      paper([segment("s1", { compound_id: "22c", compound_name: "7-methylpredurallone" }), segment("s2")]),
+      "?s=s1&focus=1",
+    );
+    const region = await focusRegion();
+    expect(within(region).getByText("Compound 22c · 7-methylpredurallone")).toBeInTheDocument();
+  });
+
   it("draws the box from bbox [x0, y0, x1, y1] scaled to the page image", async () => {
     renderAt(paper([segment("s1", { bbox: [248, 702, 1240, 1404] })]), "?s=s1&focus=1");
     const region = await focusRegion();

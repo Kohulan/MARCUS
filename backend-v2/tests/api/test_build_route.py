@@ -169,3 +169,31 @@ async def test_a_curated_scaffold_is_never_swapped(app, async_db_session):
         r = await c.post(f"/api/v2/segments/{seg}/build")
     assert r.status_code == 200, r.text
     assert r.json()["built"] == 0 and r.json()["scaffold_engine"] is None, r.json()
+
+
+@pytest.mark.usefixtures("enabled")
+async def test_a_built_structure_shows_the_texts_name_over_the_one_stored_at_its_build(
+    app, async_db_session
+):
+    """Curator test 2026-11-30: builds stored names an older text rule cut ("H-chromen-4-one").
+    The card shows the text's name under today's rule; the stored one only when the text has
+    none."""
+    import json
+
+    from marcus.core import storage
+
+    db = async_db_session
+    token, paper_id, seg, _ = await scaffold_with_rows(app, db)
+    async with make_client(app, token) as c:
+        assert (await c.post(f"/api/v2/segments/{seg}/build")).status_code == 200
+    links = (await db.execute(select(BuiltSegment))).scalars().all()
+    by_row = {b.row_key: b for b in links}
+    by_row["3a"].name = "H-chromen-4-one"  # stored by the old rule
+    by_row["3b"].name = "kept name"  # the text has no name for 3b
+    await db.commit()
+    text = "and 7-methoxy-3-(4-methoxyphenyl)-4H-chromen-4-one (3a) was built"
+    storage.text_path(paper_id).write_text(json.dumps({"pages": {}, "texts": [{"text": text}]}))
+    async with make_client(app, token) as c:
+        paper = (await c.get(f"/api/v2/papers/{paper_id}")).json()
+    names = {s["compound_id"]: s["compound_name"] for s in paper["segments"] if s.get("built_from")}
+    assert names == {"3a": "7-methoxy-3-(4-methoxyphenyl)-4H-chromen-4-one", "3b": "kept name"}

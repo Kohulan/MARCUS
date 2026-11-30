@@ -252,3 +252,15 @@ def test_a_group_read_otherwise_is_another_core():
     mol = Chem.MolFromSmiles("*c1ccc([1*])cc1")
     mol.GetAtomWithIdx(0).SetProp("molFileAlias", "GlcO")
     assert core_of(None, Chem.MolToMolBlock(mol)) != core_of("COc1ccc([1*])cc1")
+
+
+def test_a_misread_label_number_takes_the_rows_value_of_the_same_kind():
+    """Curator test 2026-11-30: MolScribe read 22b/c/e's R1 as "R7"; the captions give R1 and
+    R2. One drawn label without a value and one row label the drawing lacks, both R: the value
+    is the drawn label's. Two of either, or another kind, still fail as before."""
+    scaffold = scaffold_of("[7*]c1ccc([2*])cc1", None)
+    assert build_row(scaffold, {"R1": "OCH3", "R2": "H"}) == (
+        "COc1ccccc1", key("COc1ccccc1"),
+    )  # fmt: skip
+    assert isinstance(build_row(scaffold, {"R1": "OCH3", "R3": "H"}), str)  # R7 and R2 lack
+    assert isinstance(build_row(scaffold_of("[7*]c1ccc(*)cc1", None), {"X": "Cl", "R2": "H"}), str)

@@ -1361,6 +1361,38 @@ describe("COCONUT side form (owner decision 2026-11-25)", () => {
     expect(screen.queryByRole("complementary", { name: /^COCONUT/ })).toBeNull();
   });
 
+  it("a closed form opens again from its accepted card, as it was left (owner, 2026-11-30)", async () => {
+    vi.spyOn(api, "putCuration").mockImplementation((_id, body) => Promise.resolve({ ...body }) as never);
+    renderAt(paper([segment("s1", { page: 0, compound_id: "12" })]));
+    fireEvent.click(await screen.findByRole("button", { name: "Accept [01]" }));
+    let form = await screen.findByRole("complementary", { name: "COCONUT [01]" });
+    const name = await within(form).findByLabelText("Name");
+    fireEvent.change(name, { target: { value: "Typed name" } });
+    const again = await screen.findByRole("button", { name: "COCONUT form [01]" });
+    expect(again).toHaveAttribute("aria-expanded", "true");
+    fireEvent.click(within(form).getByRole("button", { name: "Close" }));
+    expect(screen.queryByRole("complementary", { name: "COCONUT [01]" })).toBeNull();
+    expect(again).toHaveAttribute("aria-expanded", "false");
+
+    fireEvent.click(again);
+    form = await screen.findByRole("complementary", { name: "COCONUT [01]" });
+    expect(within(form).getByLabelText("Name")).toHaveValue("Typed name");
+    // the button closes it too
+    fireEvent.click(again);
+    expect(screen.queryByRole("complementary", { name: "COCONUT [01]" })).toBeNull();
+  });
+
+  it("the COCONUT button shows on accepted cards only", async () => {
+    renderAt(
+      paper([
+        segment("s1", { page: 0, curation: { status: "accepted", smiles: null, molfile: null, note: null } }),
+        segment("s2", { page: 0, idx: 1 }),
+      ]),
+    );
+    expect(await screen.findByRole("button", { name: "COCONUT form [01]" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "COCONUT form [02]" })).toBeNull();
+  });
+
   it("Reject opens nothing", async () => {
     vi.spyOn(api, "putCuration").mockImplementation(() => new Promise<never>(() => undefined));
     renderAt(paper([segment("s1", { page: 0 })]));

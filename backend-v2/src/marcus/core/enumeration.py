@@ -18,6 +18,7 @@ Pure: no database. `build_rows` runs in the API's chem process (marcus.api.chemp
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 
 from rdkit import Chem
@@ -203,6 +204,14 @@ def build_row(scaffold: Scaffold, groups: dict[str, str]) -> tuple[str, str] | s
     # a label the row leaves out counts as empty: only a bridge may take it (else NO_VALUE below)
     for lab in order:
         values.setdefault(lab, "")
+    # One drawn label without a value and one row value for a label the drawing lacks, of the
+    # same kind: the engine misread the label's number (MolScribe read R1 as "R7" on JNP
+    # PMC13200251's 22b/c/e; curator test 2026-11-30), and the value is that label's. Only
+    # rows that could not be built before change.
+    missing = [lab for lab in order if not values[lab]]
+    unknown = [k for k, v in values.items() if v and k not in order]
+    if len(missing) == 1 and len(unknown) == 1 and _kind(missing[0]) == _kind(unknown[0]):
+        values[missing[0]] = values.pop(unknown[0])
     for k, v in values.items():
         if v and k not in order:
             return NOT_IN_SCAFFOLD.format(k)
@@ -272,6 +281,11 @@ def build_row(scaffold: Scaffold, groups: dict[str, str]) -> tuple[str, str] | s
     except Exception:  # noqa: BLE001 - RDKit refused the result: not built
         return NOT_VALID
     return (smiles, inchikey) if inchikey else NOT_VALID
+
+
+def _kind(label: str) -> str:
+    """A label without its number and primes: "R7" and "R1" are both R."""
+    return re.sub(r"[\d′″']+", "", label)
 
 
 def build_rows(smiles: str | None, molfile: str | None, rows: list[dict]) -> list[dict]:
