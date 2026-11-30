@@ -61,8 +61,12 @@ export type SubmitStructure = {
   /** 1-based number in (page, idx) order, shown as the [nn] tag. */
   n: number;
   smiles: string;
-  /** A starting name (for example from PubChem). */
+  /** The starting name (coconut/start startName: the paper's name, else "Compound <ID>"). */
   name?: string;
+  /** The starting structural comment (a built structure: its scaffold and row). */
+  structuralComments?: string;
+  /** The URL of the structure's drawing (GET /segments/{id}/depiction); null: none. */
+  drawing?: string | null;
   /** A link for the structure (for example its PubChem page). */
   link?: string;
 };

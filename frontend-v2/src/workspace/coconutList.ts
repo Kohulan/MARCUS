@@ -1,10 +1,11 @@
 // What "Send N to COCONUT" hands the submit form. Pure, so the rules are pinned by tests.
-import type { AnnotationOut, SegmentOut } from "../api/types";
+import type { AnnotationOut, RgroupList, SegmentOut } from "../api/types";
 import { hasDummyAtom, type HeldStructure } from "../coconut/held";
+import { builtRow, drawingUrl, structureStart } from "../coconut/start";
 import type { OrganismDraft, SubmitStructure } from "../coconut/types";
-import { hasDrawing, shownStructure } from "./cardState";
+import { hasDrawing, shownPrediction, shownStructure } from "./cardState";
 import { chosenMember, listedSegments, repeatsOf } from "./mainFigure";
-import { UNLABELLED } from "./rgroups";
+import { extractionFor, UNLABELLED } from "./rgroups";
 
 /** The structures to send, and the accepted ones left out because they have R-groups. */
 export type CoconutList = { send: SubmitStructure[]; held: HeldStructure[] };
@@ -35,18 +36,49 @@ export function heldLabels(
   return { smiles, labels: rgroups.length > 0 || !isHeld ? rgroups : [UNLABELLED] };
 }
 
-export function coconutStructures(segments: SegmentOut[], paperEngine: string): CoconutList {
+/**
+ * Each structure to send starts with the side form's values (coconut/start): its name and, when
+ * MARCUS built it, its scaffold and row from `rgroups` (the paper's R-group readings), and the
+ * drawing of the structure that is sent.
+ */
+export function coconutStructures(
+  segments: SegmentOut[],
+  paperEngine: string,
+  rgroups?: RgroupList,
+): CoconutList {
   const send: SubmitStructure[] = [];
   const held: HeldStructure[] = [];
   // A main structure and its repeats are one compound: sent once, when any member is accepted,
   // with an accepted member's structure (chosenMember), under the main card's tag.
   const groups = repeatsOf(segments);
-  listedSegments(segments).forEach((main, i) => {
+  const listed = listedSegments(segments);
+  const nOf = new Map(listed.map((s, i) => [s.id, i + 1]));
+  const byId = new Map(segments.map((s) => [s.id, s]));
+  listed.forEach((main, i) => {
     const s = chosenMember(main, groups.get(main.id) ?? []);
     if (s.curation?.status !== "accepted" || !hasDrawing(s)) return;
     const { smiles, labels } = heldLabels(s, paperEngine);
-    if (labels.length > 0) held.push({ segmentId: main.id, n: i + 1, rgroups: labels });
-    else if (smiles) send.push({ segmentId: main.id, n: i + 1, smiles });
+    if (labels.length > 0) {
+      held.push({ segmentId: main.id, n: i + 1, rgroups: labels });
+      return;
+    }
+    if (!smiles) return;
+    const scaffold = s.built_from ? byId.get(s.built_from) : undefined;
+    const built = scaffold && nOf.has(scaffold.id) ? { segmentId: scaffold.id, n: nOf.get(scaffold.id)! } : null;
+    const extraction = scaffold
+      ? extractionFor(rgroups, shownPrediction(scaffold, paperEngine)?.id)
+      : undefined;
+    const start = structureStart(s, built, built ? builtRow(extraction, s) : null);
+    // a repeat without a name of its own takes the main card's
+    const name = start.name || structureStart(main, null, null).name;
+    send.push({
+      segmentId: main.id,
+      n: i + 1,
+      smiles,
+      name,
+      structuralComments: start.structuralComments,
+      drawing: drawingUrl(s),
+    });
   });
   return { send, held };
 }

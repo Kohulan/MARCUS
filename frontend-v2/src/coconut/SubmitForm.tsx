@@ -22,6 +22,7 @@ import {
   submitReports,
   unknownIds,
 } from "./coconutApi";
+import { StructureCell } from "./CoconutDrawing";
 import CoconutLogin from "./CoconutLogin";
 import { guardSend, heldReason, type HeldStructure } from "./held";
 import { chunkNews, endNews, startNews } from "./sendNews";
@@ -79,7 +80,10 @@ function startFields(
 
 function startRows(structures: SubmitStructure[]): Record<string, StructureFields> {
   return Object.fromEntries(
-    structures.map((s) => [s.segmentId, { name: s.name ?? "", structuralComments: "" }]),
+    structures.map((s) => [
+      s.segmentId,
+      { name: s.name ?? "", structuralComments: s.structuralComments ?? "" },
+    ]),
   );
 }
 
@@ -360,9 +364,7 @@ export default function SubmitForm({
                     <span id={tagId} className="coconut-row__tag">
                       {structureTag(s.n)}
                     </span>
-                    <code className="coconut-row__smiles" title={s.smiles}>
-                      {s.smiles}
-                    </code>
+                    <StructureCell structure={s} />
                     <input
                       className="coconut-input coconut-row__name"
                       aria-label={`Name for structure ${s.n}`}

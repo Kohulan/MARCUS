@@ -24,6 +24,12 @@ import SubmitForm from "./SubmitForm";
 import SubmitResults from "./SubmitResults";
 import type { PaperFields, ReportCreate, SubmitItem, SubmitStructure } from "./types";
 
+// The stored drawing, as its URL (the loader itself is tested in api/depictions.test.ts).
+vi.mock("../api/depictions", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../api/depictions")>()),
+  useDepiction: (url: string | null) => ({ src: url, failed: false, retry: null }),
+}));
+
 const TOKEN = "test-token";
 
 function json(body: unknown, status = 200): Response {
@@ -784,6 +790,56 @@ describe("SubmitForm", () => {
     fireEvent.click(screen.getByRole("button", { name: "Send 3 to COCONUT" }));
     expect(await screen.findAllByText(/log in to COCONUT again/i)).not.toHaveLength(0);
     expect(getToken()).toBeNull();
+  });
+});
+
+describe("SubmitForm starting values and drawings", () => {
+  const drawn: SubmitStructure[] = [
+    {
+      segmentId: "s1",
+      n: 1,
+      smiles: "COc1ccccc1",
+      name: "Compound 20a",
+      structuralComments: "Built from [01]: R1 = OMe (row 20a)",
+      drawing: "/api/v2/segments/s1/depiction?v=0000abcd",
+    },
+    { segmentId: "s2", n: 2, smiles: "CCN", name: "Ethylamine", drawing: null },
+  ];
+
+  it("shows each structure's 2D drawing, with the SMILES that is sent under it", () => {
+    sessionStorage.setItem(TOKEN_KEY, TOKEN);
+    renderForm(drawn);
+    const drawing = within(row("01")).getByRole("img", { name: "Structure [01]" });
+    expect(drawing).toHaveAttribute("src", "/api/v2/segments/s1/depiction?v=0000abcd");
+    expect(within(row("01")).getByText("COc1ccccc1")).toBeInTheDocument();
+    // no drawing to show: said, never an empty box
+    expect(within(row("02")).getByText("No drawing")).toBeInTheDocument();
+    expect(within(row("02")).queryByRole("img")).toBeNull();
+  });
+
+  it("starts each row with its name and structural comment", () => {
+    sessionStorage.setItem(TOKEN_KEY, TOKEN);
+    renderForm(drawn);
+    expect(screen.getByLabelText("Name for structure 1")).toHaveValue("Compound 20a");
+    fireEvent.click(within(row("01")).getByRole("button", { name: "More" }));
+    expect(within(row("01")).getByLabelText("Structural comments")).toHaveValue(
+      "Built from [01]: R1 = OMe (row 20a)",
+    );
+  });
+
+  it("the results show the drawing too", () => {
+    render(
+      <SubmitResults
+        structures={drawn}
+        results={[
+          { segmentId: "s1", ok: true, reportId: "7" },
+          { segmentId: "s2", ok: false, error: "No" },
+        ]}
+        onBack={() => {}}
+        onClose={() => {}}
+      />,
+    );
+    expect(screen.getByRole("img", { name: "Structure [01]" })).toBeInTheDocument();
   });
 });
 

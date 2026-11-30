@@ -1,0 +1,43 @@
+// COCONUT batch form ("Send N to COCONUT"), tagged @mocked: each row starts with the name its
+// card shows (bug: the batch form started every name empty) and shows the structure's 2D
+// drawing above the SMILES that is sent. axe: 0 serious or critical violations.
+import { expect, test } from "@playwright/test";
+import { collectCspViolations, expectNoA11yViolations } from "./helpers";
+import { PID, paper, routeApi } from "./mockedApi";
+
+test.describe("COCONUT batch form", { tag: "@mocked" }, () => {
+  test("rows start with the cards' names and show the 2D drawing", async ({ page }) => {
+    const csp = collectCspViolations(page);
+    await routeApi(page);
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    // two accepted structures with a structure: one named in the paper, one by its ID only
+    const named = structuredClone(paper) as unknown as {
+      segments: { id: string; curation: unknown; compound_id?: string; compound_name?: string; predictions: unknown[] }[];
+    };
+    const [first, second] = named.segments.filter((s) => s.predictions.length > 0);
+    const accepted = { status: "accepted", smiles: null, molfile: null, note: null };
+    Object.assign(first!, { curation: accepted, compound_id: "1", compound_name: "Tolypocladene A" });
+    Object.assign(second!, { curation: accepted, compound_id: "2" });
+    await page.route(`**/api/v2/papers/${PID}`, (route) =>
+      route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(named) }),
+    );
+    // logged in to COCONUT in this tab: the form, not the login
+    await page.addInitScript(() => sessionStorage.setItem("marcus-coconut-token", "t"));
+
+    await page.goto(`/app/papers/${PID}`);
+    await page.getByRole("button", { name: "Send 2 to COCONUT" }).click();
+    const dialog = page.getByRole("dialog", { name: "Send to COCONUT" });
+    await expect(dialog.getByLabel("Name for structure 1")).toHaveValue("Tolypocladene A");
+    await expect(dialog.getByLabel("Name for structure 2")).toHaveValue("Compound 2");
+
+    const drawings = dialog.getByRole("img", { name: /^Structure \[\d{2}\]$/ });
+    await expect(drawings).toHaveCount(2);
+    for (const img of await drawings.all()) {
+      await expect(img).toBeVisible();
+      expect(await img.evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth > 0)).toBe(true);
+    }
+    await dialog.screenshot({ path: "test-results/coconut-batch-form.png" });
+    await expectNoA11yViolations(page);
+    expect(await csp()).toEqual([]);
+  });
+});

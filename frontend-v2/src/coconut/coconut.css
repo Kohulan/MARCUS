@@ -376,6 +376,32 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* The structure cell: the 2D drawing the card shows, the SMILES that is sent under it. */
+.coconut-row__structure {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  min-width: 0;
+}
+
+.coconut-row__drawing {
+  width: 168px;
+  height: 112px;
+  padding: 4px;
+  background-color: var(--surface);
+  border: 1px solid var(--hair);
+}
+
+.coconut-row__structure .coconut-row__smiles {
+  max-width: 100%;
+  font-size: 12px;
+}
+
+.coconut-row--out .coconut-row__drawing {
+  opacity: 0.55;
+}
+
 .coconut-row__smiles {
   overflow: hidden;
   font-family: var(--font-mono);
@@ -585,6 +611,11 @@
   .coconut-row__detail {
     margin-left: 0;
   }
+
+  .coconut-row__drawing {
+    width: 136px;
+    height: 92px;
+  }
 }
 
 /* The Paper view's side form (one structure; coconut/CoconutSidePanel). */
@@ -614,8 +645,8 @@
 
 .coconut-side__drawing {
   width: 100%;
-  max-height: 200px;
-  object-fit: contain;
+  height: 200px;
+  padding: 6px;
   background-color: var(--surface);
   border: 1px solid var(--hair);
 }

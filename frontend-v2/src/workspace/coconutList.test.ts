@@ -1,7 +1,7 @@
 // What "Send N to COCONUT" sends: accepted structures that have a structure, numbered as
 // their [nn] tags (before filtering), and the form's default title.
 import { describe, expect, it } from "vitest";
-import type { CurationOut, PredictionOut, SegmentOut } from "../api/types";
+import type { CurationOut, PredictionOut, RgroupList, SegmentOut } from "../api/types";
 import { coconutStructures, submissionTitle } from "./coconutList";
 
 function prediction(over: Partial<PredictionOut> = {}): PredictionOut {
@@ -30,6 +30,10 @@ function segment(id: string, curation: Partial<CurationOut> | null, predictions 
   } as SegmentOut;
 }
 
+/** What is sent and where it stands, without the starting fields (tested on their own). */
+const core = (list: { send: { segmentId: string; n: number; smiles: string }[] }) =>
+  list.send.map(({ segmentId, n, smiles }) => ({ segmentId, n, smiles }));
+
 describe("coconutStructures", () => {
   it("sends a main structure and its repeats once, and numbers as the listed rows", () => {
     const list = coconutStructures(
@@ -40,7 +44,7 @@ describe("coconutStructures", () => {
       ],
       "decimer",
     );
-    expect(list.send).toEqual([
+    expect(core(list)).toEqual([
       { segmentId: "main", n: 1, smiles: "CCO" }, // the main one first when it is accepted
       { segmentId: "other", n: 2, smiles: "CCN" },
     ]);
@@ -56,7 +60,7 @@ describe("coconutStructures", () => {
         ],
         "decimer",
       );
-      expect(list.send).toEqual([{ segmentId: "main", n: 1, smiles: "OCC" }]);
+      expect(core(list)).toEqual([{ segmentId: "main", n: 1, smiles: "OCC" }]);
     }
   });
 
@@ -83,7 +87,7 @@ describe("coconutStructures", () => {
       ],
       "decimer",
     );
-    expect(list.send).toEqual([
+    expect(core(list)).toEqual([
       { segmentId: "s2", n: 2, smiles: "CCO" },
       { segmentId: "s4", n: 4, smiles: "CCBr" },
     ]);
@@ -101,7 +105,7 @@ describe("coconutStructures", () => {
       ],
       "decimer",
     );
-    expect(list.send).toEqual([{ segmentId: "s1", n: 1, smiles: "CCC" }]);
+    expect(core(list)).toEqual([{ segmentId: "s1", n: 1, smiles: "CCC" }]);
   });
 
   it("takes the server's pick: the engines' majority over the paper's engine", () => {
@@ -120,7 +124,7 @@ describe("coconutStructures", () => {
       ],
       "decimer",
     );
-    expect(list.send).toEqual([{ segmentId: "s1", n: 1, smiles: "CCN" }]);
+    expect(core(list)).toEqual([{ segmentId: "s1", n: 1, smiles: "CCN" }]);
   });
 
   it("never sends a structure with R-groups: it is held, with its labels", () => {
@@ -144,7 +148,7 @@ describe("coconutStructures", () => {
       ],
       "decimer",
     );
-    expect(list.send).toEqual([
+    expect(core(list)).toEqual([
       { segmentId: "s1", n: 1, smiles: "CCO" },
       { segmentId: "s4", n: 4, smiles: "CCOC" },
     ]);
@@ -171,12 +175,92 @@ describe("coconutStructures", () => {
       ],
       "decimer",
     );
-    expect(list.send).toEqual([]);
+    expect(core(list)).toEqual([]);
     expect(list.held).toEqual([
       { segmentId: "s1", n: 1, rgroups: ["R1", "R2"] },
       { segmentId: "s2", n: 2, rgroups: ["*"] },
       { segmentId: "s3", n: 3, rgroups: ["*"] },
     ]);
+  });
+});
+
+describe("coconutStructures: the starting fields, as the side form starts them", () => {
+  it("names each structure as the paper does, else by its compound ID", () => {
+    const list = coconutStructures(
+      [
+        { ...segment("s1", { status: "accepted" }), compound_id: "1", compound_name: " Tolypocladene A " },
+        { ...segment("s2", { status: "accepted" }), compound_id: "2" },
+        segment("s3", { status: "accepted" }),
+      ],
+      "decimer",
+    );
+    expect(list.send.map((s) => s.name)).toEqual(["Tolypocladene A", "Compound 2", ""]);
+  });
+
+  it("a repeat sent for its group takes its own name, else the main card's", () => {
+    const named = (own: string | null) =>
+      coconutStructures(
+        [
+          { ...segment("main", null), compound_id: "1", compound_name: "wikstronutin" },
+          { ...segment("again", { status: "accepted" }), repeat_of: "main", compound_name: own },
+        ],
+        "decimer",
+      ).send[0]?.name;
+    expect(named(null)).toBe("wikstronutin");
+    expect(named("own name")).toBe("own name");
+  });
+
+  it("draws the structure that is sent (the accepted repeat's, under the main tag)", () => {
+    const list = coconutStructures(
+      [
+        segment("main", null),
+        { ...segment("again", { status: "accepted", smiles: "OCC" }), repeat_of: "main" },
+      ],
+      "decimer",
+    );
+    expect(list.send[0]?.segmentId).toBe("main");
+    expect(list.send[0]?.drawing).toMatch(/\/segments\/again\/depiction\?v=[0-9a-f]{8}$/);
+  });
+
+  it("a built structure says where it comes from: its scaffold's tag and row", () => {
+    const scaffold = segment("sc", { status: "accepted" }, [
+      prediction({ id: "pr", smiles: "[1*]c1ccccc1[2*]", rgroups: ["R1", "R2"] }),
+    ]);
+    const built = {
+      ...segment("b", { status: "accepted", smiles: "COc1ccccc1" }),
+      compound_id: "20a",
+      built_from: "sc",
+    };
+    const rgroups: RgroupList = {
+      available: true,
+      extractions: [
+        {
+          prediction_id: "pr",
+          segment_id: "sc",
+          status: "done",
+          labels: ["R1", "R2"],
+          rows: [
+            { compound: "20b", groups: { R1: "OH", R2: "H" } },
+            { compound: "20a", groups: { R1: "OMe", R2: "H" } },
+          ],
+          truncated: false,
+          error: null,
+          model: null,
+          model_version: null,
+          created_at: null,
+          updated_at: null,
+          finished_at: null,
+        },
+      ],
+    };
+    const send = coconutStructures([scaffold, built], "decimer", rgroups).send;
+    expect(send.map((s) => [s.n, s.name, s.structuralComments])).toEqual([
+      [2, "Compound 20a", "Built from [01]: R1 = OMe, R2 = H (row 20a)"],
+    ]);
+    // the readings not in yet: the scaffold still
+    expect(coconutStructures([scaffold, built], "decimer").send[0]?.structuralComments).toBe(
+      "Built from [01]",
+    )
   });
 });
 

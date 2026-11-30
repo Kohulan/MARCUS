@@ -153,11 +153,6 @@ function PaperFrame({ ws, paper }: { ws: WorkspaceState; paper: PaperDetail }) {
   };
 
   const inCoconut = useCoconutCount(paper.doi);
-  // Accepted structures that have one, numbered as their tags (all segments, before filters).
-  const toCoconut = useMemo(
-    () => coconutStructures(ws.segments, paper.engine),
-    [ws.segments, paper.engine],
-  );
   // The open form's starting organisms, fixed when it opens (a later change of the annotation
   // does not rewrite them); `waiting`: the annotation had not answered yet or was still running,
   // so its answer when it ends still starts them (the form takes them only if the curator has not
@@ -165,7 +160,6 @@ function PaperFrame({ ws, paper }: { ws: WorkspaceState; paper: PaperDetail }) {
   const [sending, setSending] = useState<(CoconutStart & { waiting: boolean }) | null>(null);
   // Repeats not linked on this read: a compound could be sent twice, so wait for the next one.
   const linking = paper.links_ready === false;
-  const sendCount = linking ? 0 : toCoconut.send.length;
   const annotation = useAnnotation(paper.id).data;
   useAutoRunRefresh(paper.id, ws.steps);
   // R-group rows: one list for the paper's scaffolds, polled while a reading is in flight
@@ -173,7 +167,14 @@ function PaperFrame({ ws, paper }: { ws: WorkspaceState; paper: PaperDetail }) {
     () => ws.segments.some((s) => hasScaffold(s, paper.engine)),
     [ws.segments, paper.engine],
   );
-  useRgroupList(paper.id, scaffolds);
+  const rgroupList = useRgroupList(paper.id, scaffolds).data;
+  // Accepted structures that have one, numbered as their tags (all segments, before filters),
+  // each with the side form's starting name and structural comment, and its drawing.
+  const toCoconut = useMemo(
+    () => coconutStructures(ws.segments, paper.engine, rgroupList),
+    [ws.segments, paper.engine, rgroupList],
+  );
+  const sendCount = linking ? 0 : toCoconut.send.length;
   if (sending?.waiting && annotation !== undefined && !annotationBusy(annotation)) {
     setSending({ ...coconutStart(annotation), waiting: false });
   }
