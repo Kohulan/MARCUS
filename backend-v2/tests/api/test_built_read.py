@@ -81,5 +81,5 @@ async def test_export_marks_built_records(app, async_db_session):
     for r in built:
         assert (r["source"], r["engine"], r["built_from"]) == ("enumerated", "enumerated", seg)
     header = next(csv.reader(io.StringIO(cs)))
-    assert header[-1] == "built_from"
+    assert "built_from" in header
     assert "MARCUS_BUILT_FROM" in sdf

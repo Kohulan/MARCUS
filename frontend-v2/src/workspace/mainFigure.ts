@@ -72,3 +72,14 @@ export function chosenMember(main: SegmentOut, repeats: SegmentOut[]): SegmentOu
   if (statusOf(main) === "accepted") return main;
   return repeats.find((r) => statusOf(r) === "accepted") ?? main;
 }
+
+/**
+ * The [nn] number of each listed segment: its fixed number (SegmentOut.number, curator test
+ * 2026-11-30), else, for a card the server has not numbered yet (a paper still being read, a
+ * pick a moment old), the next numbers after every fixed one (`all`: repeats count too), in the
+ * listed order.
+ */
+export function tagNumbers(listed: SegmentOut[], all: SegmentOut[]): Map<string, number> {
+  let top = all.reduce((m, s) => Math.max(m, s.number ?? 0), 0);
+  return new Map(listed.map((s) => [s.id, s.number ?? ++top]));
+}

@@ -5,7 +5,7 @@ import { hasDummyAtom, type HeldStructure } from "../coconut/held";
 import { builtRow, drawingUrl, structureStart } from "../coconut/start";
 import type { OrganismDraft, SubmitStructure } from "../coconut/types";
 import { hasDrawing, shownPrediction, shownStructure } from "./cardState";
-import { chosenMember, listedSegments, repeatsOf } from "./mainFigure";
+import { chosenMember, listedSegments, repeatsOf, tagNumbers } from "./mainFigure";
 import { extractionFor, UNLABELLED } from "./rgroups";
 
 /** The structures to send, and the accepted ones left out because they have R-groups. */
@@ -53,14 +53,15 @@ export function coconutStructures(
   // with an accepted member's structure (chosenMember), under the main card's tag.
   const groups = repeatsOf(segments);
   const listed = listedSegments(segments);
-  const nOf = new Map(listed.map((s, i) => [s.id, i + 1]));
+  const nOf = tagNumbers(listed, segments);
   const byId = new Map(segments.map((s) => [s.id, s]));
-  listed.forEach((main, i) => {
+  listed.forEach((main) => {
+    const n = nOf.get(main.id)!;
     const s = chosenMember(main, groups.get(main.id) ?? []);
     if (s.curation?.status !== "accepted" || !hasDrawing(s)) return;
     const { smiles, labels } = heldLabels(s, paperEngine);
     if (labels.length > 0) {
-      held.push({ segmentId: main.id, n: i + 1, rgroups: labels });
+      held.push({ segmentId: main.id, n, rgroups: labels });
       return;
     }
     if (!smiles) return;
@@ -74,7 +75,7 @@ export function coconutStructures(
     const name = start.name || structureStart(main, null, null).name;
     send.push({
       segmentId: main.id,
-      n: i + 1,
+      n,
       smiles,
       name,
       structuralComments: start.structuralComments,

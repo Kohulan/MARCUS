@@ -14,7 +14,9 @@ from tests.api.conftest import make_client, new_owner, seed_paper
 HEADER = [
     "segment_id", "page", "idx", "smiles", "status", "engine", "note", "edited", "source",
     "organism", "organism_part", "geo_location", "kingdom", "rgroups", "built_from",
+    "number", "compound_id", "compound_name", "inchikey", "doi", "page_number",
 ]  # fmt: skip
+ETHANOL = "LFQSCWFLJHTTHZ-UHFFFAOYSA-N"
 
 
 async def _curate(app, token, seg, body):
@@ -109,7 +111,7 @@ async def test_export_prefers_paper_engine_and_accepted_filter_skips_rejected(
     assert rows == [
         HEADER,
         [str(s0), "0", "0", "CCO", "accepted", "decimer", "", "false", "predicted",
-         "", "", "", "", "", ""],
+         "", "", "", "", "", "", "1", "", "", ETHANOL, "", "1"],
     ]  # fmt: skip
 
 
@@ -139,8 +141,9 @@ async def test_export_falls_back_to_any_engine_and_uses_curated_molfile(app, asy
     assert [(row[0], row[8]) for row in rows] == [(str(s0), "predicted"), (str(s1), "curated")]
 
 
-async def test_export_leaves_out_segments_without_a_valid_structure(app, async_db_session):
-    """s0 has no predictions at all; s1 has only invalid ones: neither is exported."""
+async def test_export_lists_segments_without_a_valid_structure_but_sdf(app, async_db_session):
+    """s0 has no predictions at all; s1 has only invalid ones: JSON and CSV list them with no
+    structure, SDF leaves them out."""
     db = async_db_session
     alice, token = await new_owner(db)
     seeded = await seed_paper(db, alice, ocsr=False)
@@ -153,10 +156,16 @@ async def test_export_leaves_out_segments_without_a_valid_structure(app, async_d
 
     await db.run_sync(add)
     await db.commit()
+    # JSON and CSV list them (source "none", no SMILES: "all" holds every structure the review
+    # lists, curator test 2026-11-30); SDF holds molecules only
     r = await _export(app, token, seeded.paper_id, "json")
-    assert r.status_code == 200 and json.loads(r.content)["segments"] == []
+    segs = json.loads(r.content)["segments"]
+    assert [(s["segment_id"], s["smiles"], s["source"], s["inchikey"]) for s in segs] == [
+        (str(s0), None, "none", None), (str(s1), None, "none", None),
+    ]  # fmt: skip
     r = await _export(app, token, seeded.paper_id, "csv")
-    assert list(csv.reader(io.StringIO(r.text))) == [HEADER]
+    rows = list(csv.reader(io.StringIO(r.text)))
+    assert [(row[0], row[3], row[8]) for row in rows[1:]] == [(str(s0), "", "none"), (str(s1), "", "none")]
     r = await _export(app, token, seeded.paper_id, "sdf", "all")
     assert r.status_code == 200
     assert list(Chem.ForwardSDMolSupplier(io.BytesIO(r.content))) == []
@@ -405,8 +414,8 @@ async def test_scaffold_is_exported_flagged_not_as_a_finished_compound(app, asyn
     assert flags == {str(s0): ["R1", "*"], str(s1): []}
 
     rows = list(csv.reader(io.StringIO((await _export(app, token, seeded.paper_id, "csv")).text)))
-    assert rows[0][-2] == "rgroups"
-    assert {r[0]: r[-2] for r in rows[1:]} == {str(s0): "R1; *", str(s1): ""}
+    col = rows[0].index("rgroups")
+    assert {r[0]: r[col] for r in rows[1:]} == {str(s0): "R1; *", str(s1): ""}
 
     r = await _export(app, token, seeded.paper_id, "sdf", "all")
     by_seg = {m.GetProp("segment_id"): m for m in Chem.ForwardSDMolSupplier(io.BytesIO(r.content))}
@@ -454,7 +463,8 @@ async def test_exports_name_the_labels_the_page_text_names(app, async_db_session
     body = json.loads((await _export(app, token, seeded.paper_id, "json")).content)
     assert {s["segment_id"]: s["rgroups"] for s in body["segments"]}[str(s0)] == ["R1", "R2"]
     rows = list(csv.reader(io.StringIO((await _export(app, token, seeded.paper_id, "csv")).text)))
-    assert {r[0]: r[-2] for r in rows[1:]}[str(s0)] == "R1; R2"
+    col = rows[0].index("rgroups")
+    assert {r[0]: r[col] for r in rows[1:]}[str(s0)] == "R1; R2"
     r = await _export(app, token, seeded.paper_id, "sdf", "all")
     by_seg = {m.GetProp("segment_id"): m for m in Chem.ForwardSDMolSupplier(io.BytesIO(r.content))}
     assert by_seg[str(s0)].GetProp("MARCUS_RGROUPS") == "R1; R2"
@@ -521,3 +531,48 @@ async def test_export_gives_an_engine_molfile_chiral_flag_1(app, async_db_sessio
     assert out.splitlines()[3][12:15] == "  1"
     r = await _export(app, token, seeded.paper_id, "sdf", "all")
     assert _sdf_flags(r.content) == ["  1"]
+
+
+async def test_exports_name_each_structure_as_its_card_does(app, async_db_session):
+    """Curator test 2026-11-30: the exports had the segment UUID only. Each record now has the
+    card's fixed number, the compound ID its drawing prints, the text's name, the paper's DOI,
+    the InChIKey and the 1-based page; the SDF title is the name."""
+    from sqlalchemy import update
+
+    from marcus.core import storage
+    from marcus.core.models import Paper
+    from tests.api.test_compound_ids import document, id_box
+
+    db = async_db_session
+    alice, token = await new_owner(db)
+    seeded = await seed_paper(db, alice)  # both segments "CCO"
+    s0, s1 = seeded.segment_ids
+    await db.execute(update(Paper).where(Paper.id == seeded.paper_id).values(doi="10.1/x"))
+    await db.commit()
+    doc = document([
+        id_box("3", 20, 70, 1),  # under the second crop
+        {"text": "Salsubstolin C (3) was obtained as a white powder.", "prov": []},
+    ])  # fmt: skip
+    storage.text_path(seeded.paper_id).write_text(json.dumps(doc))
+
+    body = json.loads((await _export(app, token, seeded.paper_id, "json")).content)
+    got = {
+        s["segment_id"]: (s["number"], s["compound_id"], s["compound_name"], s["inchikey"], s["page_number"])
+        for s in body["segments"]
+    }
+    assert got == {
+        str(s0): (1, None, None, ETHANOL, 1),
+        str(s1): (2, "3", "Salsubstolin C", ETHANOL, 1),
+    }
+    rows = list(csv.DictReader(io.StringIO((await _export(app, token, seeded.paper_id, "csv")).text)))
+    assert [(r["number"], r["compound_id"], r["compound_name"], r["doi"]) for r in rows] == [
+        ("1", "", "", "10.1/x"), ("2", "3", "Salsubstolin C", "10.1/x"),
+    ]  # fmt: skip
+    r = await _export(app, token, seeded.paper_id, "sdf", "all")
+    mols = {m.GetProp("segment_id"): m for m in Chem.ForwardSDMolSupplier(io.BytesIO(r.content))}
+    assert mols[str(s1)].GetProp("_Name") == "Salsubstolin C"
+    assert mols[str(s1)].GetProp("MARCUS_COMPOUND_ID") == "3"
+    assert mols[str(s1)].GetProp("MARCUS_DOI") == "10.1/x"
+    assert mols[str(s1)].GetProp("MARCUS_INCHIKEY") == ETHANOL
+    assert mols[str(s0)].GetProp("_Name") == "[01]"
+    assert mols[str(s0)].GetIntProp("page_number") == 1

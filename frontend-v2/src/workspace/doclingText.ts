@@ -21,7 +21,38 @@ export function textAskable(steps: StepOut[], known: boolean, paperStatus: strin
   return docling.status !== "failed" && !isStepActive(docling.status);
 }
 
-export type TextBlock = { kind: "heading" | "paragraph"; text: string };
+/**
+ * `removed`: the indices of the original text (what the server's annotation positions count
+ * in) that the shown `text` leaves out (joinAccents), ascending; [] for none.
+ */
+export type TextBlock = { kind: "heading" | "paragraph"; text: string; removed: number[] };
+
+// Docling writes a letter with an accent as the letter, its combining mark and a space, inside
+// the word ("Lu\u0308 ersen" for Lüersen, "fu\u0308 r" for für; curator test 2026-11-30). The
+// space before a lowercase letter goes (the word goes on); one before anything else stays
+// ("ν̃ 3320", a wavenumber).
+const ACCENT_SPACE = /\p{L}\p{M}+ (?=\p{Ll})/gu;
+
+/** The text without Docling's spaces inside accented words, and where they were. */
+export function joinAccents(text: string): { text: string; removed: number[] } {
+  const removed: number[] = [];
+  for (const m of text.matchAll(ACCENT_SPACE)) removed.push(m.index + m[0].length - 1);
+  if (removed.length === 0) return { text, removed };
+  let out = "";
+  let from = 0;
+  for (const at of removed) {
+    out += text.slice(from, at);
+    from = at + 1;
+  }
+  return { text: out + text.slice(from), removed };
+}
+
+/** An offset into the original text, moved to the shown text (`removed`: joinAccents). */
+export function shownOffset(removed: readonly number[], offset: number): number {
+  let before = 0;
+  while (before < removed.length && removed[before]! < offset) before++;
+  return offset - before;
+}
 
 type Ref = { $ref: string };
 
@@ -30,7 +61,7 @@ const REF = /^#\/(texts|groups)\/(\d+)$/;
 
 function block(item: { text: string; label: string } | undefined): TextBlock | null {
   if (!item || typeof item.text !== "string" || item.text.trim() === "") return null;
-  return { kind: HEADINGS.has(item.label) ? "heading" : "paragraph", text: item.text };
+  return { kind: HEADINGS.has(item.label) ? "heading" : "paragraph", ...joinAccents(item.text) };
 }
 
 /**

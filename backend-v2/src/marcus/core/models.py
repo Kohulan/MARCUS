@@ -440,6 +440,22 @@ class BuiltSegment(Base):
     created_at: Mapped[datetime] = mapped_column(TZ, server_default=NOW)
 
 
+class SegmentNumber(Base):
+    """A structure's fixed [nn] number in its paper (curator test 2026-11-30, owner: fixed
+    numbers): given once, in the review's order (marcus.core.numbers), never changed, so a
+    Build or a new pick never moves another card's number. A table of its own, not a segments
+    column: the migration tests of older revisions insert segments through the ORM."""
+
+    __tablename__ = "segment_numbers"
+    __table_args__ = (UniqueConstraint("paper_id", "number", name="uq_segment_numbers_paper_number"),)
+
+    segment_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("segments.id", ondelete="CASCADE"), primary_key=True
+    )
+    paper_id: Mapped[uuid.UUID] = _fk("papers.id")
+    number: Mapped[int] = mapped_column(Integer)
+
+
 class ScaffoldBuild(Base):
     """A scaffold's last build (Markush Phase 3): the rows that could not be built, with the
     reason ([{compound, reason}]); the built ones are BuiltSegment rows."""

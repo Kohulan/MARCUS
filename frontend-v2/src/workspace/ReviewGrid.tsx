@@ -95,8 +95,15 @@ export default function ReviewGrid({
       return next.size === prev.size ? prev : next; // a card coming back is not re-selected
     });
   }, [shown]);
+  // A bulk decision is for the structures still to decide: decided ones in the selection
+  // (Select all shown under All) are left as they are (curator test 2026-11-30: "Accept 64"
+  // would have turned 2 rejected structures into accepted ones). Only decided ones selected:
+  // the curator means to change them.
+  const open = chosen.filter((r) => r.state !== "accepted" && r.state !== "rejected");
+  const targets = open.length > 0 ? open : chosen;
+  const kept = chosen.length - targets.length;
   // Accept only what has a structure to accept (a curated one or a valid prediction).
-  const acceptable = chosen.filter((r) => {
+  const acceptable = targets.filter((r) => {
     const segment = byId.get(r.segmentId);
     return segment !== undefined && hasDrawing(segment);
   });
@@ -175,7 +182,7 @@ export default function ReviewGrid({
   };
 
   const decideAll = async (status: "accepted" | "rejected") => {
-    const items = (status === "accepted" ? acceptable : chosen).map((r) => ({
+    const items = (status === "accepted" ? acceptable : targets).map((r) => ({
       segment_id: r.segmentId,
       status,
     }));
@@ -275,6 +282,8 @@ export default function ReviewGrid({
         <BulkBar
           count={chosen.length}
           acceptCount={acceptable.length}
+          rejectCount={targets.length}
+          kept={kept}
           notRead={notRead.length}
           engineLabel={engineName(readEngine)}
           busy={busy}

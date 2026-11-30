@@ -3,8 +3,12 @@ import "./grid.css";
 
 type BulkBarProps = {
   count: number;
-  /** Selected cards with a structure to accept. */
+  /** Selected cards with a structure to accept (of those still to decide, if any). */
   acceptCount: number;
+  /** Selected cards a Reject would decide (those still to decide, if any). */
+  rejectCount: number;
+  /** Selected cards already decided, left as they are. */
+  kept: number;
   /** Selected cards that are "Not read yet", and the engine that would read them. */
   notRead: number;
   engineLabel: string;
@@ -19,6 +23,8 @@ type BulkBarProps = {
 export default function BulkBar({
   count,
   acceptCount,
+  rejectCount,
+  kept,
   notRead,
   engineLabel,
   busy,
@@ -33,7 +39,7 @@ export default function BulkBar({
         {`Accept ${acceptCount}`}
       </GlassButton>
       <GlassButton tint="clear" disabled={busy} onClick={onReject}>
-        {`Reject ${count}`}
+        {`Reject ${rejectCount}`}
       </GlassButton>
       {notRead > 0 && (
         <GlassButton tint="clear" disabled={busy} onClick={onRead}>
@@ -43,6 +49,7 @@ export default function BulkBar({
       <GlassButton tint="clear" onClick={onClear}>
         Clear
       </GlassButton>
+      {kept > 0 && <p className="rg-bulk__kept">{`${kept} already decided: left as they are`}</p>}
     </div>
   );
 }

@@ -179,7 +179,12 @@ function StructureCard({
   const shown = shownStructure(segment, paperEngine);
   const { smiles, edited, rgroups } = shown;
   const meta = metaText(shown);
-  const agree = agreeText(segment);
+  // The engines' agreement is about their readings: a structure the curator drew is not
+  // theirs, so it has no badge; "Check this drawing" asks for a check a decision or an edit
+  // has made (curator test 2026-11-30: both stayed on an edited, accepted card).
+  const agree = edited ? null : agreeText(segment);
+  const decided = state === "accepted" || state === "rejected";
+  const flagged = Boolean(segment.check_drawing) && !edited && !decided;
   const scaffold = scaffoldPrediction(shown);
   const note = curation?.note?.split(/\r?\n/, 1)[0]?.trim() ?? "";
   const rejected = state === "rejected";
@@ -221,7 +226,7 @@ function StructureCard({
         where,
         STATE_WORD[state],
         rgroups.length > 0 && rgroupTag(rgroups),
-        segment.check_drawing && CHECK_DRAWING,
+        flagged && CHECK_DRAWING,
       ]
         .filter(Boolean)
         .join(", ")}
@@ -312,7 +317,7 @@ function StructureCard({
             )}
           </p>
         )}
-        {segment.check_drawing && (
+        {flagged && (
           <p className="card__flag">
             <span>{CHECK_DRAWING}</span>
             {onEdit && (

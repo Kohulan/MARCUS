@@ -9,6 +9,7 @@ import {
   mainFirst,
   repeatPages,
   repeatsOf,
+  tagNumbers,
 } from "./mainFigure";
 
 const seg = (id: string, page: number, idx: number, repeat_of: string | null = null) =>
@@ -63,5 +64,20 @@ describe("mainFigure", () => {
     expect(chosenMember(decided("m", "accepted"), [r2]).id).toBe("m");
     expect(chosenMember(main, [r1]).id).toBe("m");
     expect(repeatsOf([main, r1, r2]).get("m")?.map((s) => s.id)).toEqual(["r1", "r2"]);
+  });
+});
+
+describe("tagNumbers (fixed numbers, curator test 2026-11-30)", () => {
+  const s = (id: string, number?: number | null) => ({ id, number }) as unknown as SegmentOut;
+
+  it("takes each card's fixed number; a card the server has not numbered comes after all of them", () => {
+    const listed = [s("a", 1), s("new"), s("b", 3), s("built", 5)];
+    const all = [...listed, s("repeat", 6)];
+    expect([...tagNumbers(listed, all)]).toEqual([["a", 1], ["new", 7], ["b", 3], ["built", 5]]);
+  });
+
+  it("numbers by place while the paper has no fixed numbers yet", () => {
+    const listed = [s("a"), s("b"), s("c")];
+    expect([...tagNumbers(listed, listed).values()]).toEqual([1, 2, 3]);
   });
 });

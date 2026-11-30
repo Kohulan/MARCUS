@@ -181,6 +181,11 @@ export interface SegmentOut {
   /** The name the paper's text gives that compound ("salsubstolin A (12)"); null without. */
   compound_name?: string | null;
   /**
+   * The fixed [nn] number (backend marcus.core.numbers): given once the pages are read, never
+   * changed by a Build or a pick; null before (tagNumbers numbers such cards by their place).
+   */
+  number?: number | null;
+  /**
    * Pages (0-based) of structures with the same compound ID but another structure, not linked
    * (the main-figure one, or its look-alikes): the card asks to check. [] or absent: none.
    */

@@ -40,6 +40,7 @@ import RgroupRows from "./RgroupRows";
 import { boxStyle } from "./pageBox";
 import { resultWord, rgroupNotice } from "./rgroups";
 import StructureActions from "./StructureActions";
+import { compoundText } from "./StructureCard";
 import { useDefinitionPages } from "./useDefinitionPages";
 import { useReviewKeys } from "./useReviewKeys";
 import type { ReviewRow } from "./useReviewRows";
@@ -327,6 +328,10 @@ export default function FocusMode({ ws, rows, segment, onClose }: FocusModeProps
           </div>
 
           <div className="fm-facts">
+            {/* the compound as its grid card names it (curator test 2026-11-30) */}
+            {segment.compound_id && (
+              <p className="fm-compound">{compoundText(segment.compound_id, segment.compound_name)}</p>
+            )}
             {smiles !== null && <Smiles value={smiles} struck={rejected} />}
             {meta !== null && <p className="fm-meta">{meta}</p>}
             {rgroups.length > 0 && (

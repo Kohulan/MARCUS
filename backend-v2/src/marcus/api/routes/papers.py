@@ -39,6 +39,8 @@ from marcus.api.limits import enforce_active_limits
 from marcus.api.read import (
     IMAGE_HEADERS,
     built_of,
+    compound_labels,
+    fixed_numbers,
     inherited_of,
     list_count_fix,
     load_segments,
@@ -471,10 +473,13 @@ async def export_paper(
     )
     stale = stale_members(inherited, repeats)
     built_from = {sid: b.scaffold_segment_id for sid, b in (await built_of(db, paper.id)).items()}
+    compound_ids, names = await compound_labels(db, paper, segments)
+    numbers = await fixed_numbers(db, paper.id, segments, built_from, repeats)
+    labels = export.Labels(numbers, compound_ids, names)
     # RDKit (molfile -> SMILES, SDF) holds the GIL: the whole build runs in the chem process
     content = await CHEM.run(
         export.build, format, paper, segments, curations, predictions, status, annotation, rows,
-        repeats, main_page, stale, built_from,
+        repeats, main_page, stale, built_from, labels,
     )  # fmt: skip
     return Response(
         content=content,
