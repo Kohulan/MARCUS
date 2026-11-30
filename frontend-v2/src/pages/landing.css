@@ -511,8 +511,9 @@
     padding: var(--s-200) var(--s-200) var(--s-300);
   }
 
+  /* even padding, and the sample pill below the panel's corner marks (it sat on their row) */
   .act {
-    padding: var(--s-300) var(--s-200) var(--s-500);
+    padding: var(--s-600) var(--s-200) var(--s-500);
   }
 }
 

@@ -317,6 +317,10 @@ function Result({
         </section>
 
         <section className="ir-cell ir-cell--actions glassbed" aria-label="Actions">
+          {/* as the other cells: a caption, so the pills start where their content starts */}
+          <p className="ir-cap mono-label" aria-hidden="true">
+            Actions
+          </p>
           <StructureActions
             name={job.display_name}
             n={1}

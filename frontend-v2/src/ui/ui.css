@@ -362,6 +362,7 @@
 .site-footer__line {
   display: flex;
   flex-wrap: wrap;
+  align-items: center; /* the 24 px links and the plain text on one line, not 3 px apart */
   justify-content: space-between;
   gap: 4px 12px;
 }

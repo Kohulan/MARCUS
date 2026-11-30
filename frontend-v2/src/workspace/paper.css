@@ -28,6 +28,14 @@
     minmax(320px, 1.1fr) minmax(280px, 1fr) minmax(330px, 400px) minmax(380px, 440px);
 }
 
+/* Below 1280 px the structure list keeps its compact cards at 330 px and leaves the text
+   column room to read (it had 289 px at 1024). */
+@media (max-width: 1279px) {
+  .pv {
+    grid-template-columns: minmax(280px, 1.1fr) minmax(280px, 1fr) minmax(330px, 340px);
+  }
+}
+
 @media (max-width: 1599px) {
   .pv--side {
     grid-template-columns: minmax(300px, 1.1fr) minmax(280px, 1fr) minmax(330px, 400px);
@@ -426,7 +434,7 @@
   min-height: 0;
   overflow-y: auto;
   scrollbar-width: thin;
-  padding: 18px 28px 48px;
+  padding: 18px 16px 48px; /* the caption's and the annotation's left edge */
 }
 
 .pv-text:focus-visible {
@@ -486,6 +494,7 @@
 /* Annotation ----------------------------------------------------------------- */
 
 .pv-ann {
+  container-type: inline-size; /* its rows stack in a narrow column */
   flex: none;
   max-height: 45%;
   overflow-y: auto;
@@ -569,6 +578,11 @@
   color: var(--on-charcoal);
 }
 
+.pv .pv-ann__head > :first-child {
+  flex: none;
+  white-space: nowrap;
+}
+
 .pv-ann__model {
   min-width: 0;
   overflow: hidden;
@@ -587,6 +601,18 @@
   gap: 4px 12px;
   padding: 7px 10px;
   border-top: 1px solid var(--hair);
+}
+
+/* A narrow text column (1024 px wide windows): the field's name over its values, never
+   clipped by them. */
+@container (max-width: 400px) {
+  .pv-ann__row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .pv-ann__key {
+    padding-top: 0;
+  }
 }
 
 .pv-ann__row:first-child {

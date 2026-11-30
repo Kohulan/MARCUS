@@ -244,6 +244,9 @@ def name_before(text: str, lo: int, p: int) -> str | None:
     last, used = _clean(tokens[0]), 1
     while not _balanced(last) and used < len(tokens):
         last, used = _clean(tokens[used]) + last, used + 1
+    # broken after a hyphen at a line end ("4′,7-dihydroxy-3′,5′- diprenylisoflavone")
+    while used < len(tokens) and tokens[used].endswith("-") and _wordlike(_clean(tokens[used])):
+        last, used = _clean(tokens[used]) + last, used + 1
     words = [last]
     if _SUFFIX.fullmatch(words[0]):  # "salsubstolin A": the suffix needs its word
         if used == len(tokens) or not _wordlike(head := _clean(tokens[used])):
@@ -275,7 +278,17 @@ def names(doc: dict) -> dict[str, str]:
         p, lo_here, lo = m.start(), lo, m.end()
         if name := name_before(text, lo_here, p):
             found[m.group(1)][name] += 1
-    return {cid: counts.most_common(1)[0][0] for cid, counts in found.items()}
+    return {cid: _most_written(counts) for cid, counts in found.items()}
+
+
+def _most_written(counts: Counter) -> str:
+    """The name written most often; spellings that differ only in hyphens count as one, written
+    with the most hyphens (Docling drops a hyphen, "8prenyldaidzein", never adds one)."""
+    groups: dict[str, list[str]] = defaultdict(list)
+    for name in counts:
+        groups[name.replace("-", "").lower()].append(name)
+    best = max(groups.values(), key=lambda g: sum(counts[n] for n in g))
+    return max(best, key=lambda n: (n.count("-"), counts[n]))
 
 
 def figure_labels(doc: dict) -> tuple[dict[int, list[Box]], dict[str, str]]:

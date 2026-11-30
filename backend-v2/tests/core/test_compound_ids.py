@@ -182,6 +182,11 @@ def test_a_page_without_crops():
         # a name broken over a line: its pieces until the brackets balance
         ("gave N-(2-oxo-1,2- dihydropyridin-3-yl)acetamide (9)", {"9": "N-(2-oxo-1,2-dihydropyridin-3-yl)acetamide"}),
         ("as a dihydropyridin-3-yl)acetamide (10)", {}),  # never balanced: no name
+        # broken after a hyphen at a line end (live, 2026-11-30)
+        ("metabolites 4′,7-dihydroxy-3′,5′- diprenylisoflavone (26)", {"26": "4′,7-dihydroxy-3′,5′-diprenylisoflavone"}),
+        # Docling dropped a hyphen in one mention: the spelling with it is the name
+        ("inhibitor, 8prenyldaidzein (28) and 8-prenyldaidzein (28)", {"28": "8-prenyldaidzein"}),
+        ("8prenyldaidzein (28), 8prenyldaidzein (28), 8-prenyldaidzein (28)", {"28": "8-prenyldaidzein"}),
         # not names
         ("compound (2)", {}),
         ("alpha  (2)", {}),  # two spaces: no name

@@ -32,6 +32,19 @@ type Props = {
  * could not be read), the live note,
  * then one hatched line per failed page with its reason and a retry.
  */
+/** The paper's state (Done, Reading…, Failed, Choose), at the end of the counts row. */
+export function PaperState({ paper }: { paper: PaperDetail }) {
+  return (
+    <span className="ws-state">
+      <ItemState
+        status={paper.status}
+        notRead={paper.ocsr_mode === "off"}
+        choose={paper.ocsr_mode === "ask"}
+      />
+    </span>
+  );
+}
+
 export default function StatusBar({ paper, steps, live }: Props) {
   const client = useQueryClient();
   const toast = useToast();
@@ -104,14 +117,11 @@ export default function StatusBar({ paper, steps, live }: Props) {
 
   return (
     <section className="ws-status" aria-label="Status">
+      {/* The paper's state sits in the counts row (PaperState); this line only when it has
+          something to say: a problem, the reading progress, paused live updates (layout
+          review 2026-11-30: a band holding only "Done" pushed the cards down). */}
+      {(checkFailure !== null || shown !== null || live.mode === "polling") && (
       <div className="ws-status__line">
-        <span className="ws-status__cell">
-          <ItemState
-            status={paper.status}
-            notRead={paper.ocsr_mode === "off"}
-            choose={paper.ocsr_mode === "ask"}
-          />
-        </span>
         {checkFailure !== null && (
           <p className="ws-status__cell ws-status__problem hatch">
             {`This PDF could not be read: ${checkFailure}`}
@@ -133,6 +143,7 @@ export default function StatusBar({ paper, steps, live }: Props) {
           </span>
         )}
       </div>
+      )}
       {/* Always in the page, so a page that fails while the paper is open is announced. */}
       <div role="status" aria-live="polite" aria-atomic="false" aria-label="Failed pages">
         {failedPages.length > 0 && (

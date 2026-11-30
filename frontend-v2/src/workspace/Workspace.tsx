@@ -33,7 +33,7 @@ import ReviewGrid from "./ReviewGrid";
 import { SegmentEditor } from "./SegmentEditor";
 import { coconutStructures, submissionTitle } from "./coconutList";
 import { CARD_OPEN_HINT, filterCounts, hasScaffold, segmentCard } from "./cardState";
-import StatusBar from "./StatusBar";
+import StatusBar, { PaperState } from "./StatusBar";
 import { useAnnotation, useAutoRunRefresh } from "./useAnnotation";
 import { useCardActions } from "./useCardActions";
 import { useReviewRows, type ReviewRow } from "./useReviewRows";
@@ -245,6 +245,7 @@ function PaperFrame({ ws, paper }: { ws: WorkspaceState; paper: PaperDetail }) {
           <li className="ws-counts__rejected">{`${counts.rejected} rejected`}</li>
           {counts.failed > 0 && <li className="ws-counts__failed">{`${counts.failed} failed`}</li>}
         </ul>
+        <PaperState paper={paper} />
       </div>
       {/* Every structure card points here (aria-describedby): Enter opens it. */}
       <span id={CARD_OPEN_HINT} className="visually-hidden">

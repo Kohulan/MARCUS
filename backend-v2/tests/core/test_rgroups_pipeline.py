@@ -211,6 +211,7 @@ def test_a_failed_run_keeps_earlier_rows_and_says_why(db_session):
         result(ms=-1),
         result(labels=["R1", "X"], rows=[]),  # other labels than were asked for
         result(labels=["R2", "R1"], rows=[]),  # not in the asked order
+        result(labels=["R1", "R2", "word"], rows=[], caption_labels=["word"]),  # no R label
     ],
 )
 def test_a_malformed_result_is_refused_before_anything_changes(db_session, bad):
@@ -224,6 +225,22 @@ def test_a_malformed_result_is_refused_before_anything_changes(db_session, bad):
         complete_step(s, step.id, bad)
     s.rollback()
     assert row_of(s, scaffold).status == "queued"
+
+
+def test_labels_only_the_captions_name_are_kept(db_session):
+    """Curator test 2026-11-30: a caption ("22c (R1 = OCH3, R² = H)") names a label the engines
+    misread; the worker says so (`caption_labels`) and the result is stored, not refused."""
+    s = db_session
+    _, scaffold, _ = done_paper(s)
+    step = request_rgroups(s, scaffold.id)
+    s.commit()
+    run(s, step)
+    s.commit()
+    rows = [{"compound": "22c", "groups": {"R1": "OCH3", "R2": "H", "R3": "OH"}}]
+    complete_step(s, step.id, result(labels=["R1", "R2", "R3"], rows=rows, caption_labels=["R3"]))
+    s.commit()
+    row = row_of(s, scaffold)
+    assert row.status == "done" and row.labels == ["R1", "R2", "R3"] and row.rows == rows
 
 
 def test_an_rgroups_step_never_keeps_a_paper_busy(db_session):
