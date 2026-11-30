@@ -37,6 +37,7 @@ import {
 import KeyHelp from "./KeyHelp";
 import { builtFromText } from "./built";
 import RgroupRows from "./RgroupRows";
+import SideForm from "./SideForm";
 import { boxStyle } from "./pageBox";
 import { resultWord, rgroupNotice } from "./rgroups";
 import StructureActions from "./StructureActions";
@@ -53,7 +54,8 @@ const ADVANCE_MS = 250;
 type Decision = "accepted" | "rejected"; // Undo (U) saves "unchecked" on its own
 
 /** A blank note is no note. */
-const noteOf = (text: string): string | null => (text.trim() === "" ? null : text);
+const noteOf = (text: string): string | null =>
+  text.trim() === "" ? null : text;
 
 export type FocusModeProps = {
   ws: Workspace;
@@ -68,7 +70,12 @@ export type FocusModeProps = {
  * predictions, a note and the decision, all from the keyboard (useReviewKeys). A or R
  * lands the stamp, then moves on to the next structure still to check.
  */
-export default function FocusMode({ ws, rows, segment, onClose }: FocusModeProps) {
+export default function FocusMode({
+  ws,
+  rows,
+  segment,
+  onClose,
+}: FocusModeProps) {
   const paper = ws.paper!;
   const { setSelection } = ws;
   const { save } = useSaveCuration(paper.id);
@@ -76,12 +83,21 @@ export default function FocusMode({ ws, rows, segment, onClose }: FocusModeProps
   const reduce = usePrefersReducedMotion();
   const root = useRef<HTMLElement>(null);
   const [help, setHelp] = useState(false);
+  // The COCONUT side form of the structure shown (curator test 2026-11-30): Accept opens it,
+  // as in the Paper view; it takes the page's place while open, and closes on a move.
+  const [formFor, setFormFor] = useState<string | null>(null);
+  // opened by Accept: closing it moves on, as an accept without the form does
+  const fromAccept = useRef(false);
   const [draft, setDraft] = useState<{ id: string; text: string } | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const rowsRef = useRef(rows);
   rowsRef.current = rows;
 
   const id = segment.id;
+  const formOpen = formFor === id;
+  useEffect(() => {
+    setFormFor((f) => (f === id ? f : null));
+  }, [id]);
   const index = rows.findIndex((r) => r.segmentId === id);
   const row = rows[index];
   const tag = structureTag(row?.n ?? index + 1);
@@ -91,7 +107,9 @@ export default function FocusMode({ ws, rows, segment, onClose }: FocusModeProps
   // key per decision); a failed save takes it back. Leaving the structure ends it, so back on
   // a decided one the stamp is shown, not landed again. (Not cleared when the save answers:
   // that would cut the landing short while it still plays.)
-  const [landing, setLanding] = useState<{ id: string; n: number } | null>(null);
+  const [landing, setLanding] = useState<{ id: string; n: number } | null>(
+    null,
+  );
   const seq = useRef(0);
   const mine = landing !== null && landing.id === id ? landing : null;
   useEffect(() => {
@@ -133,7 +151,8 @@ export default function FocusMode({ ws, rows, segment, onClose }: FocusModeProps
    */
   const holdFocus = () => {
     const el = root.current;
-    if (el && !el.contains(document.activeElement)) el.focus({ preventScroll: true });
+    if (el && !el.contains(document.activeElement))
+      el.focus({ preventScroll: true });
   };
 
   const step = (by: -1 | 1) => {
@@ -173,8 +192,25 @@ export default function FocusMode({ ws, rows, segment, onClose }: FocusModeProps
       },
     );
     clearTimer();
+    if (status === "accepted") {
+      // the COCONUT form opens; the move on waits until it closes
+      fromAccept.current = true;
+      setFormFor(id);
+      return;
+    }
     if (reduce) advance(id);
     else timer.current = setTimeout(() => advance(id), ADVANCE_MS);
+  };
+
+  const closeForm = () => {
+    setFormFor(null);
+    root.current?.focus({ preventScroll: true });
+    if (fromAccept.current) advance(id);
+    fromAccept.current = false;
+  };
+  const openForm = () => {
+    fromAccept.current = false;
+    setFormFor(id);
   };
 
   /** Back to To check (curator test 2026-11-30): no stamp, no move on. */
@@ -192,7 +228,9 @@ export default function FocusMode({ ws, rows, segment, onClose }: FocusModeProps
 
   /** Drops this segment's draft once it is saved, unless it was typed on meanwhile. */
   const dropDraft = (segmentId: string, saved: string) =>
-    setDraft((d) => (d !== null && d.id === segmentId && d.text === saved ? null : d));
+    setDraft((d) =>
+      d !== null && d.id === segmentId && d.text === saved ? null : d,
+    );
 
   const saveNote = () => {
     const next = noteOf(text);
@@ -235,7 +273,7 @@ export default function FocusMode({ ws, rows, segment, onClose }: FocusModeProps
     compare: openCompare,
     prev: () => step(-1),
     next: () => step(1),
-    close: () => onClose(id),
+    close: () => (formOpen ? closeForm() : onClose(id)), // Esc: the form first
     help: () => setHelp(true),
     undo,
   });
@@ -255,7 +293,11 @@ export default function FocusMode({ ws, rows, segment, onClose }: FocusModeProps
   const curation = segment.curation;
   const rejected = state === "rejected";
   // The text is asked for only for a structure with R-groups (it can be large).
-  const definitions = useDefinitionPages(paper.id, paper.status, rgroups.length > 0);
+  const definitions = useDefinitionPages(
+    paper.id,
+    paper.status,
+    rgroups.length > 0,
+  );
 
   return (
     <section
@@ -336,7 +378,11 @@ export default function FocusMode({ ws, rows, segment, onClose }: FocusModeProps
               )}
             </div>
             <figure className="fm-crop">
-              <Structure src={api.segmentImageUrl(id)} alt={`Crop ${tag}`} crossed={rejected} />
+              <Structure
+                src={api.segmentImageUrl(id)}
+                alt={`Crop ${tag}`}
+                crossed={rejected}
+              />
               <figcaption className="fm-crop__cap">Crop</figcaption>
             </figure>
           </div>
@@ -344,7 +390,9 @@ export default function FocusMode({ ws, rows, segment, onClose }: FocusModeProps
           <div className="fm-facts">
             {/* the compound as its grid card names it (curator test 2026-11-30) */}
             {segment.compound_id && (
-              <p className="fm-compound">{compoundText(segment.compound_id, segment.compound_name)}</p>
+              <p className="fm-compound">
+                {compoundText(segment.compound_id, segment.compound_name)}
+              </p>
             )}
             {smiles !== null && <Smiles value={smiles} struck={rejected} />}
             {meta !== null && <p className="fm-meta">{meta}</p>}
@@ -353,7 +401,9 @@ export default function FocusMode({ ws, rows, segment, onClose }: FocusModeProps
                 {rgroupNotice(rgroups, definitions?.has(segment.page) ?? false)}
               </p>
             )}
-            {state === "failed" && row?.reason && <p className="fm-reason">{sentence(row.reason)}</p>}
+            {state === "failed" && row?.reason && (
+              <p className="fm-reason">{sentence(row.reason)}</p>
+            )}
           </div>
 
           {/* The decision row right under the structure, above the fold. */}
@@ -368,6 +418,16 @@ export default function FocusMode({ ws, rows, segment, onClose }: FocusModeProps
             <GlassButton tint="clear" onClick={() => decide("rejected")}>
               Reject <Kbd>R</Kbd>
             </GlassButton>
+            {state === "accepted" && (
+              <GlassButton
+                tint="clear"
+                label={`COCONUT form ${tag}`}
+                expanded={formOpen}
+                onClick={() => (formOpen ? closeForm() : openForm())}
+              >
+                COCONUT
+              </GlassButton>
+            )}
             {(state === "accepted" || state === "rejected") && (
               <GlassButton tint="clear" onClick={undo}>
                 Undo <Kbd>U</Kbd>
@@ -382,7 +442,10 @@ export default function FocusMode({ ws, rows, segment, onClose }: FocusModeProps
               </GlassButton>
             )}
             {built && (
-              <GlassButton tint="clear" onClick={() => ws.openFocus(built.segmentId)}>
+              <GlassButton
+                tint="clear"
+                onClick={() => ws.openFocus(built.segmentId)}
+              >
                 {builtFromText(built.n)}
               </GlassButton>
             )}
@@ -400,7 +463,10 @@ export default function FocusMode({ ws, rows, segment, onClose }: FocusModeProps
           )}
 
           {segment.predictions.length > 0 && (
-            <SpecimenLabel title="Engines" rows={engineRows(segment.predictions)} />
+            <SpecimenLabel
+              title="Engines"
+              rows={engineRows(segment.predictions)}
+            />
           )}
 
           <label className="fm-note">
@@ -429,18 +495,25 @@ export default function FocusMode({ ws, rows, segment, onClose }: FocusModeProps
           </div>
         </div>
 
-        <FocusPage
-          paperId={paper.id}
-          pages={paper.pages}
-          segment={segment}
-          segments={ws.segments}
-          rows={rows}
-          tag={tag}
-          onPick={(to) => {
-            holdFocus();
-            go(to);
-          }}
-        />
+        {formOpen ? (
+          // keys typed in the form are its own (useReviewKeys skips data-own-keys)
+          <div className="fm-form" data-own-keys="">
+            <SideForm ws={ws} rows={rows} segmentId={id} onClose={closeForm} />
+          </div>
+        ) : (
+          <FocusPage
+            paperId={paper.id}
+            pages={paper.pages}
+            segment={segment}
+            segments={ws.segments}
+            rows={rows}
+            tag={tag}
+            onPick={(to) => {
+              holdFocus();
+              go(to);
+            }}
+          />
+        )}
       </div>
 
       {help && <KeyHelp onClose={() => setHelp(false)} />}
@@ -459,7 +532,11 @@ function engineRows(predictions: PredictionOut[]): [string, ReactNode][] {
       engineName(p.engine),
       <span className="fm-pred" key={p.id}>
         <code className="fm-pred__smiles">{p.smiles}</code>
-        <span className={p.valid ? "fm-pred__meta" : "fm-pred__meta fm-pred__meta--bad"}>
+        <span
+          className={
+            p.valid ? "fm-pred__meta" : "fm-pred__meta fm-pred__meta--bad"
+          }
+        >
           {`${resultWord(p)} · ${p.engine_version}`}
         </span>
       </span>,
@@ -491,7 +568,11 @@ function FocusPage({
   onPick: (segmentId: string) => void;
 }) {
   const src = api.pageImageUrl(paperId, segment.page);
-  const [size, setSize] = useState<{ src: string; w: number; h: number } | null>(null);
+  const [size, setSize] = useState<{
+    src: string;
+    w: number;
+    h: number;
+  } | null>(null);
   const natural = size !== null && size.src === src ? size : null;
   const [x0, y0, x1, y1] = segment.bbox;
 
@@ -500,7 +581,11 @@ function FocusPage({
     const byId = new Map(rows.map((r) => [r.segmentId, r]));
     return segments
       .filter((s) => s.page === segment.page)
-      .map((s) => ({ segment: s, target: s.repeat_of ?? s.id, row: byId.get(s.repeat_of ?? s.id) }));
+      .map((s) => ({
+        segment: s,
+        target: s.repeat_of ?? s.id,
+        row: byId.get(s.repeat_of ?? s.id),
+      }));
   }, [segments, rows, segment.page]);
 
   const box = (s: SegmentOut) => boxStyle(s.bbox, natural!.w, natural!.h);
@@ -510,7 +595,9 @@ function FocusPage({
     <div className="fm-page">
       <p className="fm-page__cap">
         <span aria-hidden="true">+</span>
-        <span>{pages ? `${label} of ${pages} · 300 DPI` : `${label} · 300 DPI`}</span>
+        <span>
+          {pages ? `${label} of ${pages} · 300 DPI` : `${label} · 300 DPI`}
+        </span>
         <span aria-hidden="true">+</span>
       </p>
       <div className="fm-page__sheet">
@@ -520,7 +607,11 @@ function FocusPage({
           alt={label}
           decoding="async"
           onLoad={(e) =>
-            setSize({ src, w: e.currentTarget.naturalWidth, h: e.currentTarget.naturalHeight })
+            setSize({
+              src,
+              w: e.currentTarget.naturalWidth,
+              h: e.currentTarget.naturalHeight,
+            })
           }
         />
         {natural &&
@@ -530,7 +621,12 @@ function FocusPage({
             const t = structureTag(row?.n ?? 0);
             const cls = `fm-marker fm-marker--${state}${current ? " fm-marker--current" : ""}`;
             return current ? (
-              <span key={s.id} className={cls} style={box(s)} data-testid={`marker-${s.id}`}>
+              <span
+                key={s.id}
+                className={cls}
+                style={box(s)}
+                data-testid={`marker-${s.id}`}
+              >
                 <span className="fm-marker__tag">{t}</span>
               </span>
             ) : (

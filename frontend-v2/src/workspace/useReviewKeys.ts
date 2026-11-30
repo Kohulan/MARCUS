@@ -69,6 +69,8 @@ export function useReviewKeys(
       const el = region.current;
       if (!el || !(e.target instanceof Node) || !el.contains(e.target)) return;
       if (typingIn(e.target) || typingIn(document.activeElement)) return;
+      // a panel with keys of its own inside the region (focus mode's COCONUT form)
+      if (e.target instanceof Element && e.target.closest("[data-own-keys]")) return;
       // A dialog is open or the tool is hidden: it owns the keys, wherever focus is. Esc
       // keeps its default, or a native dialog's cancel never fires.
       if (keysHeld()) return;

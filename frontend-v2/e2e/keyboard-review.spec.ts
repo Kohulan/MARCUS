@@ -83,12 +83,17 @@ test("a whole paper reviewed with the keyboard only", async ({ page }) => {
   await expect(focus).toBeFocused();
 
   // Every structure: odd ones accepted, even ones rejected. Each decision moves on to the
-  // next structure still to check.
+  // next structure still to check (an accept once its COCONUT form is closed).
   for (let n = 1; n <= STRUCTURES; n++) {
     const tag = `[${String(n).padStart(2, "0")}]`;
     await expect(focus).toHaveAccessibleName(`Focus ${tag}`);
     await page.keyboard.press(n % 2 === 1 ? "a" : "r");
     const word = n % 2 === 1 ? "Accepted" : "Rejected";
+    // an accept opens the COCONUT form (curator test 2026-11-30); Esc closes it and moves on
+    if (n % 2 === 1) {
+      await expect(focus.getByRole("complementary", { name: `COCONUT ${tag}` })).toBeVisible();
+      await page.keyboard.press("Escape");
+    }
     if (n < STRUCTURES) {
       await expect(focus).not.toHaveAccessibleName(`Focus ${tag}`);
     } else {

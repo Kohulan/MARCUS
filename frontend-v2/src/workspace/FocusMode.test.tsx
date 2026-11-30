@@ -242,6 +242,7 @@ describe("focus mode", () => {
     press("a");
     const landed = await within(region).findByRole("img", { name: "Accepted" });
     expect(landed).toHaveClass("stamp--landing");
+    press("Escape"); // the COCONUT form an accept opens: closed, focus mode moves on
     await waitFor(() => expect(within(region).getByText("[02] · Page 1")).toBeInTheDocument());
     press("ArrowLeft");
     await waitFor(() => expect(within(region).getByText("[01] · Page 1")).toBeInTheDocument());
@@ -304,6 +305,8 @@ describe("focus mode", () => {
     );
     const region = await focusRegion();
     press("a");
+    await within(region).findByRole("complementary", { name: "COCONUT [01]" });
+    press("Escape"); // the COCONUT form an accept opens: the move on waits for it
     await waitFor(() => expect(within(region).getByText("[03] · Page 1")).toBeInTheDocument());
     expect(screen.getByTestId("where")).toHaveTextContent("?s=s3&focus=1");
   });
@@ -317,6 +320,9 @@ describe("focus mode", () => {
       vi.useFakeTimers();
       act(() => {
         press("a");
+      });
+      act(() => {
+        press("Escape"); // closes the COCONUT form the accept opened
       });
       // No timer needed: the next structure is there before any time passes.
       expect(screen.getByTestId("where")).toHaveTextContent("?s=s2&focus=1");
@@ -544,11 +550,12 @@ describe("focus mode", () => {
     expect(put.mock.calls.some(([id]) => id === "s2")).toBe(false);
   });
 
-  it("C right after A compares the structure it opened on (the move is cancelled)", async () => {
+  it("C right after A compares the structure it opened on (no move while its form is open)", async () => {
     putSpy();
     renderAt(paper([segment("s1"), segment("s2")]), "?s=s1&focus=1");
     const region = await focusRegion();
     press("a");
+    region.focus(); // the COCONUT form the accept opened took focus
     press("c");
     await screen.findByRole("dialog", { name: /Compare engines/ });
     await act(() => new Promise((r) => setTimeout(r, 400)));
@@ -669,6 +676,78 @@ describe("back to To check (curator test 2026-11-30)", () => {
     press("u");
     await new Promise((r) => setTimeout(r, 50));
     expect(put).not.toHaveBeenCalled();
+  });
+});
+
+describe("COCONUT form in focus mode (curator test 2026-11-30)", () => {
+  it("A opens the COCONUT form of that structure and stays on it", async () => {
+    putSpy();
+    renderAt(paper([segment("s1"), segment("s2")]), "?s=s1&focus=1");
+    const region = await focusRegion();
+    press("a");
+    expect(await within(region).findByRole("complementary", { name: "COCONUT [01]" })).toBeInTheDocument();
+    await new Promise((r) => setTimeout(r, 400));
+    expect(within(region).getByText("[01] · Page 1")).toBeInTheDocument();
+  });
+
+  it("the COCONUT button of an accepted structure opens and closes it", async () => {
+    putSpy();
+    renderAt(
+      paper([segment("s1", { curation: curation({ status: "accepted", smiles: null, molfile: null, note: null }) })]),
+      "?s=s1&focus=1",
+    );
+    const region = await focusRegion();
+    const button = within(region).getByRole("button", { name: "COCONUT form [01]" });
+    fireEvent.click(button);
+    expect(await within(region).findByRole("complementary", { name: "COCONUT [01]" })).toBeInTheDocument();
+    expect(button).toHaveAttribute("aria-expanded", "true");
+    fireEvent.click(button);
+    expect(within(region).queryByRole("complementary", { name: "COCONUT [01]" })).toBeNull();
+  });
+
+  it("Esc closes the form first, then focus mode", async () => {
+    putSpy();
+    renderAt(paper([segment("s1"), segment("s2")]), "?s=s1&focus=1");
+    const region = await focusRegion();
+    press("a");
+    await within(region).findByRole("complementary", { name: "COCONUT [01]" });
+    region.focus();
+    press("Escape");
+    await waitFor(() => expect(screen.queryByRole("complementary", { name: "COCONUT [01]" })).toBeNull());
+    expect(screen.getByRole("region", { name: /^Focus/ })).toBeInTheDocument();
+    press("Escape");
+    await waitFor(() => expect(screen.queryByRole("region", { name: /^Focus/ })).toBeNull());
+  });
+
+  it("A pressed on a button inside the form does not decide again", async () => {
+    const put = putSpy();
+    renderAt(paper([segment("s1"), segment("s2")]), "?s=s1&focus=1");
+    const region = await focusRegion();
+    press("a");
+    const form = await within(region).findByRole("complementary", { name: "COCONUT [01]" });
+    await waitFor(() => expect(put).toHaveBeenCalledTimes(1));
+    const close = within(form).getByRole("button", { name: "Close" });
+    close.focus();
+    fireEvent.keyDown(close, { key: "r" });
+    await new Promise((r) => setTimeout(r, 50));
+    expect(put).toHaveBeenCalledTimes(1);
+  });
+
+  it("what was typed stays when the form is closed and opened again", async () => {
+    putSpy();
+    renderAt(
+      paper([segment("s1", { curation: curation({ status: "accepted", smiles: null, molfile: null, note: null }) })]),
+      "?s=s1&focus=1",
+    );
+    const region = await focusRegion();
+    const button = within(region).getByRole("button", { name: "COCONUT form [01]" });
+    fireEvent.click(button);
+    let form = await within(region).findByRole("complementary", { name: "COCONUT [01]" });
+    fireEvent.change(await within(form).findByLabelText("Name"), { target: { value: "Typed" } });
+    fireEvent.click(button);
+    fireEvent.click(button);
+    form = await within(region).findByRole("complementary", { name: "COCONUT [01]" });
+    expect(within(form).getByLabelText("Name")).toHaveValue("Typed");
   });
 });
 

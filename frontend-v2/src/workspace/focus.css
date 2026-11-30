@@ -578,3 +578,13 @@ button.fm-marker:focus-visible {
     padding: 16px 16px 20px;
   }
 }
+
+/* The COCONUT side form in the page's place (curator test 2026-11-30). */
+.fm-form {
+  min-width: 0;
+}
+
+.fm-form > .coconut-side {
+  position: static;
+  max-height: none;
+}
