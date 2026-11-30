@@ -35,6 +35,8 @@ import type {
   StepList,
   UploadImageReply,
   UploadPaperReply,
+  RgroupRow,
+  RgroupRowsOut,
 } from "./types";
 
 export const BASE = "/api/v2";
@@ -335,6 +337,13 @@ export const api = {
   /** 202 {step_id}: started or still running; 200 {step_id: null}: it has rows already. */
   startRgroups: (predictionId: string, rerun = false) =>
     sendJson<RgroupStarted>("POST", `/predictions/${enc(predictionId)}/rgroups`, { rerun }),
+  /** A scaffold's rows as the curator edited them, else the reading's (curator test 2026-11-30). */
+  getRgroupRows: (segmentId: string, opts?: ReadOpts) =>
+    get<RgroupRowsOut>(`/segments/${enc(segmentId)}/rgroup-rows`, opts),
+  putRgroupRows: (segmentId: string, rows: RgroupRow[]) =>
+    sendJson<RgroupRowsOut>("PUT", `/segments/${enc(segmentId)}/rgroup-rows`, { rows }),
+  resetRgroupRows: (segmentId: string) =>
+    request<void>(`/segments/${enc(segmentId)}/rgroup-rows`, { method: "DELETE" }),
 
   // segments
   /**

@@ -87,6 +87,8 @@ function show(compact = false, failures: BuildFailure[] | null = null) {
 beforeEach(() => {
   client = createQueryClient();
   client.setDefaultOptions({ queries: { retry: false } });
+  // no rows edited by the curator unless a test says so (curator test 2026-11-30)
+  vi.spyOn(api, "getRgroupRows").mockResolvedValue({ rows: [], edited: false });
 });
 
 afterEach(() => {
@@ -95,19 +97,19 @@ afterEach(() => {
 });
 
 describe("RgroupRows", () => {
-  it("shows nothing where the deployment cannot read R-groups", async () => {
+  it("where the deployment cannot read R-groups only Edit is offered (curator test 2026-11-30)", async () => {
     const get = vi.spyOn(api, "getPaperRgroups").mockResolvedValue(list(false));
-    const { container } = show();
+    show();
     await waitFor(() => expect(get).toHaveBeenCalledWith(PAPER, expect.anything()));
-    expect(container).toBeEmptyDOMElement();
+    expect((await screen.findAllByRole("button")).map((b) => b.textContent)).toEqual(["Edit"]);
   });
 
   it("still shows rows read before the feature was turned off, with no reading action", async () => {
     vi.spyOn(api, "getPaperRgroups").mockResolvedValue(list(false, extraction()));
     show();
     expect(await screen.findByRole("table")).toBeInTheDocument();
-    // building needs no model: the only action left
-    expect(screen.getAllByRole("button").map((b) => b.textContent)).toEqual([BUILD]);
+    // building and editing need no model: the only actions left
+    expect(screen.getAllByRole("button").map((b) => b.textContent)).toEqual([BUILD, "Edit"]);
   });
 
   it("starts a reading, then shows it queued", async () => {
@@ -426,6 +428,71 @@ describe("Build structures (Markush Phase 3)", () => {
     show(false, [{ compound: "3c", reason: 'unknown substituent "Tig"' }]);
     expect(await screen.findByText(COULD_NOT_BUILD)).toBeInTheDocument();
     expect(screen.getByRole("listitem")).toHaveTextContent('3c: unknown substituent "Tig"');
+  });
+
+  it("Edit turns the table into fields; Save sends the rows and shows them as edited", async () => {
+    vi.spyOn(api, "getPaperRgroups").mockResolvedValue(list(true, extraction()));
+    const put = vi
+      .spyOn(api, "putRgroupRows")
+      .mockImplementation((_s, rows) => Promise.resolve({ rows, edited: true }));
+    show();
+    await screen.findByRole("table"); // the reading is in
+    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    const table = screen.getByRole("table");
+    const r1 = within(table).getByLabelText("R1 of 3a");
+    expect(r1).toHaveValue("OMe");
+    fireEvent.change(r1, { target: { value: "OH" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(put).toHaveBeenCalledTimes(1));
+    expect(put.mock.calls[0]![0]).toBe(SEG);
+    expect(put.mock.calls[0]![1]).toEqual([
+      { compound: "3a", groups: { R1: "OH", R2: "H" } },
+      { compound: "3b", groups: { R1: "H", R2: "OMe" } },
+    ]);
+    expect(await screen.findByText("Edited")).toBeInTheDocument();
+    expect(within(screen.getByRole("table")).getByText("OH")).toBeInTheDocument();
+  });
+
+  it("a row can be added and removed; Cancel keeps the table as it was", async () => {
+    vi.spyOn(api, "getPaperRgroups").mockResolvedValue(list(true, extraction()));
+    const put = vi.spyOn(api, "putRgroupRows");
+    show();
+    await screen.findByRole("table");
+    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add row" }));
+    expect(screen.getAllByLabelText(/^Compound/)).toHaveLength(3);
+    fireEvent.click(screen.getByRole("button", { name: "Remove 3a" }));
+    expect(screen.getAllByLabelText(/^Compound/)).toHaveLength(2);
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(put).not.toHaveBeenCalled();
+    expect(within(screen.getByRole("table")).getByText("3a")).toBeInTheDocument();
+  });
+
+  it("edited rows show as such and can be reset to the reading", async () => {
+    vi.spyOn(api, "getPaperRgroups").mockResolvedValue(list(true, extraction()));
+    vi.spyOn(api, "getRgroupRows").mockResolvedValue({
+      rows: [{ compound: "9z", groups: { R1: "Cl" } }],
+      edited: true,
+    });
+    const reset = vi.spyOn(api, "resetRgroupRows").mockResolvedValue(undefined);
+    show();
+    expect(await screen.findByText("9z")).toBeInTheDocument();
+    expect(screen.getByText("Edited")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Reset" }));
+    await waitFor(() => expect(reset).toHaveBeenCalledWith(SEG));
+    expect(await screen.findByText("3a")).toBeInTheDocument();
+  });
+
+  it("with no reading, rows typed by hand can be built", async () => {
+    vi.spyOn(api, "getPaperRgroups").mockResolvedValue(list(false));
+    vi.spyOn(api, "putRgroupRows").mockImplementation((_s, rows) => Promise.resolve({ rows, edited: true }));
+    show();
+    fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add row" }));
+    fireEvent.change(screen.getByLabelText("Compound 1"), { target: { value: "5" } });
+    fireEvent.change(screen.getByLabelText("R1 of 5"), { target: { value: "Me" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByRole("button", { name: BUILD })).toBeInTheDocument();
   });
 
   it("failureText", () => {

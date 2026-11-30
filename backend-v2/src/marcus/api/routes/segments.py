@@ -54,6 +54,7 @@ from marcus.core.enumeration import build_rows, scaffold_core
 from marcus.core.enums import Engine
 from marcus.core.models import (
     BuiltSegment,
+    CuratedRgroupRows,
     Curation,
     InheritedStatus,
     NaturalMark,
@@ -269,12 +270,18 @@ async def build_structures(
         smiles, molfile, labels = None, None, []
     if not drawn_labels(labels):
         raise HTTPException(status_code=409, detail="no_rgroups")
+    # the curator's edited rows first (curator test 2026-11-30), else the shown reading's
+    edited = await db.get(CuratedRgroupRows, segment.id)
     extraction = await db.get(RgroupExtraction, shown.id) if shown is not None else None
-    if extraction is None or extraction.status != "done" or not extraction.rows:
+    if edited is not None and edited.rows:
+        rows = list(edited.rows)
+    elif extraction is not None and extraction.status == "done" and extraction.rows:
+        rows = list(extraction.rows)
+    else:
         raise HTTPException(status_code=409, detail="no_rows")
     found = await figure_labels(paper.id)
     names = found[1] if found is not None else {}
-    outcomes = await CHEM.run(build_rows, smiles, molfile, extraction.rows)
+    outcomes = await CHEM.run(build_rows, smiles, molfile, rows)
     used: str | None = None
     differ = False
     if not curated and any("smiles" not in o for o in outcomes):
@@ -291,7 +298,7 @@ async def build_structures(
             if core is None or await CHEM.run(scaffold_core, other.smiles, other.molfile) != core:
                 differ = True
                 continue
-            tried = await CHEM.run(build_rows, other.smiles, other.molfile, extraction.rows)
+            tried = await CHEM.run(build_rows, other.smiles, other.molfile, rows)
             if (n := sum("smiles" in o for o in tried)) > best:
                 best, outcomes, used = n, tried, other.engine
                 smiles, molfile = other.smiles, other.molfile

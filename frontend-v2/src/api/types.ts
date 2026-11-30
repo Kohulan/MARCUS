@@ -516,3 +516,6 @@ export interface RgroupStarted {
 
 /** A box the curator drew or redrew (curator test 2026-11-30). */
 export type BoxOut = { id: string; page: number; idx: number; bbox: [number, number, number, number] };
+
+/** A scaffold's rows: the curator's edited ones (`edited`), else the reading's. */
+export type RgroupRowsOut = { rows: RgroupRow[]; edited: boolean };

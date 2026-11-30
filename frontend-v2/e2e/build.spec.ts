@@ -99,4 +99,51 @@ test.describe("build structures", { tag: "@mocked" }, () => {
     await expect(card.getByText("Could not build")).toBeVisible();
     await expectNoA11yViolations(page);
   });
+
+  test("Edit changes a row; Save keeps the edited rows (curator test 2026-11-30)", async ({ page }) => {
+    const paperData = structuredClone(paper) as unknown as { segments: Seg[] };
+    const scaffold = paperData.segments[0]!;
+    const shown = scaffold.predictions.find((p) => p.engine === "decimer")!;
+    shown.rgroups = ["R1"];
+    const rows = {
+      available: true,
+      extractions: [
+        {
+          prediction_id: shown.id,
+          segment_id: scaffold.id,
+          status: "done",
+          labels: ["R1"],
+          rows: [{ compound: "3a", groups: { R1: "OMe" } }],
+          truncated: false,
+          error: null,
+          model: "nuextract3-rgroup-v1",
+          model_version: "v",
+          created_at: null,
+          updated_at: null,
+          finished_at: null,
+        },
+      ],
+    };
+    const saved: unknown[] = [];
+    await page.route(`**/api/v2/papers/${PID}`, (route) => route.fulfill(json(paperData)));
+    await page.route(`**/api/v2/papers/${PID}/rgroups`, (route) => route.fulfill(json(rows)));
+    await page.route(`**/api/v2/segments/${FIRST}/rgroup-rows`, (route) => {
+      if (route.request().method() === "PUT") {
+        const body = route.request().postDataJSON() as { rows: unknown[] };
+        saved.push(body);
+        return route.fulfill(json({ rows: body.rows, edited: true }));
+      }
+      return route.fulfill(json({ rows: rows.extractions[0]!.rows, edited: false }));
+    });
+
+    await page.goto(`/app/papers/${PID}`);
+    const card = page.locator(`article[data-segment-id="${FIRST}"]`);
+    await expect(card.getByRole("table")).toBeVisible();
+    await card.getByRole("button", { name: "Edit", exact: true }).click();
+    await card.getByLabel("R1 of 3a").fill("OH");
+    await card.getByRole("button", { name: "Save" }).click();
+    await expect(card.getByText("Edited")).toBeVisible();
+    expect(saved).toEqual([{ rows: [{ compound: "3a", groups: { R1: "OH" } }] }]);
+    await expectNoA11yViolations(page);
+  });
 });

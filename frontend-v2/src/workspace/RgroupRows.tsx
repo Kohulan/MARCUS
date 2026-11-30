@@ -18,7 +18,7 @@ import {
 } from "./rgroups";
 import { BUILD, COULD_NOT_BUILD, READINGS_DIFFER, failureText } from "./built";
 import { ENGINES } from "../api/engines";
-import { RgroupPaper, useRgroupReading } from "./useRgroupRows";
+import { RgroupPaper, useEditedRows, useRgroupReading } from "./useRgroupRows";
 import "./rgroupRows.css";
 
 type Props = {
@@ -39,6 +39,27 @@ type Props = {
 const cell = (row: RgroupRow, label: string): string =>
   Object.hasOwn(row.groups, label) ? (row.groups[label] ?? "") : "";
 
+/** The columns: the reading's (or the drawing's) labels, then any other label a row has. */
+function columnsOf(base: readonly string[], rows: readonly RgroupRow[]): string[] {
+  const out = [...base];
+  for (const row of rows) for (const label of Object.keys(row.groups)) if (!out.includes(label)) out.push(label);
+  return out;
+}
+
+/** The rows to save: trimmed, empty values left out, wholly empty rows dropped. */
+function cleanRows(rows: readonly RgroupRow[]): RgroupRow[] {
+  return rows
+    .map((r) => ({
+      compound: r.compound.trim(),
+      groups: Object.fromEntries(
+        Object.entries(r.groups)
+          .map(([k, v]) => [k, v.trim()] as const)
+          .filter(([, v]) => v !== ""),
+      ),
+    }))
+    .filter((r) => r.compound !== "" || Object.keys(r.groups).length > 0);
+}
+
 /** Nothing where the deployment cannot read R-groups and nothing was read before. */
 export default function RgroupRows({
   predictionId,
@@ -49,6 +70,10 @@ export default function RgroupRows({
   compact = false,
 }: Props) {
   const { available, extraction, pending, start } = useRgroupReading(predictionId);
+  // the curator's own rows (curator test 2026-11-30): shown over the reading's, built first
+  const { edited, save, reset } = useEditedRows(segmentId);
+  const [draft, setDraft] = useState<RgroupRow[] | null>(null);
+  const [saving, setSaving] = useState(false);
   const client = useQueryClient();
   const paperId = useContext(RgroupPaper);
   const [starting, setStarting] = useState(false);
@@ -59,13 +84,44 @@ export default function RgroupRows({
   const [problem, setProblem] = useState<string | null>(null);
   // about to start by itself: as good as queued
   const status = extraction?.status ?? (pending ? "queued" : "none");
-  const rows = extraction?.rows ?? null;
+  const read = extraction?.rows ?? null;
+  const rows = edited ?? read;
   // Only unlabelled points (*): nothing the model can be asked for (the server answers 409).
   const askable = labels.some((label) => label !== UNLABELLED);
-  if ((!available || !askable) && rows === null) return null;
+  // Edit needs no model: offered for any drawing with labels (curator test 2026-11-30)
+  if (!askable && rows === null) return null;
 
   const active = starting || isRgroupActive(status);
-  const columns = extraction?.labels.length ? extraction.labels : labels;
+  const base = extraction?.labels.length ? extraction.labels : labels.filter((l) => l !== UNLABELLED);
+  const columns = columnsOf(base, draft ?? rows ?? []);
+
+  const startEdit = () => {
+    setProblem(null);
+    setDraft((rows ?? []).map((r) => ({ compound: r.compound, groups: { ...r.groups } })));
+  };
+  const setCell = (i: number, change: (r: RgroupRow) => RgroupRow) =>
+    setDraft((d) => (d ? d.map((r, k) => (k === i ? change(r) : r)) : d));
+  async function saveDraft() {
+    if (!draft) return;
+    setProblem(null);
+    setSaving(true);
+    try {
+      await save(cleanRows(draft));
+      setDraft(null);
+    } catch (err) {
+      setProblem(`Not saved: ${errorText(err)}`);
+    } finally {
+      setSaving(false);
+    }
+  }
+  async function resetRows() {
+    setProblem(null);
+    try {
+      await reset();
+    } catch (err) {
+      setProblem(`Not reset: ${errorText(err)}`);
+    }
+  }
 
   async function run() {
     setProblem(null);
@@ -94,7 +150,8 @@ export default function RgroupRows({
     }
   }
   // a placeholder without a label (*) can never be built (marcus.core.enumeration)
-  const buildable = askable && !active && status === "done" && rows !== null && rows.length > 0;
+  const buildable =
+    askable && !active && draft === null && rows !== null && rows.length > 0 && (edited !== null || status === "done");
 
   const action = rows !== null ? "Run again" : status === "failed" ? "Try again" : "Extract R-groups";
   const said = active
@@ -107,7 +164,66 @@ export default function RgroupRows({
 
   return (
     <section className={compact ? "rg rg--compact" : "rg"} aria-label={`R-groups of ${tag}`}>
-      {rows !== null && rows.length > 0 && (
+      {draft !== null && (
+        <div className="rg__scroll" role="region" aria-label={`R-group table of ${tag}`} tabIndex={0}>
+          <table className="specimen rg__table rg__table--edit">
+            <caption className="specimen__head rg__caption">Edit the rows</caption>
+            <thead>
+              <tr>
+                <th scope="col">Compound</th>
+                {columns.map((label) => (
+                  <th key={label} scope="col">
+                    {label}
+                  </th>
+                ))}
+                <th scope="col">
+                  <span className="visually-hidden">Remove</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {draft.map((row, i) => {
+                const name = row.compound.trim() || `row ${i + 1}`;
+                return (
+                  <tr key={i}>
+                    <th scope="row">
+                      <input
+                        className="rg__input"
+                        aria-label={`Compound ${i + 1}`}
+                        value={row.compound}
+                        onChange={(e) => setCell(i, (r) => ({ ...r, compound: e.target.value }))}
+                      />
+                    </th>
+                    {columns.map((label) => (
+                      <td key={label}>
+                        <input
+                          className="rg__input"
+                          aria-label={`${label} of ${name}`}
+                          value={cell(row, label)}
+                          onChange={(e) =>
+                            setCell(i, (r) => ({ ...r, groups: { ...r.groups, [label]: e.target.value } }))
+                          }
+                        />
+                      </td>
+                    ))}
+                    <td>
+                      <button
+                        type="button"
+                        className="rg__remove"
+                        aria-label={`Remove ${name}`}
+                        onClick={() => setDraft((d) => (d ? d.filter((_, k) => k !== i) : d))}
+                      >
+                        ×
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {draft === null && rows !== null && rows.length > 0 && (
         <div
           className="rg__scroll"
           role="region"
@@ -115,7 +231,9 @@ export default function RgroupRows({
           tabIndex={0}
         >
           <table className="specimen rg__table">
-            <caption className="specimen__head rg__caption">{RGROUP_NOTE}</caption>
+            <caption className="specimen__head rg__caption">
+              {edited !== null ? <span className="rg__edited">Edited</span> : RGROUP_NOTE}
+            </caption>
             <thead>
               <tr>
                 <th scope="col">Compound</th>
@@ -139,7 +257,7 @@ export default function RgroupRows({
           </table>
         </div>
       )}
-      {rows !== null && rows.length === 0 && (
+      {draft === null && rows !== null && rows.length === 0 && (
         <p className="rg__note">No R-group definitions found on the page.</p>
       )}
       {rows !== null && extraction?.truncated && (
@@ -163,7 +281,23 @@ export default function RgroupRows({
         <p className="rg__problem">{rgroupFailure(extraction?.error ?? null)}</p>
       )}
       <div className="rg__bar">
-        {active ? (
+        {draft !== null ? (
+          <>
+            <GlassButton
+              tint="clear"
+              size="sm"
+              onClick={() => setDraft((d) => [...(d ?? []), { compound: "", groups: {} }])}
+            >
+              Add row
+            </GlassButton>
+            <GlassButton tint="green" size="sm" disabled={saving} onClick={() => void saveDraft()}>
+              Save
+            </GlassButton>
+            <GlassButton tint="clear" size="sm" onClick={() => setDraft(null)}>
+              Cancel
+            </GlassButton>
+          </>
+        ) : active ? (
           <span className="state badge badge--dashed">
             {rgroupProgress(status === "none" ? "queued" : status)}
           </span>
@@ -172,6 +306,16 @@ export default function RgroupRows({
             {buildable && (
               <GlassButton tint="orange" size="sm" disabled={building} onClick={() => void build()}>
                 {BUILD}
+              </GlassButton>
+            )}
+            {askable && (
+              <GlassButton tint="clear" size="sm" onClick={startEdit}>
+                Edit
+              </GlassButton>
+            )}
+            {edited !== null && (
+              <GlassButton tint="clear" size="sm" onClick={() => void resetRows()}>
+                Reset
               </GlassButton>
             )}
             {available && askable && (
