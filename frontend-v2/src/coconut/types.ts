@@ -69,4 +69,8 @@ export type SubmitStructure = {
   drawing?: string | null;
   /** A link for the structure (for example its PubChem page). */
   link?: string;
+  /** The compound ID printed by the drawing ("8a"); null or absent: none. */
+  compound_id?: string | null;
+  /** The crop of the paper (GET /segments/{id}/image), shown beside the drawing. */
+  cropUrl?: string;
 };

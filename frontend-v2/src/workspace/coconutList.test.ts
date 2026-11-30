@@ -197,6 +197,15 @@ describe("coconutStructures: the starting fields, as the side form starts them",
     expect(list.send.map((s) => s.name)).toEqual(["Tolypocladene A", "Compound 2", ""]);
   });
 
+  it("carries the compound ID and the crop of the structure sent (curator test 2026-11-30)", () => {
+    const list = coconutStructures(
+      [{ ...segment("s1", { status: "accepted" }), compound_id: "8a" }, segment("s2", { status: "accepted" })],
+      "decimer",
+    );
+    expect(list.send.map((s) => s.compound_id)).toEqual(["8a", null]);
+    expect(list.send[0]?.cropUrl).toBe("/api/v2/segments/s1/image");
+  });
+
   it("a repeat sent for its group takes its own name, else the main card's", () => {
     const named = (own: string | null) =>
       coconutStructures(

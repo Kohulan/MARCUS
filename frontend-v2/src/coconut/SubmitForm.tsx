@@ -468,6 +468,7 @@ export default function SubmitForm({
                         }}
                       />
                       <span id={tagId}>{structureTag(s.n)}</span>
+                      {s.compound_id ? <span className="coconut-row__id">{s.compound_id}</span> : null}
                     </span>
                     <StructureCell structure={s} name={row.name} />
                     <input

@@ -48,6 +48,10 @@ test.describe("COCONUT batch form", { tag: "@mocked" }, () => {
       await expect(img).toBeVisible();
       expect(await img.evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth > 0)).toBe(true);
     }
+    // the paper's crop beside each drawing, and the compound ID beside the tag (curator test)
+    const crops = dialog.getByRole("img", { name: /^Crop \[\d{2}\]$/ });
+    await expect(crops).toHaveCount(2);
+    await expect(dialog.locator(".coconut-row__id")).toHaveText(["1", "2"]);
     const offered = dialog.getByRole("group", { name: "Model suggestions" });
     await expect(offered.getByRole("button")).toHaveCount(2);
     await expect(dialog.getByLabel("Organism", { exact: true })).toHaveValue("");

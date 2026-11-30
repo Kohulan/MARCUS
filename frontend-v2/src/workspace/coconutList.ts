@@ -1,4 +1,5 @@
 // What "Send N to COCONUT" hands the submit form. Pure, so the rules are pinned by tests.
+import { api } from "../api/client";
 import type { AnnotationOut, RgroupList, SegmentOut } from "../api/types";
 import { joinList } from "../coconut/coconutApi";
 import { hasDummyAtom, type HeldStructure } from "../coconut/held";
@@ -80,6 +81,8 @@ export function coconutStructures(
       name,
       structuralComments: start.structuralComments,
       drawing: drawingUrl(s),
+      compound_id: s.compound_id ?? main.compound_id ?? null,
+      cropUrl: api.segmentImageUrl(s.id),
     });
   });
   return { send, held };

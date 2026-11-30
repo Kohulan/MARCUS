@@ -433,6 +433,21 @@ function row(tag: string) {
   return screen.getByRole("listitem", { name: new RegExp(`\\[${tag}\\]`) });
 }
 
+describe("batch rows show the compound ID and the crop (curator test 2026-11-30)", () => {
+  it("a row shows its crop and its compound ID beside the tag", () => {
+    sessionStorage.setItem(TOKEN_KEY, TOKEN);
+    renderForm([
+      { segmentId: "s1", n: 1, smiles: "CCO", name: "Ethanol", compound_id: "8a", cropUrl: "/crop/s1" },
+      { segmentId: "s2", n: 2, smiles: "CCN", name: "Ethylamine", compound_id: null, cropUrl: "/crop/s2" },
+    ]);
+    const crop = within(row("01")).getByRole("img", { name: "Crop [01]" });
+    expect(crop).toHaveAttribute("src", "/crop/s1");
+    expect(crop).toHaveAttribute("loading", "lazy");
+    expect(within(row("01")).getByText("8a")).toHaveClass("coconut-row__id");
+    expect(row("02").querySelector(".coconut-row__id")).toBeNull();
+  });
+});
+
 describe("CoconutLogin", () => {
   it("logs in and hands the token back; the password is not logged", async () => {
     const log = vi.spyOn(console, "log");

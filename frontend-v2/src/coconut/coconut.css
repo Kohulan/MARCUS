@@ -428,6 +428,28 @@
   min-width: 0;
 }
 
+/* The drawing and the paper's crop side by side (curator test 2026-11-30). */
+.coconut-row__pictures {
+  display: flex;
+  gap: 8px;
+  align-items: stretch;
+}
+
+.coconut-row__crop {
+  width: 112px;
+  height: 112px;
+  object-fit: contain;
+  padding: 4px;
+  background-color: #fff;
+  border: 1px solid var(--hair);
+}
+
+/* The compound ID printed by the drawing, beside the [nn] tag. */
+.coconut-row__id {
+  color: var(--muted);
+  font-weight: 400;
+}
+
 .coconut-row__drawing {
   width: 168px;
   height: 112px;
