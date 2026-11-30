@@ -7,10 +7,7 @@ boxes are DECIMER Segmentation's at 300 DPI, as MARCUS made them (MEASURE.md).
 """
 
 import json
-import random
-import re
 import time
-from collections import Counter, defaultdict
 from pathlib import Path
 
 import pytest

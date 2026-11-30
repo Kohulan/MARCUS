@@ -24,7 +24,7 @@ from __future__ import annotations
 import re
 from collections.abc import Sequence
 
-from marcus.core.compound_ids import text_boxes
+from marcus.core.compound_ids import id_boxes, read_ids, text_boxes
 from marcus.core.rgroup_labels import as_label, canonical
 
 BELOW_PX = 160  # how far below the drawing its series label may start (page pixels)
@@ -139,6 +139,29 @@ def keep_series(rows: list[dict], compounds: set[str]) -> list[dict]:
     if not compounds:
         return rows
     return [r for r in rows if r.get("compound") in compounds]
+
+
+def drawing_id(
+    bbox: Sequence[int], doc: dict, page: int, drawings: Sequence[Sequence[int]] | None = None
+) -> str | None:
+    """The compound ID printed by the drawing (marcus.core.compound_ids rule B, with the page's
+    other `drawings`), as its card shows it; None without one."""
+    own = tuple(bbox)
+    crops = [tuple(d) for d in drawings or []]
+    if own not in crops:
+        crops.append(own)
+    return read_ids(crops, id_boxes(doc).get(page, []))[crops.index(own)]
+
+
+def keep_bare_id(rows: list[dict], compound_id: str | None) -> list[dict]:
+    """With no series label, a bare ID under the drawing still says what it stands for (owner,
+    2026-11-30, curator test: Scheme 1's "2a" drawing got rows 2a-2f, 2c-2f do not exist): "2a"
+    keeps row 2a only. The "3" drawing's    one row of another compound stays wrong there: a bare number can stand for a table's series
+    (BJOC 18/23: the "7" drawing is 7, 8 and 9), so only an ID with a letter, one compound,
+    limits the rows. No such ID: the rows as read."""
+    if compound_id is None or compound_id.isdigit():
+        return rows
+    return [r for r in rows if str(r.get("compound") or "") == compound_id]
 
 
 # --- a caption's own values ("21a (R = OH)") ------------------------------------------------

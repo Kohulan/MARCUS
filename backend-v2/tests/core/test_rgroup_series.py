@@ -15,6 +15,8 @@ import pytest
 from marcus.core.rgroup_series import (
     caption_groups,
     drawing_compounds,
+    drawing_id,
+    keep_bare_id,
     keep_series,
     page_captions,
     series_boxes,
@@ -188,13 +190,21 @@ def test_three_papers_each_drawing_keeps_its_own_rows(name, page, idx):
     text of the pages, every drawing's box, the rows the reader gave (`rows`) and the compounds
     the drawing stands for, written down by looking at the page (`truth`). The kept rows are the
     true ones of those the reader gave; a drawing marked `open` has no series label and keeps
-    its rows as read."""
+    its rows as read unless a bare ID under it says what it stands for."""
     paper = PAPERS[name]
     segments = [s for s in paper["segments"] if s["page"] == page]
     seg = next(s for s in segments if s["idx"] == idx)
     boxes = series_boxes(paper["doc"]).get(page, [])
-    own = drawing_compounds(seg["bbox"], boxes, [s["bbox"] for s in segments])
-    kept = [r["compound"] for r in keep_series([{"compound": c} for c in seg["rows"]], own)]
+    drawings = [s["bbox"] for s in segments]
+    own = drawing_compounds(seg["bbox"], boxes, drawings)
+    rows = [{"compound": c} for c in seg["rows"]]
+    # no series label: the bare ID under the drawing (owner, 2026-11-30: Scheme 1's "2a" and "3")
+    kept_rows = (
+        keep_series(rows, own)
+        if own
+        else keep_bare_id(rows, drawing_id(seg["bbox"], paper["doc"], page, drawings))
+    )
+    kept = [r["compound"] for r in kept_rows]
     if "open" in seg:
         assert kept == seg["rows"]
     else:

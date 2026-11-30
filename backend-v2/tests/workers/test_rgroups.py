@@ -307,6 +307,19 @@ def test_captions_give_the_rows_when_the_model_reads_none_or_no_rows_at_all(stub
         read_scaffold(get_reader(), pid, 2, ["R"], (2000, 300, 2300, 530))
 
 
+def test_a_bare_id_with_a_letter_under_the_drawing_limits_its_rows(stub):
+    """Owner, 2026-11-30 (curator test, Scheme 1): the drawing labelled "2a" got rows 2a-2f;
+    2c-2f do not exist. A bare number ("7": a table's series 7-9) keeps the rows as read."""
+    stub.content = _answer(("2a", {"R": "H"}), ("2b", {"R": "OMe"}))
+    pid = _paper(page=2, doc=_captioned("2a"))
+    out = read_scaffold(get_reader(), pid, 2, ["R"], (100, 300, 400, 530))
+    assert [r["compound"] for r in out["rows"]] == ["2a"]
+    stub.content = _answer(("7", {"R": "H"}), ("8", {"R": "OMe"}))
+    pid = _paper(page=2, doc=_captioned("7"))
+    out = read_scaffold(get_reader(), pid, 2, ["R"], (100, 300, 400, 530))
+    assert [r["compound"] for r in out["rows"]] == ["7", "8"]
+
+
 def test_a_label_the_page_text_never_names_is_not_asked_for(stub):
     """OCSR's extra label (DECIMER's Z beside R1, R2) is no column: the model is asked for the
     labels the page text names, and the result says which those were."""

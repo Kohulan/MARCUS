@@ -30,6 +30,8 @@ from marcus.core.rgroup_extraction import BadRows, labels_to_ask, parse_rows, sa
 from marcus.core.rgroup_labels import WEAK, canonical, drawn_labels, text_labels
 from marcus.core.rgroup_series import (
     drawing_compounds,
+    drawing_id,
+    keep_bare_id,
     keep_series,
     page_captions,
     series_boxes,
@@ -125,8 +127,11 @@ def read_scaffold(
         if not cut and not captions:
             raise BadResult(str(exc)) from None
         rows = salvage_rows(raw, labels)  # [] for an answer that is no rows at all
-    if own:
-        kept = keep_series(rows, own)
+    if doc is not None and bbox is not None:
+        if own:
+            kept = keep_series(rows, own)
+        else:  # no series label: a bare ID under the drawing still limits its rows
+            kept = keep_bare_id(rows, drawing_id(bbox, doc, page, drawings))
         if len(kept) != len(rows):
             log.info("paper %s page %d: %d of %d rows are another series's (own: %s)",
                      paper_id, page, len(rows) - len(kept), len(rows), sorted(own))  # fmt: skip
