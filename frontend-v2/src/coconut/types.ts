@@ -77,4 +77,6 @@ export type SubmitStructure = {
   sameAs?: number[];
   /** The InChIKey of the structure sent ("In COCONUT?"); null or absent: none. */
   inchikey?: string | null;
+  /** The curator's mark: false synthetic (starts left out of the send), true natural. */
+  natural?: boolean | null;
 };

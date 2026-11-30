@@ -4,7 +4,7 @@ import uuid
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, StrictBool, field_validator, model_validator
 
 from marcus.core import annotation as ann
 from marcus.core.drawable import is_drawable
@@ -272,6 +272,18 @@ class BuildOut(BaseModel):
 
 class StepAccepted(BaseModel):
     step_id: uuid.UUID
+
+
+class NaturalIn(BaseModel):
+    """The curator's mark (curator test 2026-11-30): true natural product, false synthetic,
+    null clears it."""
+
+    model_config = ConfigDict(extra="forbid")
+    natural: StrictBool | None
+
+
+class NaturalOut(BaseModel):
+    natural: bool | None
 
 
 class CurationIn(BaseModel):

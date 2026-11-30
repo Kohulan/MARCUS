@@ -15,6 +15,7 @@ export function rowCardProps(r: ReviewRow, segment: SegmentOut, paper: PaperDeta
     alsoOn: r.alsoOn,
     builtFrom: r.builtFrom,
     sameAs: r.sameAs ?? [],
+    paperId: paper.id,
     paperName: paper.display_name,
   };
 }

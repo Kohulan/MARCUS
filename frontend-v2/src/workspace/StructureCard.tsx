@@ -40,6 +40,7 @@ import { rgroupTag } from "./rgroups";
 import StructureActions, { type StructureActionsProps } from "./StructureActions";
 import CoconutCheck from "../coconut/CoconutCheck";
 import { sameAsText } from "./duplicates";
+import NaturalToggle from "./NaturalToggle";
 import "./grid.css";
 
 // Depictions load only for cards near the viewport: one IntersectionObserver for the whole
@@ -100,6 +101,8 @@ export type StructureCardProps = {
   builtFrom?: { segmentId: string; n: number } | null;
   /** The [nn] numbers of the other cards that are the same molecule ("Same as [nn]"). */
   sameAs?: number[];
+  /** The paper's id (the Natural / Synthetic mark saves with it). */
+  paperId?: string;
   /** Ticked for a bulk action; the grid's cards only. */
   selected?: boolean;
   /** The focused segment (`?s=`). */
@@ -160,6 +163,7 @@ function StructureCard({
   coconutOpen = false,
   builtFrom = null,
   sameAs = NO_NUMBERS,
+  paperId,
   paperName = "structure",
   compact = false,
   linked = false,
@@ -340,8 +344,11 @@ function StructureCard({
         )}
         {alsoOn !== null && <p className="card__also">{alsoOn}</p>}
         {sameAs.length > 0 && <p className="card__reason">{sameAsText(sameAs)}</p>}
-        {state === "accepted" && segment.inchikey ? (
+        {state === "accepted" && (paperId || segment.inchikey) ? (
           <p className="card__coconut">
+            {paperId ? (
+              <NaturalToggle paperId={paperId} segmentId={segment.id} natural={segment.natural} tag={tag} />
+            ) : null}
             <CoconutCheck inchikey={segment.inchikey} tag={tag} />
           </p>
         ) : null}

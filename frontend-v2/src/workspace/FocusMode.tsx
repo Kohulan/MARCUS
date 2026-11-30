@@ -39,6 +39,7 @@ import { builtFromText } from "./built";
 import RgroupRows from "./RgroupRows";
 import SideForm from "./SideForm";
 import { sameAsText } from "./duplicates";
+import NaturalToggle from "./NaturalToggle";
 import { ZoomPan } from "./ZoomPan";
 import { boxStyle } from "./pageBox";
 import { resultWord, rgroupNotice } from "./rgroups";
@@ -376,6 +377,11 @@ export default function FocusMode({ ws, rows, segment, onClose }: FocusModeProps
               <p className="fm-compound">{compoundText(segment.compound_id, segment.compound_name)}</p>
             )}
             {(row?.sameAs?.length ?? 0) > 0 && <p className="fm-reason">{sameAsText(row!.sameAs!)}</p>}
+            {state === "accepted" && (
+              <p className="fm-natural">
+                <NaturalToggle paperId={paper.id} segmentId={id} natural={segment.natural} tag={tag} />
+              </p>
+            )}
             {smiles !== null && <Smiles value={smiles} struck={rejected} />}
             {meta !== null && <p className="fm-meta">{meta}</p>}
             {rgroups.length > 0 && (

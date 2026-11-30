@@ -588,3 +588,7 @@ button.fm-marker:focus-visible {
   position: static;
   max-height: none;
 }
+
+.fm-natural {
+  margin: 0;
+}

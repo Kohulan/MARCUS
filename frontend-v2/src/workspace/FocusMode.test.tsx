@@ -218,6 +218,15 @@ describe("focus mode", () => {
     expect(within(region).getByText("Same as [02]")).toBeInTheDocument();
   });
 
+  it("an accepted structure can be marked Natural or Synthetic (curator test 2026-11-30)", async () => {
+    renderAt(
+      paper([segment("s1", { natural: true, curation: curation({ status: "accepted", smiles: null, molfile: null, note: null }) })]),
+      "?s=s1&focus=1",
+    );
+    const region = await focusRegion();
+    expect(within(region).getByRole("button", { name: "Natural [01]" })).toHaveAttribute("aria-pressed", "true");
+  });
+
   it("draws the box from bbox [x0, y0, x1, y1] scaled to the page image", async () => {
     renderAt(paper([segment("s1", { bbox: [248, 702, 1240, 1404] })]), "?s=s1&focus=1");
     const region = await focusRegion();

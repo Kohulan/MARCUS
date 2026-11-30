@@ -351,6 +351,9 @@ export const api = {
       SAVE_TIMEOUT_MS,
     );
   },
+  /** The curator's natural/synthetic mark (curator test 2026-11-30); null clears it. */
+  putNatural: (segmentId: string, natural: boolean | null) =>
+    sendJson<{ natural: boolean | null }>("PUT", `/segments/${enc(segmentId)}/natural`, { natural }),
   runPrediction: (segmentId: string, engine: Engine) =>
     sendJson<StepAccepted>("POST", `/segments/${enc(segmentId)}/predictions`, { engine }),
   segmentImageUrl: (id: string) => `${BASE}/segments/${enc(id)}/image`,

@@ -148,7 +148,10 @@ export default function SubmitForm({
   // checked; "Put back" returns them with what was typed. `picked`: the ticked rows.
   // a later structure of a molecule already in the list starts left out (curator test
   // 2026-11-30: duplicate warning); Put back sends it too
-  const [removed, setRemoved] = useState<Set<string>>(() => laterDuplicates(structures));
+  // and a structure marked synthetic starts left out too
+  const [removed, setRemoved] = useState<Set<string>>(
+    () => new Set([...laterDuplicates(structures), ...structures.filter((s) => s.natural === false).map((s) => s.segmentId)]),
+  );
   const [picked, setPicked] = useState<Set<string>>(() => new Set());
   // What Remove and Put back did, said once (their buttons go or change under the focus).
   const [said, setSaid] = useState("");
@@ -511,6 +514,7 @@ export default function SubmitForm({
                       {s.sameAs?.length ? (
                         <span className="coconut-row__same">{sameAsText(s.sameAs)}</span>
                       ) : null}
+                      {s.natural === false ? <span className="coconut-row__same">Synthetic</span> : null}
                     </span>
                     <StructureCell structure={s} name={row.name} />
                     <div className="coconut-row__fields">
@@ -639,6 +643,7 @@ export default function SubmitForm({
                         {s.sameAs?.length ? (
                           <span className="coconut-row__same">{` ${sameAsText(s.sameAs)}`}</span>
                         ) : null}
+                        {s.natural === false ? <span className="coconut-row__same"> Synthetic</span> : null}
                       </span>
                       <GlassButton
                         tint="clear"

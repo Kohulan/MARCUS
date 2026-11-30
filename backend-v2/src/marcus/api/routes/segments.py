@@ -37,6 +37,8 @@ from marcus.api.schemas import (
     BuildOut,
     CurationIn,
     CurationOut,
+    NaturalIn,
+    NaturalOut,
     PredictionRequest,
     ReadAccepted,
     StepAccepted,
@@ -54,6 +56,7 @@ from marcus.core.models import (
     BuiltSegment,
     Curation,
     InheritedStatus,
+    NaturalMark,
     Owner,
     Prediction,
     RgroupExtraction,
@@ -309,6 +312,28 @@ async def build_structures(
         scaffold_engine=used,
         readings_differ=differ and used is None,
     )
+
+
+@router.put("/segments/{segment_id}/natural", response_model=NaturalOut)
+async def put_natural(
+    segment_id: uuid.UUID,
+    body: NaturalIn,
+    owner: Owner = Depends(current_owner),
+    db: AsyncSession = Depends(get_db),
+) -> NaturalOut:
+    """The curator's natural/synthetic mark (curator test 2026-11-30); null clears it. Leaves
+    the decision as it is. Synthetic structures start left out of COCONUT sends (the UI)."""
+    segment, _ = await get_owned_segment(db, owner, segment_id)
+    mark = await db.get(NaturalMark, segment.id)
+    if body.natural is None:
+        if mark is not None:
+            await db.delete(mark)
+    elif mark is None:
+        db.add(NaturalMark(segment_id=segment.id, natural=body.natural))
+    else:
+        mark.natural = body.natural
+    await db.commit()
+    return NaturalOut(natural=body.natural)
 
 
 @router.put("/segments/{segment_id}/curation", response_model=CurationOut)

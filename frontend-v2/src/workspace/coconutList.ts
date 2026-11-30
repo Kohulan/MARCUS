@@ -87,6 +87,7 @@ export function coconutStructures(
       cropUrl: api.segmentImageUrl(s.id),
       sameAs: dups.get(main.id) ?? [],
       inchikey: s.inchikey ?? null,
+      natural: s.natural ?? null,
     });
   });
   return { send, held };

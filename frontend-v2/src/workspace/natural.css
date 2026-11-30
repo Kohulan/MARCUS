@@ -1,0 +1,32 @@
+/* Natural / Synthetic (NaturalToggle; curator test 2026-11-30): a small segmented pair. */
+.natural-toggle {
+  display: inline-flex;
+  border: 1px solid var(--hair);
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.natural-toggle__btn {
+  padding: 2px 8px;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.natural-toggle__btn + .natural-toggle__btn {
+  border-left: 1px solid var(--hair);
+}
+
+.natural-toggle__btn[aria-pressed="true"] {
+  background-color: var(--charcoal);
+  color: var(--paper);
+}
+
+.natural-toggle__btn:focus-visible {
+  outline: 2px solid var(--charcoal);
+  outline-offset: -2px;
+}

@@ -491,6 +491,20 @@ describe("batch form: In COCONUT? (curator test 2026-11-30)", () => {
   });
 });
 
+describe("batch form: synthetic structures (curator test 2026-11-30)", () => {
+  it("a structure marked synthetic starts left out, tagged Synthetic", () => {
+    sessionStorage.setItem(TOKEN_KEY, TOKEN);
+    renderForm([
+      { segmentId: "s1", n: 1, smiles: "CCO", name: "A" },
+      { segmentId: "s2", n: 2, smiles: "CCN", name: "B", natural: false },
+    ]);
+    expect(screen.queryByLabelText("Name for structure 2")).toBeNull();
+    const removed = screen.getByRole("region", { name: "Removed from this send (1)" });
+    expect(within(removed).getByText("Synthetic")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Send 1 to COCONUT" })).toBeInTheDocument();
+  });
+});
+
 describe("CoconutLogin", () => {
   it("logs in and hands the token back; the password is not logged", async () => {
     const log = vi.spyOn(console, "log");

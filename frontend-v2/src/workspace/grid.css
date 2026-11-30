@@ -580,5 +580,10 @@
 
 /* "In COCONUT?" on an accepted card (curator test 2026-11-30). */
 .card__coconut {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
   margin: 0;
 }
+

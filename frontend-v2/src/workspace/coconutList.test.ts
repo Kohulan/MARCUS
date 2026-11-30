@@ -202,6 +202,11 @@ describe("coconutStructures: the starting fields, as the side form starts them",
     expect(list.send[0]?.inchikey).toBe("K");
   });
 
+  it("carries the natural/synthetic mark (curator test 2026-11-30)", () => {
+    const list = coconutStructures([{ ...segment("s1", { status: "accepted" }), natural: false }], "decimer");
+    expect(list.send[0]?.natural).toBe(false);
+  });
+
   it("names the other structures of the same molecule (curator test 2026-11-30)", () => {
     const list = coconutStructures(
       [

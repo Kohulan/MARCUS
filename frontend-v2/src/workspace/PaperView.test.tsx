@@ -432,6 +432,13 @@ describe("Paper view", () => {
     expect(screen.queryByRole("button", { name: "In COCONUT? [02]" })).toBeNull();
   });
 
+  it("an accepted card can be marked Natural or Synthetic (curator test 2026-11-30)", async () => {
+    const accepted = { status: "accepted" as const, smiles: null, molfile: null, note: null };
+    renderAt(paper([segment("s1", { page: 0, curation: accepted, natural: false }), segment("s2", { page: 0, idx: 1 })]));
+    expect(await screen.findByRole("button", { name: "Synthetic [01]" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.queryByRole("button", { name: "Synthetic [02]" })).toBeNull();
+  });
+
   it("a ready page zooms on its own (curator test 2026-11-30)", async () => {
     renderAt(paper([segment("s1", { page: 0 })]));
     const img = await screen.findByRole("img", { name: "Page 1" });
