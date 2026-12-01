@@ -61,7 +61,14 @@ FROM run-${VARIANT}
 ARG LLAMA_COMMIT=7fce5439fe451cd48340b112ec37d2befe02c776
 LABEL org.opencontainers.image.revision="${LLAMA_COMMIT}" \
       org.opencontainers.image.source="https://github.com/ggml-org/llama.cpp"
-RUN apt-get update \
+# Security fixes released after the base image was built: apt-get upgrade, with the NVIDIA CUDA
+# repository (cuda variant) switched off first, so the CUDA libraries stay at the base image's
+# versions.
+RUN true \
+    && for f in /etc/apt/sources.list.d/cuda*.list /etc/apt/sources.list.d/cuda*.sources; do \
+         if [ -e "$f" ]; then mv "$f" "$f.off"; fi; done \
+    && apt-get update \
+    && DEBIAN_FRONTEND=noninteractive apt-get upgrade -y --no-install-recommends \
     && apt-get install -y --no-install-recommends libgomp1 curl \
     && rm -rf /var/lib/apt/lists/* \
     && groupadd --system --gid 10001 marcus \

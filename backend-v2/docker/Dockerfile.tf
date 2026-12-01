@@ -129,9 +129,17 @@ RUN python /tmp/unpack_decimer_weights.py /tmp /opt/pystow/DECIMER-V2 \
     && chmod -R a+rX /opt/pystow
 
 FROM base AS runtime
-RUN apt-get update \
+# Security fixes released after the base image was built: apt-get upgrade, with the NVIDIA CUDA
+# repository (cuda variant) switched off first, so CUDA and cuDNN stay at the base image's
+# versions. The interpreter's own setuptools is unused (the app runs in /app/.venv): removed.
+RUN true \
+    && for f in /etc/apt/sources.list.d/cuda*.list /etc/apt/sources.list.d/cuda*.sources; do \
+         if [ -e "$f" ]; then mv "$f" "$f.off"; fi; done \
+    && apt-get update \
+    && DEBIAN_FRONTEND=noninteractive apt-get upgrade -y --no-install-recommends \
     && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends libgomp1 tzdata \
     && rm -rf /var/lib/apt/lists/* \
+    && if "$MARCUS_PYTHON" -m pip --version >/dev/null 2>&1; then "$MARCUS_PYTHON" -m pip uninstall -y -q setuptools; fi \
     && groupadd --system --gid 10001 marcus \
     && useradd --system --uid 10001 --gid marcus --home-dir /nonexistent --shell /usr/sbin/nologin marcus \
     && mkdir -p /data && chown marcus:marcus /data
