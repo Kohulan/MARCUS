@@ -184,33 +184,49 @@ function Spec({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-/** The question the reader is at: the last one whose heading passed a line near the top. */
+/** The question the reader is at: the one the address names (#data) while it is on screen,
+ * else the last one whose heading has passed the reading line. The line sits 96 px down the
+ * window and slides to its bottom over the page's last screen, so the last questions (which
+ * can never scroll up to 96 px) are reached too. */
 function useCurrentQuestion(): string | null {
   const [current, setCurrent] = useState<string | null>(null);
   useEffect(() => {
-    const ids = DOC_GROUPS.flatMap((g) => g.items.map((i) => i.id));
-    const sections = ids
-      .map((id) => document.getElementById(id))
+    const sections = DOC_GROUPS.flatMap((g) => g.items)
+      .map((i) => document.getElementById(i.id))
       .filter((el): el is HTMLElement => el !== null);
-    if (sections.length === 0 || typeof IntersectionObserver === "undefined") return;
-    const seen = new Set<string>();
+    if (sections.length === 0) return;
+    let frame = 0;
     const pick = () => {
-      // the first question still (partly) under the top line is the one being read
-      const next = sections.find((s) => seen.has(s.id))?.id ?? null;
+      frame = 0;
+      const view = window.innerHeight;
+      const left = document.documentElement.scrollHeight - view - window.scrollY;
+      const line = 96 + (view - 96) * Math.max(0, 1 - left / view);
+      const named = sections.find((s) => `#${s.id}` === window.location.hash);
+      const top = named?.getBoundingClientRect().top;
+      let next = sections[0]!.id;
+      if (named && top !== undefined && top >= 0 && top < view - 48) {
+        next = named.id;
+      } else {
+        for (const s of sections) {
+          if (s.getBoundingClientRect().top > line) break;
+          next = s.id;
+        }
+      }
       setCurrent((prev) => (prev === next ? prev : next));
     };
-    const io = new IntersectionObserver(
-      (entries) => {
-        for (const e of entries) {
-          if (e.isIntersecting) seen.add(e.target.id);
-          else seen.delete(e.target.id);
-        }
-        pick();
-      },
-      { rootMargin: "-96px 0px -55% 0px" },
-    );
-    sections.forEach((s) => io.observe(s));
-    return () => io.disconnect();
+    const later = () => {
+      if (!frame) frame = requestAnimationFrame(pick);
+    };
+    later();
+    window.addEventListener("scroll", later, { passive: true });
+    window.addEventListener("resize", later);
+    window.addEventListener("hashchange", later);
+    return () => {
+      window.removeEventListener("scroll", later);
+      window.removeEventListener("resize", later);
+      window.removeEventListener("hashchange", later);
+      if (frame) cancelAnimationFrame(frame);
+    };
   }, []);
   return current;
 }
@@ -242,10 +258,13 @@ function Index({ current }: { current: string | null }) {
     const box = nav.current;
     if (!box) return;
     let frame = 0;
+    let last = "";
     const fit = () => {
       frame = 0;
       const top = Math.max(20, box.getBoundingClientRect().top);
-      box.style.setProperty("--docs-index-max", `${Math.max(240, window.innerHeight - top - 76)}px`);
+      const max = `${Math.max(240, window.innerHeight - top - 76)}px`;
+      // once stuck the value holds: no style write (and recalc) on every scroll frame
+      if (max !== last) box.style.setProperty("--docs-index-max", (last = max));
     };
     const later = () => {
       if (!frame) frame = requestAnimationFrame(fit);
@@ -263,7 +282,9 @@ function Index({ current }: { current: string | null }) {
   useEffect(() => {
     const box = nav.current;
     const link = box?.querySelector<HTMLElement>('a[aria-current="true"]');
-    if (!box || !link || box.scrollHeight <= box.clientHeight) return;
+    // a link in a folded group has no box: measuring it would throw the index to its top
+    if (!box || !link || link.getClientRects().length === 0) return;
+    if (box.scrollHeight <= box.clientHeight) return;
     const top = link.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop;
     if (top < box.scrollTop + 24 || top > box.scrollTop + box.clientHeight - 48) {
       box.scrollTop = Math.max(0, top - box.clientHeight / 3);
@@ -700,7 +721,7 @@ export default function Docs() {
             <ul>
               <li>
                 <UI>Build structures</UI> makes one card per compound, each marked{" "}
-                <UI>Built from [nn]</UI> and named from the table.
+                <Data>Built from [nn]</Data> and named from the table.
               </li>
               <li>
                 <UI>Edit</UI> lets you correct a cell or add a row before you build; the table then

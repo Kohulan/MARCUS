@@ -101,6 +101,30 @@ test.describe("build structures", { tag: "@mocked" }, () => {
     await expectNoA11yViolations(page);
   });
 
+  test("a long R-groups tag never covers the card's [nn] · page label (docs screenshot, 2026-12-01)", async ({
+    page,
+  }) => {
+    const data = structuredClone(paper) as unknown as { segments: Seg[] };
+    const scaffold = data.segments[0]!;
+    for (const p of scaffold.predictions) p.rgroups = ["R1", "R2", "R3", "R4", "R6"];
+    await page.route(`**/api/v2/papers/${PID}`, (route) => route.fulfill(json(data)));
+    await page.goto(`/app/papers/${PID}`);
+    const card = page.locator(`article[data-segment-id="${FIRST}"]`);
+    const tag = card.locator(".card__tagrow .tag--rgroups");
+    await expect(tag).toBeVisible();
+    for (const width of [1440, 1100]) {
+      await page.setViewportSize({ width, height: 1000 });
+      // the tag (on its own line or not) starts right of where the label ends
+      const [l, t] = await card.evaluate((c) =>
+        [".card__tagrow .card__tag", ".card__tagrow .tag--rgroups"].map((sel) => {
+          const r = c.querySelector(sel)!.getBoundingClientRect();
+          return { left: r.left, right: r.right };
+        }),
+      );
+      expect(t!.left, `${width}px`).toBeGreaterThanOrEqual(l!.right);
+    }
+  });
+
   test("Edit changes a row; Save keeps the edited rows (curator test 2026-11-30)", async ({ page }) => {
     const paperData = structuredClone(paper) as unknown as { segments: Seg[] };
     const scaffold = paperData.segments[0]!;

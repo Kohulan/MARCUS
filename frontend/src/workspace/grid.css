@@ -198,11 +198,13 @@
   min-width: 0;
 }
 
+/* Never shrinks below its short [nn] · page text: a long R-groups tag takes the room left
+   and ends in its ellipsis instead of covering the label. */
 .card__pick {
   display: inline-flex;
+  flex: none;
   align-items: center;
   gap: 8px;
-  min-width: 0;
   cursor: pointer;
 }
 

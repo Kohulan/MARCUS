@@ -13,7 +13,8 @@ afterEach(() => {
 // The pre-rendered HTML must hydrate without a mismatch, which also proves no
 // component reads window, document, localStorage or matchMedia during render.
 describe("pre-rendered pages hydrate cleanly", () => {
-  it.each(["/", "/about", "/privacy", "/disclaimer", "/no-such-page"])("%s", async (url) => {
+  const urls = ["/", "/about", "/docs", "/privacy", "/disclaimer", "/no-such-page"];
+  it.each(urls)("%s", async (url) => {
     const html = render(url);
     expect(html).toContain("<h1");
 

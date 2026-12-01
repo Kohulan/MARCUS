@@ -82,7 +82,7 @@ export default function Header() {
     if (nav.current) place(nav.current, drop.current, e.currentTarget);
   };
 
-  // Arrow keys, Home and End move focus along the three items. With Alt, Ctrl or Meta the
+  // Arrow keys, Home and End move focus along the items. With Alt, Ctrl or Meta the
   // key is the browser's (Alt+← and Cmd+← go Back).
   const onKeyDown = (e: KeyboardEvent<HTMLElement>) => {
     if (e.altKey || e.ctrlKey || e.metaKey) return;

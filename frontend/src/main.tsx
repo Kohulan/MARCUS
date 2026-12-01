@@ -19,7 +19,7 @@ const tree = (
   </StrictMode>
 );
 
-// Pre-rendered pages (/, /about, /privacy, /disclaimer, 404) arrive with
+// Pre-rendered pages (/, /about, /docs, /privacy, /disclaimer, 404) arrive with
 // markup and are hydrated; the /app shell arrives empty and is rendered.
 if (container.firstElementChild) {
   hydrateRoot(container, tree);
