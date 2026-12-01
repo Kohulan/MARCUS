@@ -448,7 +448,9 @@ class SegmentNumber(Base):
     column: the migration tests of older revisions insert segments through the ORM."""
 
     __tablename__ = "segment_numbers"
-    __table_args__ = (UniqueConstraint("paper_id", "number", name="uq_segment_numbers_paper_number"),)
+    __table_args__ = (
+        UniqueConstraint("paper_id", "number", name="uq_segment_numbers_paper_number"),
+    )
 
     segment_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), ForeignKey("segments.id", ondelete="CASCADE"), primary_key=True
@@ -467,6 +469,11 @@ class DrawnSegment(Base):
     segment_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), ForeignKey("segments.id", ondelete="CASCADE"), primary_key=True
     )
+    # A redrawn segmenter box: its first box, crop and drawing flag (the segmentation cache
+    # keeps them, 0027); NULL for a box the curator drew new.
+    orig_bbox: Mapped[list[int] | None] = mapped_column(ARRAY(Integer), nullable=True)
+    orig_sha256: Mapped[str | None] = mapped_column(CHAR(64), nullable=True)
+    orig_check_drawing: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
 
 
 class NaturalMark(Base):

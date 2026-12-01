@@ -279,6 +279,8 @@ export interface StepAccepted {
 
 /** A present `note` key (string or null) replaces the note; an absent one keeps it. */
 export interface BulkCurationItem {
+  /** The box the card showed (a redraw since is refused: 409 box_changed). */
+  box?: readonly number[];
   segment_id: string;
   status: CurationStatus;
   note?: string | null;

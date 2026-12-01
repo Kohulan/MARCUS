@@ -6,6 +6,7 @@ from fastapi.responses import FileResponse, Response
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from marcus.api.box_version import BoxParam, check_boxes, lock_paper, parse_box
 from marcus.api.chem import check_curation
 from marcus.api.chempool import CHEM
 from marcus.api.decisions import record_decisions
@@ -59,7 +60,6 @@ from marcus.core.models import (
     InheritedStatus,
     NaturalMark,
     Owner,
-    Paper,
     Prediction,
     RgroupExtraction,
     Step,
@@ -233,6 +233,7 @@ async def read_segment_route(
 )
 async def build_structures(
     segment_id: uuid.UUID,
+    box: str | None = BoxParam,
     owner: Owner = Depends(current_owner),
     db: AsyncSession = Depends(get_db),
 ) -> BuildOut:
@@ -247,6 +248,8 @@ async def build_structures(
     for that (owner, 2026-11-27).
     409 {"detail": "built" | "no_rgroups" | "no_rows"}."""
     segment, paper = await get_owned_segment(db, owner, segment_id)
+    # a card that showed a box redrawn since: told so first (checked again under the lock)
+    await check_boxes(db, [(segment.id, parse_box(box))])
     if await db.get(BuiltSegment, segment.id) is not None:
         raise HTTPException(status_code=409, detail="built")
     curation = await db.get(Curation, segment.id)
@@ -273,8 +276,11 @@ async def build_structures(
     # the curator's edited rows first (curator test 2026-11-30), else the shown reading's
     edited = await db.get(CuratedRgroupRows, segment.id)
     extraction = await db.get(RgroupExtraction, shown.id) if shown is not None else None
-    if edited is not None and edited.rows:
+    if edited is not None:
+        # the curator's rows, also none at all (every row deleted is their answer)
         rows = list(edited.rows)
+        if not rows:
+            raise HTTPException(status_code=409, detail="no_rows")
     elif extraction is not None and extraction.status == "done" and extraction.rows:
         rows = list(extraction.rows)
     else:
@@ -303,6 +309,13 @@ async def build_structures(
                 best, outcomes, used = n, tried, other.engine
                 smiles, molfile = other.smiles, other.molfile
     scaffold = ("molfile", molfile) if molfile else ("smiles", smiles or "")
+    # the box the card showed, under the paper lock a redraw takes (apply_build locks it too)
+    await lock_paper(db, paper.id)
+    try:
+        await check_boxes(db, [(segment.id, parse_box(box))])
+    except HTTPException:
+        await db.rollback()
+        raise
     try:
         summary = await db.run_sync(lambda s: apply_build(s, segment.id, scaffold, outcomes, names))
     except IsBuilt:
@@ -326,12 +339,15 @@ async def build_structures(
 async def put_natural(
     segment_id: uuid.UUID,
     body: NaturalIn,
+    box: str | None = BoxParam,
     owner: Owner = Depends(current_owner),
     db: AsyncSession = Depends(get_db),
 ) -> NaturalOut:
     """The curator's natural/synthetic mark (curator test 2026-11-30); null clears it. Leaves
     the decision as it is. Synthetic structures start left out of COCONUT sends (the UI)."""
-    segment, _ = await get_owned_segment(db, owner, segment_id)
+    segment, paper = await get_owned_segment(db, owner, segment_id)
+    await lock_paper(db, paper.id)
+    await check_boxes(db, [(segment.id, parse_box(box))])
     mark = await db.get(NaturalMark, segment.id)
     if body.natural is None:
         if mark is not None:
@@ -350,14 +366,28 @@ async def put_curation(
     body: CurationIn,
     decision: bool = False,
     shown_prediction_id: uuid.UUID | None = None,
+    box: str | None = BoxParam,
     owner: Owner = Depends(current_owner),
     db: AsyncSession = Depends(get_db),
 ) -> CurationOut:
     segment, paper = await get_owned_segment(db, owner, segment_id, with_labels=True)
-    # the paper lock a box redraw takes (marcus.core.boxes): a decision never lands mid-redraw
-    await db.execute(select(Paper.id).where(Paper.id == paper.id).with_for_update())
+    named = named_on(paper.rgroup_text_labels, segment.page)
+    rgroups: list[str] | None = None  # no structure of its own: nothing to label
+    if body.smiles is not None or body.molfile is not None:
+        error, rgroups = await CHEM.run(check_curation, body.smiles, body.molfile)
+        if error is not None:
+            field, msg = error
+            raise HTTPException(
+                status_code=422,
+                detail=[{"type": "value_error", "loc": ["body", field], "msg": msg}],
+            )
+    # The paper lock a box redraw takes (marcus.core.boxes), after the chem check (no lock held
+    # across it): a decision never lands mid-redraw, nor on a box the card did not show.
+    await lock_paper(db, paper.id)
+    await check_boxes(db, [(segment.id, parse_box(box))])
     # ?shown_prediction_id=: the prediction the card showed, frozen with a decision on it
-    # (marcus.api.decisions); it must be this segment's own.
+    # (marcus.api.decisions); it must be this segment's own (checked under the lock: a redraw
+    # deletes the old predictions).
     if (
         shown_prediction_id is not None
         and await db.scalar(
@@ -370,16 +400,6 @@ async def put_curation(
             detail=[{"type": "value_error", "loc": ["query", "shown_prediction_id"],
                      "msg": "not a prediction of this segment"}],
         )  # fmt: skip
-    named = named_on(paper.rgroup_text_labels, segment.page)
-    rgroups: list[str] | None = None  # no structure of its own: nothing to label
-    if body.smiles is not None or body.molfile is not None:
-        error, rgroups = await CHEM.run(check_curation, body.smiles, body.molfile)
-        if error is not None:
-            field, msg = error
-            raise HTTPException(
-                status_code=422,
-                detail=[{"type": "value_error", "loc": ["body", field], "msg": msg}],
-            )
     # A status inherited from a main-figure structure is shown as unchecked while it does not
     # hold: a note or structure edit sends that back, so it keeps the stored status (and its
     # mark). Only a decision on this card replaces it.

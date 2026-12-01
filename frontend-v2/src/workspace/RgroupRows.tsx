@@ -4,8 +4,8 @@
 // Every value is model text: rendered as React text only, and marked as output to check.
 import { useQueryClient } from "@tanstack/react-query";
 import { useContext, useState } from "react";
-import { api, errorText } from "../api/client";
-import { refreshPaper } from "../api/queries";
+import { api, errorText, isBoxChanged } from "../api/client";
+import { keys, refreshPaper } from "../api/queries";
 import type { BuildFailure, RgroupRow } from "../api/types";
 import { GlassButton } from "../ui/GlassButton";
 import {
@@ -34,6 +34,8 @@ type Props = {
   tag: string;
   /** The card's size: the table scrolls inside a short box. */
   compact?: boolean;
+  /** The scaffold's box: an edit from a card showing a box redrawn since is refused. */
+  box?: readonly number[] | null;
 };
 
 const cell = (row: RgroupRow, label: string): string =>
@@ -68,10 +70,11 @@ export default function RgroupRows({
   labels,
   tag,
   compact = false,
+  box = null,
 }: Props) {
-  const { available, extraction, pending, start } = useRgroupReading(predictionId);
+  const { available, loaded, extraction, pending, start } = useRgroupReading(predictionId);
   // the curator's own rows (curator test 2026-11-30): shown over the reading's, built first
-  const { edited, save, reset } = useEditedRows(segmentId);
+  const { edited, loaded: editedLoaded, save, reset } = useEditedRows(segmentId, box);
   const [draft, setDraft] = useState<RgroupRow[] | null>(null);
   const [saving, setSaving] = useState(false);
   const client = useQueryClient();
@@ -110,16 +113,25 @@ export default function RgroupRows({
       setDraft(null);
     } catch (err) {
       setProblem(`Not saved: ${errorText(err)}`);
+      if (isBoxChanged(err)) boxChanged();
     } finally {
       setSaving(false);
     }
   }
+  /** Redrawn in another tab: the table and the paper are read again; the draft was for the old crop. */
+  function boxChanged() {
+    setDraft(null);
+    void client.invalidateQueries({ queryKey: keys.rgroupRows(segmentId) });
+    if (paperId !== null) refreshPaper(client, paperId);
+  }
+
   async function resetRows() {
     setProblem(null);
     try {
       await reset();
     } catch (err) {
       setProblem(`Not reset: ${errorText(err)}`);
+      if (isBoxChanged(err)) boxChanged();
     }
   }
 
@@ -139,12 +151,13 @@ export default function RgroupRows({
     setProblem(null);
     setBuilding(true);
     try {
-      const out = await api.buildStructures(segmentId);
+      const out = await api.buildStructures(segmentId, box);
       setBuiltOn(out.scaffold_engine ?? null);
       setDiffer(out.readings_differ === true);
       if (paperId !== null) refreshPaper(client, paperId);
     } catch (err) {
       setProblem(`Not built: ${errorText(err)}`);
+      if (isBoxChanged(err)) boxChanged();
     } finally {
       setBuilding(false);
     }
@@ -258,7 +271,11 @@ export default function RgroupRows({
         </div>
       )}
       {draft === null && rows !== null && rows.length === 0 && (
-        <p className="rg__note">No R-group definitions found on the page.</p>
+        <p className="rg__note">
+          {edited !== null
+            ? "Every row was deleted. Reset brings back the reading."
+            : "No R-group definitions found on the page."}
+        </p>
       )}
       {rows !== null && extraction?.truncated && (
         <p className="rg__note">Cut short: later rows are missing.</p>
@@ -309,7 +326,7 @@ export default function RgroupRows({
               </GlassButton>
             )}
             {askable && (
-              <GlassButton tint="clear" size="sm" onClick={startEdit}>
+              <GlassButton tint="clear" size="sm" disabled={!loaded || !editedLoaded} onClick={startEdit}>
                 Edit
               </GlassButton>
             )}

@@ -6,7 +6,7 @@ import { structureTag } from "../ui/tag";
 import type { CardState } from "./cardState";
 import { boxStyle } from "./pageBox";
 import { rgroupTag } from "./rgroups";
-import { type Bbox, BoxTools, DrawLayer, type SelectedBox } from "./BoxTool";
+import { type Bbox, BoxTools, DrawLayer, type SelectedBox, useBoxDrawing } from "./BoxTool";
 import { ZoomPan } from "./ZoomPan";
 
 export type PageMarker = {
@@ -54,7 +54,7 @@ type Props = {
   onNewBox?: ((page0: number, bbox: Bbox) => void) | undefined;
   /** The selected structure's box, when it is on this page (Redraw, Delete box). */
   selectedBox?: SelectedBox | null | undefined;
-  onRedrawBox?: ((segmentId: string, bbox: Bbox) => void) | undefined;
+  onRedrawBox?: ((segmentId: string, bbox: Bbox, seen: readonly number[]) => void) | undefined;
   onDeleteBox?: ((segmentId: string) => void) | undefined;
 };
 
@@ -94,13 +94,15 @@ function PageWithBoxes({
   const broken = failedSrc === src;
   const ready = imageKind === "ready" && !broken;
   // the box tool: drawing a new box, or the selected structure's again
-  const [drawing, setDrawing] = useState<"new" | "redraw" | null>(null);
-  const toggle = (mode: "new" | "redraw") => setDrawing((d) => (d === mode ? null : mode));
-  const drawn = (bbox: Bbox) => {
-    if (drawing === "new") onNewBox?.(page0, bbox);
-    else if (drawing === "redraw" && selectedBox) onRedrawBox?.(selectedBox.segmentId, bbox);
-    setDrawing(null);
-  };
+  const {
+    mode: drawing,
+    toggle,
+    drawn,
+  } = useBoxDrawing(
+    selectedBox,
+    (bbox) => onNewBox?.(page0, bbox),
+    (segmentId, bbox, seen) => onRedrawBox?.(segmentId, bbox, seen),
+  );
   const tools = onNewBox ? (
     <BoxTools
       label={label}

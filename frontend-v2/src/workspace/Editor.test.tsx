@@ -345,7 +345,7 @@ describe("segment caller (useSaveCuration + editorChange)", () => {
       smiles: "CCO",
       molfile: "M",
       note: "n",
-    }, false);
+    }, false, null, expect.any(Array));
   });
 
   it("an unchecked structure becomes accepted on save", async () => {
@@ -362,7 +362,7 @@ describe("segment caller (useSaveCuration + editorChange)", () => {
       smiles: "CCO",
       molfile: "M",
       note: null,
-    }, true);
+    }, true, null, expect.any(Array));
   });
 
   it("a rejected structure stays rejected; the SMILES field clears the stored molfile", async () => {
@@ -383,7 +383,7 @@ describe("segment caller (useSaveCuration + editorChange)", () => {
       smiles: "CCN",
       molfile: null,
       note: "why",
-    }, false);
+    }, false, null, expect.any(Array));
     await waitFor(() =>
       expect(client.getQueryData<PaperDetail>(keys.paper("p1"))?.segments[0]?.curation).toEqual({
         status: "rejected",

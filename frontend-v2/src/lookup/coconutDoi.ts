@@ -9,6 +9,15 @@ export const COCONUT_PAGE_SIZE = 20;
 
 export type CoconutDoiCount = { count: number; more: boolean; url: string };
 
+/** A search answer in one of the shapes COCONUT gives (rows reads them); anything else is no
+ *  answer (a maintenance page, an error body): never "nothing found". */
+export function isSearchAnswer(body: unknown): boolean {
+  if (Array.isArray(body)) return true;
+  if (!isRecord(body)) return false;
+  const data = body.data;
+  return (isRecord(data) && Array.isArray(data.data)) || Array.isArray(data) || Array.isArray(body.results);
+}
+
 /** The rows of a COCONUT search answer, whatever shape it takes (also coconutInchikey). */
 export function rows(body: unknown): unknown[] {
   if (Array.isArray(body)) return body;

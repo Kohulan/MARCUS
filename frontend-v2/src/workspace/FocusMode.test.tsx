@@ -269,7 +269,7 @@ describe("focus mode", () => {
       smiles: null,
       molfile: null,
       note: null,
-    }, true);
+    }, true, null, expect.any(Array));
     expect(within(region).getByRole("img", { name: "Accepted" })).toBeInTheDocument();
   });
 
@@ -306,7 +306,7 @@ describe("focus mode", () => {
       smiles: "CCO",
       molfile: "<m>",
       note: "n",
-    }, true);
+    }, true, null, expect.any(Array));
   });
 
   it("R rejects with the same rule and lands the charcoal Rejected stamp", async () => {
@@ -327,7 +327,7 @@ describe("focus mode", () => {
       smiles: "CCO",
       molfile: "<m>",
       note: "n",
-    }, true);
+    }, true, null, expect.any(Array));
     expect(within(region).getByRole("img", { name: "Rejected" })).toBeInTheDocument();
   });
 
@@ -392,7 +392,7 @@ describe("focus mode", () => {
       smiles: "CCO",
       molfile: "<m>",
       note: "ring closure unclear",
-    }, false);
+    }, false, null, expect.any(Array));
     // An unchanged note is not saved again on the next blur.
     note.focus();
     fireEvent.blur(note);
@@ -557,6 +557,8 @@ describe("focus mode", () => {
       "s1",
       { status: "accepted", smiles: "CCO", molfile: null, note: "n" },
       true,
+      null,
+      expect.any(Array), // the box the card showed
     ]);
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Edit structure" })).toBeNull());
     expect(within(region).getByRole("img", { name: "Accepted" })).toBeInTheDocument();
@@ -628,6 +630,24 @@ describe("focus mode", () => {
       press("a");
       await waitFor(() => expect(put).toHaveBeenCalledTimes(1));
       expect(put.mock.calls[0]![0]).toBe("s2");
+    },
+  );
+
+  it.each([
+    ["e", "Edit structure"],
+    ["c", /Compare engines/],
+  ] as const)(
+    "a dialog (%s) whose structure's box is redrawn in another tab closes (it showed the old crop)",
+    async (key, dialogName) => {
+      putSpy();
+      renderAt(paper([segment("s1"), segment("s2")]), "?s=s1&focus=1");
+      await focusRegion();
+      press(key);
+      await screen.findByRole("dialog", { name: dialogName });
+      act(() => {
+        client.setQueryData(keys.paper(ID), paper([segment("s1", { bbox: [9, 9, 99, 99] }), segment("s2")]));
+      });
+      await waitFor(() => expect(screen.queryByRole("dialog", { name: dialogName })).toBeNull());
     },
   );
 

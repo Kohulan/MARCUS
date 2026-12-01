@@ -379,6 +379,25 @@ def shown_source(
     return "smiles", pick.smiles
 
 
+def shown_key(
+    paper_engine: str,
+    curation: Curation | None,
+    predictions: list[Prediction],
+    use_frozen: bool = True,
+) -> tuple[str | None, tuple[str, str] | None]:
+    """The InChIKey of the structure a card shows when it is known without the chem process (the
+    shown prediction's stored key), else the structure to compute it from (shown_source: a
+    curated structure, or an old prediction stored without a key); (None, None) for none."""
+    source = shown_source(paper_engine, curation, predictions, use_frozen)
+    if source is None or (curation is not None and (curation.smiles or curation.molfile)):
+        return None, source
+    frozen = curation.shown_prediction_id if curation is not None and use_frozen else None
+    pick = pick_prediction(predictions, paper_engine, frozen)
+    if pick is not None and pick.inchikey:
+        return pick.inchikey, None
+    return None, source
+
+
 # InChIKeys already computed, per (kind, sha256 of the value): a paper's live refreshes ask the
 # chem process only for structures it has not seen. Bounded, oldest out first.
 _KEYS: OrderedDict[tuple[str, str], str | None] = OrderedDict()
@@ -852,16 +871,23 @@ async def segments_out(
     # the InChIKey of the structure each card shows (duplicate warning, COCONUT check; curator
     # test 2026-11-30): from the same cache the repeat links use; missing while the chem
     # process is busy (None, as for no structure)
-    sources = {
-        seg.id: shown_source(
+    # the shown prediction's stored key where it has one; only curated structures (and old
+    # predictions without a key) need the chem process
+    known_or_source = {
+        seg.id: shown_key(
             paper.engine, curations.get(seg.id), predictions[seg.id], seg.id not in stale
         )
         for seg in segments
     }
-    needed = [src for src in sources.values() if src is not None]
+    needed = [src for _, src in known_or_source.values() if src is not None]
     # the links could not be made (the chem process busy, or the IDs not known yet): only what
     # is cached, no second trip in this read
     keys = await _known_keys(needed) if entries is not None else _cached_keys(needed)
+
+    def key_of(seg_id: uuid.UUID) -> str | None:
+        stored, src = known_or_source.get(seg_id, (None, None))  # none for a candidate
+        return stored if stored is not None else (keys.get(src) if src is not None else None)
+
     in_paper = select(Segment.id).where(Segment.paper_id == paper.id).scalar_subquery()
     drawn = set(
         await db.scalars(
@@ -880,9 +906,7 @@ async def segments_out(
             bbox=list(seg.bbox),
             repeat_of=repeats.get(seg.id),
             check_drawing=seg.id in flagged,
-            inchikey=keys.get(src)
-            if (src := sources.get(seg.id)) is not None
-            else None,  # none for a candidate
+            inchikey=key_of(seg.id),
             drawn=seg.id in drawn,
             natural=natural_shown(seg.id, marks, repeats.get(seg.id), built_from.get(seg.id)),
             number=numbers.get(seg.id),

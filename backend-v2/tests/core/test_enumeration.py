@@ -264,3 +264,15 @@ def test_a_misread_label_number_takes_the_rows_value_of_the_same_kind():
     )  # fmt: skip
     assert isinstance(build_row(scaffold, {"R1": "OCH3", "R3": "H"}), str)  # R7 and R2 lack
     assert isinstance(build_row(scaffold_of("[7*]c1ccc(*)cc1", None), {"X": "Cl", "R2": "H"}), str)
+
+
+def test_a_built_structures_key_is_the_key_of_its_smiles():
+    """The stored key of a built structure is computed from its SMILES, as the read path and the
+    repeat links compute every other key (one path: no card whose key differs from its link)."""
+    from rdkit import Chem
+
+    from marcus.core.enumeration import build_rows
+
+    out = build_rows("[1*]c1ccc(O)cc1", None, [{"compound": "a", "groups": {"R1": "OMe"}}])
+    smiles, key = out[0]["smiles"], out[0]["inchikey"]
+    assert key == Chem.MolToInchiKey(Chem.MolFromSmiles(smiles))

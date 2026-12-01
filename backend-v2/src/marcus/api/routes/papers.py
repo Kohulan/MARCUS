@@ -23,6 +23,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from marcus.api import annotation as annotations
 from marcus.api import export
 from marcus.api import rgroups as rgroup_reads
+from marcus.api.box_version import check_boxes, lock_paper
 from marcus.api.chempool import CHEM
 from marcus.api.decisions import record_decisions
 from marcus.api.deps import (
@@ -231,7 +232,7 @@ async def put_bulk_curation(
     paper = await get_owned_paper(db, owner, paper_id)
     # the paper lock a box redraw takes (marcus.core.boxes), before the segment rows: no
     # decision lands mid-redraw, and one lock order everywhere
-    await db.execute(select(Paper.id).where(Paper.id == paper.id).with_for_update())
+    await lock_paper(db, paper.id)
     ids = [item.segment_id for item in body.items]
     locked = set(
         (
@@ -247,6 +248,11 @@ async def put_bulk_curation(
     if len(locked) != len(ids):
         await db.rollback()
         raise not_found()
+    try:
+        await check_boxes(db, [(item.segment_id, item.box) for item in body.items])
+    except HTTPException:
+        await db.rollback()
+        raise
     rows = {
         c.segment_id: c
         for c in (await db.execute(select(Curation).where(Curation.segment_id.in_(ids)))).scalars()

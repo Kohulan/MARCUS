@@ -72,8 +72,24 @@ const RATE_LIMITED = "rate limited";
  * request limit (the API's, or nginx's with no detail) says how long to wait, naming `what`
  * was too many ("Too many starts, try again in 30 s"); other 429s keep their own detail.
  */
+/** A save from a card that showed a box redrawn since (another tab): the server's 409. */
+export const BOX_CHANGED = "box_changed";
+export const BOX_CHANGED_TEXT = "This box was redrawn meanwhile: the page shows it now";
+
+export function isBoxChanged(err: unknown): boolean {
+  return err instanceof ApiError && err.status === 409 && err.detail === BOX_CHANGED;
+}
+
+/** `?box=x0,y0,x1,y1`: the box the card showed (marcus.api.box_version); "" without one. */
+function boxQuery(box: readonly number[] | null | undefined, q = new URLSearchParams()): string {
+  if (box) q.set("box", box.join(","));
+  const s = q.toString();
+  return s ? `?${s}` : "";
+}
+
 export function errorText(err: unknown, what = "requests"): string {
   if (!(err instanceof ApiError)) return "Something went wrong.";
+  if (isBoxChanged(err)) return BOX_CHANGED_TEXT;
   if (err.status === 429 && (err.detail === RATE_LIMITED || err.detail === fallbackDetail(429))) {
     const when = err.retryAfter !== undefined ? `in ${err.retryAfter} s` : "in a moment";
     return `Too many ${what}, try again ${when}`;
@@ -298,13 +314,13 @@ export const api = {
   addBox: (paperId: string, page0: number, bbox: [number, number, number, number]) =>
     sendJson<BoxOut>("POST", `/papers/${enc(paperId)}/pages/${page0}/segments`, { bbox }),
   /** Redraw a structure's box in place (its old readings go). */
-  redrawBox: (segmentId: string, bbox: [number, number, number, number]) =>
-    sendJson<BoxOut>("PUT", `/segments/${enc(segmentId)}/bbox`, { bbox }),
+  redrawBox: (segmentId: string, bbox: [number, number, number, number], seen: readonly number[] | null = null) =>
+    sendJson<BoxOut>("PUT", `/segments/${enc(segmentId)}/bbox${boxQuery(seen)}`, { bbox }),
   /** Remove a box the curator drew. */
   deleteBox: (segmentId: string) => request<void>(`/segments/${enc(segmentId)}`, { method: "DELETE" }),
   /** Markush Phase 3: build each R-group row of the scaffold into its own structure. */
-  buildStructures: (segmentId: string) =>
-    request<BuildOut>(`/segments/${enc(segmentId)}/build`, { method: "POST" }),
+  buildStructures: (segmentId: string, box: readonly number[] | null = null) =>
+    request<BuildOut>(`/segments/${enc(segmentId)}/build${boxQuery(box)}`, { method: "POST" }),
   /** Pick mode: read one box with the three engines. */
   readSegment: (segmentId: string) =>
     request<ReadAccepted>(`/segments/${enc(segmentId)}/read`, { method: "POST" }),
@@ -340,10 +356,10 @@ export const api = {
   /** A scaffold's rows as the curator edited them, else the reading's (curator test 2026-11-30). */
   getRgroupRows: (segmentId: string, opts?: ReadOpts) =>
     get<RgroupRowsOut>(`/segments/${enc(segmentId)}/rgroup-rows`, opts),
-  putRgroupRows: (segmentId: string, rows: RgroupRow[]) =>
-    sendJson<RgroupRowsOut>("PUT", `/segments/${enc(segmentId)}/rgroup-rows`, { rows }),
-  resetRgroupRows: (segmentId: string) =>
-    request<void>(`/segments/${enc(segmentId)}/rgroup-rows`, { method: "DELETE" }),
+  putRgroupRows: (segmentId: string, rows: RgroupRow[], box: readonly number[] | null = null) =>
+    sendJson<RgroupRowsOut>("PUT", `/segments/${enc(segmentId)}/rgroup-rows${boxQuery(box)}`, { rows }),
+  resetRgroupRows: (segmentId: string, box: readonly number[] | null = null) =>
+    request<void>(`/segments/${enc(segmentId)}/rgroup-rows${boxQuery(box)}`, { method: "DELETE" }),
 
   // segments
   /**
@@ -357,11 +373,12 @@ export const api = {
     body: CurationIn,
     decision = false,
     shownPredictionId: string | null = null,
+    box: readonly number[] | null = null,
   ) => {
     const q = new URLSearchParams();
     if (decision) q.set("decision", "true");
     if (decision && shownPredictionId) q.set("shown_prediction_id", shownPredictionId);
-    const query = q.toString() ? `?${q.toString()}` : "";
+    const query = boxQuery(box, q);
     return sendJson<CurationOut>(
       "PUT",
       `/segments/${enc(segmentId)}/curation${query}`,
@@ -370,8 +387,10 @@ export const api = {
     );
   },
   /** The curator's natural/synthetic mark (curator test 2026-11-30); null clears it. */
-  putNatural: (segmentId: string, natural: boolean | null) =>
-    sendJson<{ natural: boolean | null }>("PUT", `/segments/${enc(segmentId)}/natural`, { natural }),
+  putNatural: (segmentId: string, natural: boolean | null, box: readonly number[] | null = null) =>
+    sendJson<{ natural: boolean | null }>("PUT", `/segments/${enc(segmentId)}/natural${boxQuery(box)}`, {
+      natural,
+    }),
   runPrediction: (segmentId: string, engine: Engine) =>
     sendJson<StepAccepted>("POST", `/segments/${enc(segmentId)}/predictions`, { engine }),
   /** `bbox`: the box the crop was cut from; a redraw keeps the id, so it versions the URL. */

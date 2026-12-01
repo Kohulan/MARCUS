@@ -4,8 +4,8 @@
 // COCONUT send.
 import { QueryClientContext } from "@tanstack/react-query";
 import { useContext, useEffect, useState } from "react";
-import { api, errorText } from "../api/client";
-import { keys } from "../api/queries";
+import { api, errorText, isBoxChanged } from "../api/client";
+import { keys, refreshPaper } from "../api/queries";
 import type { PaperDetail } from "../api/types";
 import { useToast } from "../ui/Toasts";
 import "./natural.css";
@@ -15,11 +15,14 @@ export default function NaturalToggle({
   segmentId,
   natural,
   tag,
+  box = null,
 }: {
   paperId: string;
   segmentId: string;
   natural: boolean | null | undefined;
   tag: string;
+  /** The box the card shows: a redraw in another tab since is refused (box_changed). */
+  box?: readonly number[] | null;
 }) {
   // the paper's cache when there is one (the side form also renders outside the workspace)
   const client = useContext(QueryClientContext);
@@ -31,7 +34,7 @@ export default function NaturalToggle({
     const before = shown;
     const next = shown === value ? null : value;
     setShown(next);
-    api.putNatural(segmentId, next).then(
+    api.putNatural(segmentId, next, box).then(
       () =>
         client?.setQueryData<PaperDetail>(keys.paper(paperId), (old) =>
           old
@@ -41,6 +44,7 @@ export default function NaturalToggle({
       (err: unknown) => {
         setShown(before);
         toast(`Not saved: ${errorText(err)}`, "error");
+        if (client && isBoxChanged(err)) refreshPaper(client, paperId);
       },
     );
   };

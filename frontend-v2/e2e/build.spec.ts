@@ -83,7 +83,8 @@ test.describe("build structures", { tag: "@mocked" }, () => {
     let current: unknown = before;
     await page.route(`**/api/v2/papers/${PID}`, (route) => route.fulfill(json(current)));
     await page.route(`**/api/v2/papers/${PID}/rgroups`, (route) => route.fulfill(json(rows)));
-    await page.route(`**/api/v2/segments/${FIRST}/build`, (route) => {
+    // the app sends the box the card shows (?box=...)
+    await page.route(new RegExp(`/api/v2/segments/${FIRST}/build(\\?.*)?$`), (route) => {
       current = after;
       return route.fulfill(
         json({ built: 1, kept: 0, removed: 0, failures: after.segments[0]!.build_failures }),
@@ -127,7 +128,7 @@ test.describe("build structures", { tag: "@mocked" }, () => {
     const saved: unknown[] = [];
     await page.route(`**/api/v2/papers/${PID}`, (route) => route.fulfill(json(paperData)));
     await page.route(`**/api/v2/papers/${PID}/rgroups`, (route) => route.fulfill(json(rows)));
-    await page.route(`**/api/v2/segments/${FIRST}/rgroup-rows`, (route) => {
+    await page.route(new RegExp(`/api/v2/segments/${FIRST}/rgroup-rows(\\?.*)?$`), (route) => {
       if (route.request().method() === "PUT") {
         const body = route.request().postDataJSON() as { rows: unknown[] };
         saved.push(body);

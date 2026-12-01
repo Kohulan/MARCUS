@@ -504,7 +504,7 @@ describe("Paper view", () => {
     draw.getBoundingClientRect = () => ({ left: 0, top: 0, width: 248, height: 350.7 }) as DOMRect;
     fireEvent.pointerDown(draw, { button: 0, clientX: 10, clientY: 20, pointerId: 1 });
     fireEvent.pointerUp(draw, { clientX: 60, clientY: 70, pointerId: 1 });
-    await waitFor(() => expect(redraw).toHaveBeenCalledWith("s1", [100, 200, 600, 700]));
+    await waitFor(() => expect(redraw).toHaveBeenCalledWith("s1", [100, 200, 600, 700], expect.any(Array))); // + the box shown
     expect(await screen.findByText("Undo the decision first")).toBeInTheDocument();
     vi.unstubAllGlobals();
   });

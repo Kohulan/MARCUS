@@ -88,3 +88,14 @@ async def test_build_with_edited_rows_and_no_reading_of_them(app, async_db_sessi
         r = await c.post(f"/api/v2/segments/{seg}/build")
     assert r.status_code == 200, r.text
     assert await built_keys(async_db_session, seg) == {key("Oc1ccc(O)cc1")}
+
+
+@pytest.mark.usefixtures("enabled")
+async def test_an_empty_edited_table_builds_nothing(app, async_db_session):
+    """Every row deleted by the curator is their answer: Build has no rows (not the reading's)."""
+    token, _, seg, _ = await scaffold_with_rows(app, async_db_session)
+    async with make_client(app, token) as c:
+        resp = await c.put(f"/api/v2/segments/{seg}/rgroup-rows", json={"rows": []})
+        assert resp.status_code == 200
+        r = await c.post(f"/api/v2/segments/{seg}/build")
+    assert r.status_code == 409 and r.json() == {"detail": "no_rows"}

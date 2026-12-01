@@ -10,6 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from marcus.api.box_version import BoxParam, check_boxes, lock_paper, parse_box
 from marcus.api.deps import current_owner, get_owned_segment
 from marcus.core.agreement import shown_prediction
 from marcus.core.db import get_db
@@ -112,10 +113,13 @@ async def get_rows(
 async def put_rows(
     segment_id: uuid.UUID,
     body: RgroupRowsIn,
+    box: str | None = BoxParam,
     owner: Owner = Depends(current_owner),
     db: AsyncSession = Depends(get_db),
 ) -> RgroupRowsOut:
-    segment, _ = await get_owned_segment(db, owner, segment_id)
+    segment, paper = await get_owned_segment(db, owner, segment_id)
+    await lock_paper(db, paper.id)
+    await check_boxes(db, [(segment.id, parse_box(box))])
     rows = [{"compound": r.compound, "groups": r.groups} for r in body.rows]
     edited = await db.get(CuratedRgroupRows, segment.id)
     if edited is None:
@@ -130,10 +134,13 @@ async def put_rows(
 @router.delete("/segments/{segment_id}/rgroup-rows", status_code=204)
 async def reset_rows(
     segment_id: uuid.UUID,
+    box: str | None = BoxParam,
     owner: Owner = Depends(current_owner),
     db: AsyncSession = Depends(get_db),
 ) -> Response:
-    segment, _ = await get_owned_segment(db, owner, segment_id)
+    segment, paper = await get_owned_segment(db, owner, segment_id)
+    await lock_paper(db, paper.id)
+    await check_boxes(db, [(segment.id, parse_box(box))])
     edited = await db.get(CuratedRgroupRows, segment.id)
     if edited is not None:
         await db.delete(edited)

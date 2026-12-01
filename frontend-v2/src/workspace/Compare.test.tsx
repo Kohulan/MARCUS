@@ -868,6 +868,8 @@ describe("Compare in the workspace", () => {
       "s1",
       { status: "accepted", smiles: "CCN", molfile: "<molparser>", note: "keep me" },
       true, // a decision
+      null,
+      expect.any(Array), // the box the card showed
     ]);
     expect(screen.queryByRole("dialog")).toBeNull();
   });

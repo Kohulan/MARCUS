@@ -41,7 +41,7 @@ import SideForm from "./SideForm";
 import { sameAsText } from "./duplicates";
 import NaturalToggle from "./NaturalToggle";
 import { ZoomPan } from "./ZoomPan";
-import { type Bbox, BoxTools, type DrawMode, DrawLayer, selectedBox, useBoxActions } from "./BoxTool";
+import { BoxTools, DrawLayer, selectedBox, useBoxActions, useBoxDrawing } from "./BoxTool";
 import { boxStyle } from "./pageBox";
 import { resultWord, rgroupNotice } from "./rgroups";
 import StructureActions from "./StructureActions";
@@ -388,7 +388,7 @@ export default function FocusMode({ ws, rows, segment, onClose }: FocusModeProps
             {(row?.sameAs?.length ?? 0) > 0 && <p className="fm-reason">{sameAsText(row!.sameAs!)}</p>}
             {state === "accepted" && (
               <p className="fm-natural">
-                <NaturalToggle paperId={paper.id} segmentId={id} natural={segment.natural} tag={tag} />
+                <NaturalToggle paperId={paper.id} segmentId={id} natural={segment.natural} tag={tag} box={segment.bbox} />
               </p>
             )}
             {smiles !== null && <Smiles value={smiles} struck={rejected} />}
@@ -449,6 +449,7 @@ export default function FocusMode({ ws, rows, segment, onClose }: FocusModeProps
               predictionId={scaffold.id}
               segmentId={segment.id}
               failures={segment.build_failures ?? null}
+              box={segment.bbox}
               labels={rgroups}
               tag={tag}
             />
@@ -562,13 +563,17 @@ function FocusPage({
   const [size, setSize] = useState<{ src: string; w: number; h: number } | null>(null);
   const natural = size !== null && size.src === src ? size : null;
   const [x0, y0, x1, y1] = segment.bbox;
-  const [drawing, setDrawing] = useState<DrawMode | null>(null);
-  useEffect(() => setDrawing(null), [segment.id]); // a move ends a drawing
-  const drawn = (bbox: Bbox) => {
-    if (drawing === "new") void boxes.add(segment.page, bbox);
-    else if (drawing === "redraw" && selected) void boxes.redraw(selected.segmentId, bbox);
-    setDrawing(null);
-  };
+  const {
+    mode: drawing,
+    toggle,
+    drawn,
+    cancel,
+  } = useBoxDrawing(
+    selected,
+    (bbox) => void boxes.add(segment.page, bbox),
+    (segmentId, bbox, seen) => void boxes.redraw(segmentId, bbox, seen),
+  );
+  useEffect(cancel, [cancel, segment.id]); // a move ends a drawing
 
   // A repeat of a main-figure structure carries that one's tag and opens it (it has no row).
   const onPage = useMemo(() => {
@@ -596,7 +601,7 @@ function FocusPage({
             label={label}
             ready={natural !== null}
             drawing={drawing}
-            onToggle={(mode) => setDrawing((d) => (d === mode ? null : mode))}
+            onToggle={toggle}
             selected={selected}
             onDelete={(sid) => void boxes.remove(sid)}
           />

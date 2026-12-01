@@ -344,6 +344,8 @@ class BulkCurationItem(BaseModel):
     segment_id: uuid.UUID
     status: CurationStatus
     note: str | None = Field(None, max_length=MAX_NOTE_CHARS)
+    # The box the card showed (marcus.api.box_version): 409 box_changed when it was redrawn.
+    box: list[int] | None = Field(None, min_length=4, max_length=4)
     # The prediction the card showed: frozen with the decision (marcus.api.decisions); it must be
     # the segment's own. Absent: the server's pick.
     shown_prediction_id: uuid.UUID | None = None

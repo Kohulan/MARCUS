@@ -2,7 +2,7 @@
 // hooks, and the one way the UI writes a single curation.
 import { QueryClient, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback } from "react";
-import { api, ApiError, errorText } from "./client";
+import { api, ApiError, errorText, isBoxChanged } from "./client";
 import { curationBody, type CurationChange } from "./curation";
 import { isImageActive, isPaperBusy } from "./status";
 import type { BulkCurationItem, CurationOut, PaperDetail, StepList } from "./types";
@@ -323,8 +323,11 @@ export function useSaveCuration(paperId: string): {
       const key = keys.paper(paperId);
       const map = chainFor(client);
       const previous = map.get(segmentId) ?? Promise.resolve();
-      // Taken at the click: what the card shows now.
+      // Taken at the click: what the card shows now, and the box it shows.
       const shown = shownPredictionId(client, paperId, segmentId);
+      const box =
+        client.getQueryData<PaperDetail>(keys.paper(paperId))?.segments.find((s) => s.id === segmentId)?.bbox ??
+        null;
       const run = previous
         .catch(() => undefined) // a failed save does not block the next one
         .then(async () => {
@@ -361,9 +364,7 @@ export function useSaveCuration(paperId: string): {
           try {
             // A decision without a structure of its own is made on the prediction shown.
             const onShown = decision && !body.smiles && !body.molfile ? shown : null;
-            out = onShown
-              ? await api.putCuration(segmentId, body, decision, onShown)
-              : await api.putCuration(segmentId, body, decision);
+            out = await api.putCuration(segmentId, body, decision, onShown, box);
           } catch (err) {
             if (group) setGroup(group);
             if ((optimistic && (await write(before))) || cancelled) {
@@ -372,7 +373,10 @@ export function useSaveCuration(paperId: string): {
             // No answer, a network error or a 5xx (a timed-out PUT is a 504): the server may
             // have saved it. Fetch the paper once more (after the saves on the wire), so the
             // screen shows what is stored rather than the rollback.
-            if (!(err instanceof ApiError) || err.status >= 500) refreshPaper(client, paperId);
+            // A redraw in another tab (box_changed): the screen must show the new box.
+            if (!(err instanceof ApiError) || err.status >= 500 || isBoxChanged(err)) {
+              refreshPaper(client, paperId);
+            }
             throw err;
           }
           // A new structure can make or end a repeat of the main figure (the server links
@@ -494,6 +498,8 @@ export function useBulkCuration(paperId: string): {
         client.setQueryData<PaperDetail>(key, (old) => (old ? withStatuses(old, statuses) : old));
       };
 
+      // the box each card shows: a redraw in another tab since is refused (box_changed)
+      const boxOf = new Map((cached?.segments ?? []).map((s) => [s.id, s.bbox] as const));
       // Taken now, so the chain order is the call order.
       const prior = ids.map((id) => map.get(id)).filter((p): p is Promise<unknown> => !!p);
       const run = (async () => {
@@ -506,7 +512,13 @@ export function useBulkCuration(paperId: string): {
         apply(items, false);
         for (let i = 0; i < items.length; i += BULK_CHUNK) {
           try {
-            await api.putBulkCuration(paperId, items.slice(i, i + BULK_CHUNK));
+            await api.putBulkCuration(
+              paperId,
+              items.slice(i, i + BULK_CHUNK).map((item) => {
+                const box = boxOf.get(item.segment_id);
+                return box ? { ...item, box } : item;
+              }),
+            );
           } catch (err) {
             apply(items.slice(i), true);
             void client.invalidateQueries({ queryKey: key });

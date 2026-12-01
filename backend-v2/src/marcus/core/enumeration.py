@@ -277,7 +277,9 @@ def build_row(scaffold: Scaffold, groups: dict[str, str]) -> tuple[str, str] | s
             for a in out.GetAtoms():
                 a.SetAtomMapNum(0)
             smiles = Chem.MolToSmiles(out)
-            inchikey = Chem.MolToInchiKey(out)
+            # the key of the SMILES, as every other key (read path, repeat links) is computed
+            again = Chem.MolFromSmiles(smiles)
+            inchikey = Chem.MolToInchiKey(again) if again is not None else ""
     except Exception:  # noqa: BLE001 - RDKit refused the result: not built
         return NOT_VALID
     return (smiles, inchikey) if inchikey else NOT_VALID
