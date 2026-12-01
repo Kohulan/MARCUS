@@ -17,7 +17,14 @@ RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --frozen --no-install-project --no-editable --extra api
 
 FROM python:3.11-slim-bookworm
-RUN groupadd --system --gid 10001 marcus \
+# Security fixes released after the base image was built (zlib, PAM, zstd, ...). The system
+# setuptools is unused (the app runs in /app/.venv, no system site-packages) and carries old
+# vendored wheel / jaraco.context: removed.
+RUN apt-get update \
+    && apt-get upgrade -y --no-install-recommends \
+    && rm -rf /var/lib/apt/lists/* \
+    && python -m pip uninstall -y -q setuptools \
+    && groupadd --system --gid 10001 marcus \
     && useradd --system --uid 10001 --gid marcus --home-dir /nonexistent --shell /usr/sbin/nologin marcus \
     && mkdir -p /data && chown marcus:marcus /data
 COPY --from=builder /app/.venv /app/.venv

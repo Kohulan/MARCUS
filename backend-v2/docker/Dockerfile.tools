@@ -30,8 +30,10 @@ RUN --mount=type=cache,target=/root/.cache/uv \
 FROM python:3.11-slim-bookworm
 # RDKit drawing needs libXrender/libXext; JPype needs a JVM (OpenJDK 17, headless).
 RUN apt-get update \
+    && apt-get upgrade -y --no-install-recommends \
     && apt-get install -y --no-install-recommends openjdk-17-jre-headless libxrender1 libxext6 \
     && rm -rf /var/lib/apt/lists/* \
+    && python -m pip uninstall -y -q setuptools \
     && groupadd --system --gid 10001 marcus \
     && useradd --system --uid 10001 --gid marcus --home-dir /nonexistent --shell /usr/sbin/nologin marcus
 COPY --from=jars /opt/cdk /opt/cdk

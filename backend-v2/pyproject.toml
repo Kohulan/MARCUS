@@ -36,8 +36,14 @@ dev = [
 # The cpu worker runs docling on CPU only: torch and torchvision from the PyTorch CPU index (no
 # CUDA libraries in the image). The tf / torch images install their model stacks themselves
 # (docker/Dockerfile.tf, Dockerfile.torch), so no other extra resolves torch.
+[tool.uv]
+# pdf2doi 1.7 (latest) pins pdfminer.six==20221105, which loads pickled CMaps a crafted PDF can
+# point anywhere (CVE-2025-64512, CVE-2025-70559). The fixed releases keep the API pdf2doi and
+# pdftitle use.
+override-dependencies = ["pdfminer.six>=20251230"]
+
 [tool.uv.sources]
-torch = [{ index = "pytorch-cpu", extra = "cpu" }]
+torch =[{ index = "pytorch-cpu", extra = "cpu" }]
 torchvision = [{ index = "pytorch-cpu", extra = "cpu" }]
 
 [[tool.uv.index]]
