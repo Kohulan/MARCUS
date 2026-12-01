@@ -184,7 +184,8 @@ function Spec({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-/** The question the reader is at: the last one whose heading passed a line near the top. */
+/** The question the reader is at: the first one in the band under the top line, or at the
+ * page's end (where the last questions can never reach that line) the last one in the band. */
 function useCurrentQuestion(): string | null {
   const [current, setCurrent] = useState<string | null>(null);
   useEffect(() => {
@@ -195,8 +196,10 @@ function useCurrentQuestion(): string | null {
     if (sections.length === 0 || typeof IntersectionObserver === "undefined") return;
     const seen = new Set<string>();
     const pick = () => {
-      // the first question still (partly) under the top line is the one being read
-      const next = sections.find((s) => seen.has(s.id))?.id ?? null;
+      const atEnd =
+        window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2;
+      const inBand = sections.filter((s) => seen.has(s.id));
+      const next = (atEnd ? inBand.at(-1) : inBand[0])?.id ?? null;
       setCurrent((prev) => (prev === next ? prev : next));
     };
     const io = new IntersectionObserver(
@@ -210,7 +213,12 @@ function useCurrentQuestion(): string | null {
       { rootMargin: "-96px 0px -55% 0px" },
     );
     sections.forEach((s) => io.observe(s));
-    return () => io.disconnect();
+    // reaching the end crosses no section edge, so the observer alone would not notice it
+    window.addEventListener("scroll", pick, { passive: true });
+    return () => {
+      io.disconnect();
+      window.removeEventListener("scroll", pick);
+    };
   }, []);
   return current;
 }
@@ -242,10 +250,13 @@ function Index({ current }: { current: string | null }) {
     const box = nav.current;
     if (!box) return;
     let frame = 0;
+    let last = "";
     const fit = () => {
       frame = 0;
       const top = Math.max(20, box.getBoundingClientRect().top);
-      box.style.setProperty("--docs-index-max", `${Math.max(240, window.innerHeight - top - 76)}px`);
+      const max = `${Math.max(240, window.innerHeight - top - 76)}px`;
+      // once stuck the value holds: no style write (and recalc) on every scroll frame
+      if (max !== last) box.style.setProperty("--docs-index-max", (last = max));
     };
     const later = () => {
       if (!frame) frame = requestAnimationFrame(fit);
@@ -263,7 +274,9 @@ function Index({ current }: { current: string | null }) {
   useEffect(() => {
     const box = nav.current;
     const link = box?.querySelector<HTMLElement>('a[aria-current="true"]');
-    if (!box || !link || box.scrollHeight <= box.clientHeight) return;
+    // a link in a folded group has no box: measuring it would throw the index to its top
+    if (!box || !link || link.getClientRects().length === 0) return;
+    if (box.scrollHeight <= box.clientHeight) return;
     const top = link.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop;
     if (top < box.scrollTop + 24 || top > box.scrollTop + box.clientHeight - 48) {
       box.scrollTop = Math.max(0, top - box.clientHeight / 3);
@@ -700,7 +713,7 @@ export default function Docs() {
             <ul>
               <li>
                 <UI>Build structures</UI> makes one card per compound, each marked{" "}
-                <UI>Built from [nn]</UI> and named from the table.
+                <Data>Built from [nn]</Data> and named from the table.
               </li>
               <li>
                 <UI>Edit</UI> lets you correct a cell or add a row before you build; the table then

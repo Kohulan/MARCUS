@@ -56,7 +56,9 @@ const PAGES: [url: string, file: string][] = [
   ["/", "index.html"],
   ["/about", "about/index.html"],
   ["/about/", "about/index.html"],
-  ["/privacy", "privacy/index.html"],
+  ["/docs", "docs/index.html"],
+  ["/docs/", "docs/index.html"],
+  ["/privacy","privacy/index.html"],
   ["/privacy/", "privacy/index.html"],
   ["/disclaimer", "disclaimer/index.html"],
   ["/disclaimer/", "disclaimer/index.html"],
@@ -90,7 +92,8 @@ test.describe("app pages", () => {
   });
 
   // Hydration errors (#418/#423) and CSP violations show up only in a real browser.
-  for (const url of ["/", "/about", "/privacy", "/disclaimer", "/app", "/app/papers/x", "/nope"]) {
+  const urls = ["/", "/about", "/docs", "/privacy", "/disclaimer", "/app", "/app/papers/x", "/nope"];
+  for (const url of urls) {
     test(`${url} loads with no console error and no CSP violation`, async ({ page }) => {
       const violations = collectCspViolations(page);
       const errors: string[] = [];

@@ -101,6 +101,29 @@ test.describe("build structures", { tag: "@mocked" }, () => {
     await expectNoA11yViolations(page);
   });
 
+  test("a long R-groups tag never covers the card's [nn] · page label (docs screenshot, 2026-12-01)", async ({
+    page,
+  }) => {
+    const data = structuredClone(paper) as unknown as { segments: Seg[] };
+    const scaffold = data.segments[0]!;
+    for (const p of scaffold.predictions) p.rgroups = ["R1", "R2", "R3", "R4", "R6"];
+    await page.route(`**/api/v2/papers/${PID}`, (route) => route.fulfill(json(data)));
+    for (const width of [1440, 1100]) {
+      await page.setViewportSize({ width, height: 1000 });
+      await page.goto(`/app/papers/${PID}`);
+      const card = page.locator(`article[data-segment-id="${FIRST}"]`);
+      const label = card.locator(".card__tagrow .card__tag");
+      const tag = card.locator(".card__tagrow .tag--rgroups");
+      await expect(tag).toBeVisible();
+      const [l, t] = [await label.boundingBox(), await tag.boundingBox()];
+      const overlap =
+        l!.x < t!.x + t!.width && t!.x < l!.x + l!.width && l!.y < t!.y + t!.height && t!.y < l!.y + l!.height;
+      expect(overlap, `${width}px: label ${JSON.stringify(l)} vs tag ${JSON.stringify(t)}`).toBe(false);
+      // the label is never cut either: its text fits its box
+      expect(await label.evaluate((e) => e.scrollWidth <= e.clientWidth + 1)).toBe(true);
+    }
+  });
+
   test("Edit changes a row; Save keeps the edited rows (curator test 2026-11-30)", async ({ page }) => {
     const paperData = structuredClone(paper) as unknown as { segments: Seg[] };
     const scaffold = paperData.segments[0]!;
