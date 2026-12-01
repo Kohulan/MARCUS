@@ -28,8 +28,10 @@ RUN --mount=type=cache,target=/root/.cache/huggingface \
 
 FROM python:3.11-slim-bookworm
 RUN apt-get update \
+    && apt-get upgrade -y --no-install-recommends \
     && apt-get install -y --no-install-recommends libgomp1 libglib2.0-0 \
     && rm -rf /var/lib/apt/lists/* \
+    && python -m pip uninstall -y -q setuptools \
     && groupadd --system --gid 10001 marcus \
     && useradd --system --uid 10001 --gid marcus --home-dir /nonexistent --shell /usr/sbin/nologin marcus \
     && mkdir -p /data && chown marcus:marcus /data
