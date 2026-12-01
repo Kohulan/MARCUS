@@ -21,7 +21,7 @@ from collections.abc import Collection, Mapping, Sequence
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from marcus.core.models import Paper, SegmentNumber
+from marcus.core.models import Paper, Segment, SegmentNumber
 
 
 def review_order(
@@ -65,15 +65,19 @@ async def give_numbers(
 ) -> dict[uuid.UUID, int]:
     """The paper's numbers, after each segment of `order` that had none got the next free one
     in that order. Writes only when one is new, under a lock on the paper row (two reads at once
-    give one number each), and commits."""
+    give one number each), and commits. A segment deleted meanwhile gets none."""
     have = await numbers_of(db, paper_id)
     if all(sid in have for sid in order):
         return have
     await db.execute(select(Paper.id).where(Paper.id == paper_id).with_for_update())
     have = await numbers_of(db, paper_id)  # again, under the lock
+    # only segments that still exist: one deleted after this read loaded it (a drawn box
+    # removed, a built row dropped; both under this lock) gets no number
+    missing = [sid for sid in order if sid not in have]
+    alive = set(await db.scalars(select(Segment.id).where(Segment.id.in_(missing))))
     top = max(have.values(), default=0)
     for sid in order:
-        if sid not in have:
+        if sid not in have and sid in alive:
             top += 1
             have[sid] = top
             db.add(SegmentNumber(segment_id=sid, paper_id=paper_id, number=top))
