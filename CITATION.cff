@@ -8,7 +8,7 @@ abstract: >-
   text with the MARCUS model, reads R-group tables and builds their compounds,
   and puts a person in charge of accepting, fixing or rejecting each structure.
 type: software
-version: 2.0.0
+version: 2.0.0 # x-release-please-version
 license: MIT
 url: "https://marcus.decimer.ai"
 repository-code: "https://github.com/Kohulan/MARCUS"
