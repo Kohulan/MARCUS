@@ -117,7 +117,9 @@ function Plate({
 }) {
   return (
     <figure className={narrow ? "plate plate--narrow" : "plate"}>
-      <a className="plate__frame" href={src} target="_blank" rel="noopener noreferrer">
+      {/* the image opens full size on a click; keyboard users get the caption's link (a tall
+          image as a Tab stop would sit partly under the footer bubbles, WCAG 2.4.11) */}
+      <a className="plate__frame" href={src} target="_blank" rel="noopener noreferrer" tabIndex={-1}>
         {/* a small plate shows at its own size (the files are 2x): that size holds its space */}
         <img
           src={src}
@@ -127,11 +129,16 @@ function Plate({
           loading="lazy"
           decoding="async"
         />
-        <span className="visually-hidden"> (opens the full-size image in a new tab)</span>
       </a>
       <figcaption className="plate__caption">
         <span>{caption}</span>
-        <span className="plate__source">{PAPER}</span>
+        <span className="plate__source">
+          {PAPER}
+          {" · "}
+          <a href={src} target="_blank" rel="noopener noreferrer">
+            Full size<span className="visually-hidden">: {caption} (opens in a new tab)</span>
+          </a>
+        </span>
       </figcaption>
     </figure>
   );
@@ -833,7 +840,8 @@ export default function Docs() {
               full version needs an NVIDIA GPU with about 20 GB of memory and the MARCUS model from
               Zenodo.
             </p>
-            <pre className="docs-code">
+            {/* scrolls sideways on a phone: focusable so the keyboard can scroll it */}
+            <pre className="docs-code" tabIndex={0} aria-label="Commands to run the try-out version">
               <code>
                 {"git clone https://github.com/Kohulan/MARCUS.git\n" +
                   "cd MARCUS/backend && cp .env.example .env   # set the two passwords\n" +

@@ -387,11 +387,13 @@
   align-items: baseline;
 }
 
+/* ink on the family's tint (AA at 11px), the family's deep colour in the underline */
 .docs-ann__chip {
   flex: none;
   min-width: 92px;
   padding: 1px 6px;
-  border-bottom: 2px solid currentcolor;
+  border-bottom: 2px solid;
+  color: var(--ink);
   font-family: var(--font-mono);
   font-size: 11px;
   line-height: 1.5;
@@ -400,33 +402,33 @@
 }
 
 .docs-ann__chip--organism {
+  border-bottom-color: var(--ann-organism);
   background-color: var(--ann-organism-tint);
-  color: var(--ann-organism);
 }
 
 .docs-ann__chip--part {
+  border-bottom-color: var(--ann-part);
   background-color: var(--ann-part-tint);
-  color: var(--ann-part);
 }
 
 .docs-ann__chip--place {
+  border-bottom-color: var(--ann-place);
   background-color: var(--ann-place-tint);
-  color: var(--ann-place);
 }
 
 .docs-ann__chip--name {
+  border-bottom-color: var(--ann-name);
   background-color: var(--ann-name-tint);
-  color: var(--ann-name);
 }
 
 .docs-ann__chip--class {
+  border-bottom-color: var(--ann-class);
   background-color: var(--ann-class-tint);
-  color: var(--ann-class);
 }
 
 .docs-ann__chip--systematic {
+  border-bottom-color: var(--ann-systematic);
   background-color: var(--ann-systematic-tint);
-  color: var(--ann-systematic);
 }
 
 /* --- plates: a screenshot on a white plate, "+" marks at two corners, a mono caption ---- */
@@ -503,6 +505,10 @@
 
 .plate__caption span:first-child {
   color: var(--text-2);
+}
+
+.plate__caption a {
+  color: var(--green);
 }
 
 /* --- code and short answers ----------------------------------------------------------- */

@@ -381,6 +381,11 @@ describe("Docs", () => {
       expect(link).toHaveAttribute("target", "_blank");
       expect(link).toHaveAttribute("rel", "noopener noreferrer");
       expect(link?.getAttribute("href")).toBe(img.getAttribute("src"));
+      expect(link).toHaveAttribute("tabindex", "-1"); // keyboard: the caption's Full size link
+      const full = within(img.closest("figure") as HTMLElement).getByRole("link", {
+        name: /^Full size ?: .+ \(opens in a new tab\)$/, // jsdom adds a space at the span
+      });
+      expect(full.getAttribute("href")).toBe(img.getAttribute("src"));
     }
     // each caption names the paper the screens show and its licence
     for (const cap of document.querySelectorAll(".plate__caption")) {

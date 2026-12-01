@@ -259,7 +259,7 @@ test.describe("accessibility at phone width", { tag: "@mocked" }, () => {
     expect(await csp()).toEqual([]);
   });
 
-  for (const url of ["/", "/about/", "/privacy/", "/disclaimer/", "/app"]) {
+  for (const url of ["/", "/about/", "/docs/", "/privacy/", "/disclaimer/", "/app"]) {
     test(`${url} at 390 px`, async ({ page }) => {
       await page.goto(url);
       await expect(page.getByRole("navigation", { name: "Footer" })).toBeVisible();
