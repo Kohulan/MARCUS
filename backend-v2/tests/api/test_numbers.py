@@ -51,3 +51,22 @@ async def test_a_build_gives_its_structures_the_next_numbers_and_moves_none(app,
     after = await _numbers(app, token, paper_id)
     assert {sid: after[sid] for sid in before} == before  # nobody moved
     assert sorted(n for sid, n in after.items() if sid not in before) == [3, 4]
+
+
+async def test_a_segment_deleted_while_a_read_numbers_the_paper_gets_none(app, async_db_session):
+    """Live test 2026-12-01: a read gave numbers to the segments it had loaded while a drawn box
+    was deleted meanwhile (Delete box): the insert broke the segment_numbers foreign key (500).
+    Under the paper lock only segments that still exist are numbered."""
+    import uuid
+
+    from marcus.core.numbers import give_numbers
+
+    db = async_db_session
+    alice, _ = await new_owner(db)
+    seeded = await seed_paper(db, alice)
+    gone = uuid.uuid4()  # loaded by the read, deleted before it numbered them
+    have = await give_numbers(
+        db, seeded.paper_id, [seeded.segment_ids[0], gone, seeded.segment_ids[1]]
+    )
+    assert gone not in have
+    assert [have[s] for s in seeded.segment_ids] == [1, 2]
