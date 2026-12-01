@@ -2,6 +2,7 @@ import { lazy, Suspense, type ReactNode } from "react";
 import { Route, Routes } from "react-router-dom";
 import About from "./pages/About";
 import Disclaimer from "./pages/Disclaimer";
+import Docs from "./pages/Docs";
 import Landing from "./pages/Landing";
 import NotFound from "./pages/NotFound";
 import Privacy from "./pages/Privacy";
@@ -42,6 +43,7 @@ export default function AppRoutes() {
     <Routes>
       <Route path="/" element={<Landing />} />
       <Route path="/about" element={<About />} />
+      <Route path="/docs" element={<Docs />} />
       <Route path="/privacy" element={<Privacy />} />
       <Route path="/disclaimer" element={<Disclaimer />} />
       <Route

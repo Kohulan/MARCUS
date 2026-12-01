@@ -31,6 +31,7 @@ const required = [
   "index.html",
   "app/index.html",
   "about/index.html",
+  "docs/index.html",
   "privacy/index.html",
   "disclaimer/index.html",
   "404.html",

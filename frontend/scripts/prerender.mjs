@@ -43,6 +43,7 @@ const fill = (html, meta) =>
 const pages = [
   ["/", "index.html"],
   ["/about", "about/index.html"],
+  ["/docs", "docs/index.html"],
   ["/privacy", "privacy/index.html"],
   ["/disclaimer", "disclaimer/index.html"],
   ["/__marcus_not_found__", "404.html"],

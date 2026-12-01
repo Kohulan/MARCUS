@@ -12,6 +12,8 @@ import App from "../App";
 import { routeTemplate, trackPage } from "../analytics";
 import { takeHandOff } from "../tool/files";
 import Landing from "./Landing";
+import { DOC_GROUPS } from "./Docs";
+import { REVIEW_KEYS } from "../workspace/useReviewKeys";
 import { pageMeta } from "./meta";
 
 const CITATION =
@@ -347,6 +349,71 @@ describe("About", () => {
   });
 });
 
+describe("Docs", () => {
+  it("one h1, then every question in the index links to its own section", () => {
+    renderAt("/docs");
+    expect(screen.getAllByRole("heading", { level: 1 }).map(text)).toEqual(["How to use MARCUS"]);
+    const index = screen.getByRole("navigation", { name: "Questions on this page" });
+    const questions = DOC_GROUPS.flatMap((g) => g.items);
+    expect(questions.length).toBeGreaterThan(15);
+    for (const { id, q } of questions) {
+      expect(within(index).getByRole("link", { name: q })).toHaveAttribute("href", `#${id}`);
+      const section = document.getElementById(id);
+      expect(section?.tagName).toBe("SECTION");
+      expect(within(section as HTMLElement).getByRole("heading", { level: 3 })).toHaveTextContent(q);
+    }
+    // the groups are the h2s, in work order
+    expect(screen.getAllByRole("heading", { level: 2 }).map(text)).toEqual(
+      DOC_GROUPS.map((g) => g.title),
+    );
+  });
+
+  it("every screenshot has a description, a size and loads late; it opens full size", () => {
+    renderAt("/docs");
+    const imgs = [...document.querySelectorAll(".plate img")];
+    expect(imgs.length).toBeGreaterThanOrEqual(12);
+    for (const img of imgs) {
+      expect((img.getAttribute("alt") ?? "").length).toBeGreaterThan(40);
+      expect(img).toHaveAttribute("width");
+      expect(img).toHaveAttribute("height");
+      expect(img).toHaveAttribute("loading", "lazy");
+      const link = img.closest("a");
+      expect(link).toHaveAttribute("target", "_blank");
+      expect(link).toHaveAttribute("rel", "noopener noreferrer");
+      expect(link?.getAttribute("href")).toBe(img.getAttribute("src"));
+    }
+    // each caption names the paper the screens show and its licence
+    for (const cap of document.querySelectorAll(".plate__caption")) {
+      expect(text(cap)).toContain("BJOC 18/23 · CC BY 4.0");
+    }
+  });
+
+  it("the keys table is the tool's own key list", () => {
+    renderAt("/docs");
+    const keys = document.querySelector(".docs-keys");
+    expect([...(keys?.querySelectorAll("dd") ?? [])].map(text)).toEqual(
+      REVIEW_KEYS.map((k) => k.label),
+    );
+  });
+
+  it("states the limits the server enforces, and nothing about OpenAI", () => {
+    renderAt("/docs");
+    const body = text(document.querySelector("main"));
+    for (const fact of ["Up to 20 MB", "Up to 100 per PDF", "at least 1024 px", "30 days"]) {
+      expect(body).toContain(fact);
+    }
+    expect(body).not.toMatch(/openai|gpt/i);
+    const main = screen.getByRole("main");
+    expect(within(main).getByRole("link", { name: "Open the tool" })).toHaveAttribute("href", "/app");
+  });
+
+  it("About points to the docs", () => {
+    renderAt("/about");
+    const main = screen.getByRole("main");
+    expect(within(main).getByRole("link", { name: "Docs" })).toHaveAttribute("href", "/docs");
+  });
+});
+
 describe("pre-rendered pages", () => {
   it("no page source uses dangerouslySetInnerHTML", () => {
     const dir = resolve(process.cwd(), "src/pages");
@@ -405,7 +472,7 @@ describe("pre-rendered pages", () => {
   });
 
   it("each pre-rendered page has its own title", () => {
-    const titles = ["/", "/about", "/privacy", "/disclaimer", "/__marcus_not_found__"].map(
+    const titles = ["/", "/about", "/docs", "/privacy", "/disclaimer", "/__marcus_not_found__"].map(
       (url) => pageMeta(url).title,
     );
     expect(new Set(titles).size).toBe(titles.length);

@@ -1,5 +1,5 @@
 import { faGithub } from "@fortawesome/free-brands-svg-icons";
-import { faArrowRight, faCircleInfo } from "@fortawesome/free-solid-svg-icons";
+import { faArrowRight, faBookOpen, faCircleInfo } from "@fortawesome/free-solid-svg-icons";
 import { useEffect, useRef } from "react";
 import type { KeyboardEvent, PointerEvent } from "react";
 import { Link, useLocation } from "react-router-dom";
@@ -149,6 +149,16 @@ export default function Header() {
           >
             <Icon icon={faCircleInfo} />
             About
+          </Link>
+          <Link
+            className="wl__item"
+            to="/docs"
+            aria-current={current("/docs")}
+            onPointerEnter={toItem}
+            onFocus={toItem}
+          >
+            <Icon icon={faBookOpen} />
+            Docs
           </Link>
           <a
             className="wl__item"
