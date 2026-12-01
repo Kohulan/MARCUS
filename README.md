@@ -78,12 +78,12 @@ a synthetic article made for MARCUS (no copyrighted content).</sub>
 
 | Step | What does it | What you get |
 | :--- | :--- | :--- |
-| Find the structures | [DECIMER Segmentation](https://github.com/Kohulan/DECIMER-Image-Segmentation) | a crop of every structure drawing, with its page and box |
+| Find the structures | [DECIMER Segmentation](https://github.com/Kohulan/DECIMER-Image-Segmentation) | a crop of every structure drawing, with its page and box; draw, redraw or delete a box by hand |
 | Read them | [DECIMER](https://github.com/Kohulan/DECIMER-Image_Transformer) (default), DECIMER hand-drawn, [MolParser](https://github.com/dptech-corp/MolParser), [MolScribe](https://github.com/thomas0809/MolScribe) | SMILES and molfiles; run all four and compare them side by side |
 | Read the text | [Docling](https://github.com/docling-project/docling) | the paper's text and layout, and its DOI |
 | Annotate | the MARCUS model, on [llama.cpp](https://github.com/ggml-org/llama.cpp) on the server's GPU | organism, part, place and compound names, each found in the text |
-| Read R-group tables | the same MARCUS model, from the page image and its text | the compounds a scaffold with R-groups stands for (`3a: R1 = OMe`), to check against the paper |
-| Check and fix | [Ketcher](https://github.com/epam/ketcher), [CDK](https://cdk.github.io/) depictions, PubChem and COCONUT lookups | a structure you have looked at, edited where it was wrong |
+| Read R-group tables | the same MARCUS model, from the page image and its text | the compounds a scaffold with R-groups stands for (`3a: R1 = OMe`), to check against the paper and edit before you build |
+| Check and fix | [Ketcher](https://github.com/epam/ketcher), [CDK](https://cdk.github.io/) depictions, PubChem and COCONUT lookups | a structure you have looked at, edited where it was wrong, marked natural product or synthetic, and checked against COCONUT by InChIKey |
 | Hand over | JSON, CSV and SDF export; COCONUT batch submission with your own COCONUT login | the accepted structures, where they belong |
 
 ## Your data
