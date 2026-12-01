@@ -8,8 +8,8 @@
   <a href="LICENSE"><img alt="Licence: MIT" src="https://img.shields.io/badge/licence-MIT-1E4D33?style=flat-square&labelColor=1C211D"></a>
   <img alt="Version 2.0.0" src="https://img.shields.io/badge/version-2.0.0-1E4D33?style=flat-square&labelColor=1C211D">
   <br>
-  <a href="https://github.com/Kohulan/MARCUS/actions/workflows/backend-v2.yml"><img alt="backend tests" src="https://github.com/Kohulan/MARCUS/actions/workflows/backend-v2.yml/badge.svg?branch=main"></a>
-  <a href="https://github.com/Kohulan/MARCUS/actions/workflows/frontend-v2.yml"><img alt="frontend tests" src="https://github.com/Kohulan/MARCUS/actions/workflows/frontend-v2.yml/badge.svg?branch=main"></a>
+  <a href="https://github.com/Kohulan/MARCUS/actions/workflows/backend.yml"><img alt="backend tests" src="https://github.com/Kohulan/MARCUS/actions/workflows/backend.yml/badge.svg?branch=main"></a>
+  <a href="https://github.com/Kohulan/MARCUS/actions/workflows/frontend.yml"><img alt="frontend tests" src="https://github.com/Kohulan/MARCUS/actions/workflows/frontend.yml/badge.svg?branch=main"></a>
   <a href="https://github.com/Kohulan/MARCUS/actions/workflows/codeql.yml"><img alt="CodeQL" src="https://github.com/Kohulan/MARCUS/actions/workflows/codeql.yml/badge.svg?branch=main"></a>
 </p>
 
@@ -120,7 +120,7 @@ must list your GPU.
 
 ```bash
 git clone https://github.com/Kohulan/MARCUS.git
-cd MARCUS/backend-v2
+cd MARCUS/backend
 cp .env.example .env
 ```
 
@@ -154,7 +154,7 @@ docker compose -p marcus-v2 -f docker-compose.yml -f docker-compose.gpu.yml up -
 ```
 
 The first build takes a while (it downloads the engines' weights). The engines' model versions
-are pinned in [`backend-v2/docker/MODEL_PINS.md`](backend-v2/docker/MODEL_PINS.md).
+are pinned in [`backend/docker/MODEL_PINS.md`](backend/docker/MODEL_PINS.md).
 
 ### 4. Open it
 
@@ -184,7 +184,7 @@ docker compose -p marcus-v2 -f docker-compose.yml -f docker-compose.gpu.yml down
 - **The model server does not start:** check the two model paths in `.env` (they must be full paths
   to the downloaded files).
 
-[`backend-v2/README.md`](backend-v2/README.md) covers the details: the GPU stack, the MARCUS model,
+[`backend/README.md`](backend/README.md) covers the details: the GPU stack, the MARCUS model,
 the COCONUT relay, monitoring and API keys.
 
 ### The MARCUS model
@@ -201,9 +201,9 @@ the training data, the scores and how to run it with llama.cpp on its own.
   <img src="docs/assets/readme/architecture-light.svg" width="100%" alt="The browser talks to nginx, which serves the web UI and passes /api/v2 to FastAPI on Postgres and Redis. Celery workers, one queue per kind of work, run the engines: segmentation, DECIMER, MolParser, MolScribe and the MARCUS model on the GPU.">
 </picture>
 
-- **Web UI** ([`frontend-v2/`](frontend-v2)): React 18, TypeScript and Vite; the static pages are
+- **Web UI** ([`frontend/`](frontend)): React 18, TypeScript and Vite; the static pages are
   pre-rendered, and nginx serves it all on the same domain as the API.
-- **API** ([`backend-v2/`](backend-v2)): FastAPI on Postgres, with the OpenAPI schema at
+- **API** ([`backend/`](backend)): FastAPI on Postgres, with the OpenAPI schema at
   `/api/v2/openapi.json`. Scripts can use it with an API key.
 - **Workers:** one Celery queue on Redis per kind of work, so a slow engine never holds up the
   others.
@@ -214,13 +214,13 @@ the training data, the scores and how to run it with llama.cpp on its own.
 
 ```bash
 # Backend: the tests need the test Postgres and Redis
-cd backend-v2
+cd backend
 docker compose -f docker-compose.test.yml up -d
 uv sync --extra api --extra tools --extra dev
 uv run pytest tests -m "not ml and not e2e"
 
 # Web UI
-cd frontend-v2
+cd frontend
 npm ci
 npm run dev
 ```

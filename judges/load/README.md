@@ -4,7 +4,7 @@ Question: how long does a paper take, and does a small paper wait behind a big o
 against v1 today and against the rebuilt service (v2) later; only the client adapter (`common/client_v1.py`
 vs a future `common/client_v2.py`) and the target change.
 
-`scenarios.py --client v2` runs the same scenarios against backend-v2 (`v2_adapter.py` maps each v1 call, see
+`scenarios.py --client v2` runs the same scenarios against backend (`v2_adapter.py` maps each v1 call, see
 "v2" below). First v1 measurements are in the last sections.
 
 ## Files
@@ -100,7 +100,7 @@ counted. The UI's own order is also reproduced: segments are processed in the or
 ## v2 (`--client v2`, `v2_adapter.py`)
 
 ```bash
-# fake stack (backend-v2: docker compose -p marcus-v2 -f docker-compose.yml -f docker-compose.fake.yml up -d)
+# fake stack (backend: docker compose -p marcus-v2 -f docker-compose.yml -f docker-compose.fake.yml up -d)
 uv run python load/scenarios.py --target local --client v2 --engines fake --engine fake --scenarios S1 --tag fake
 uv run python load/scenarios.py --target local --client v2 --engine fake --scenarios S2 S3 S4 S5
 # real engines (stack without the fake override), S1 only on CPU

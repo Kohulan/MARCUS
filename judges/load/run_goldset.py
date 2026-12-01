@@ -12,7 +12,7 @@ error). Papers run one after the other and engines one after the other, exactly 
 Selection:  --papers ids | --split dev|test|all (default all) | --order manifest|pages|bytes | --limit N
             (the limit applies after the split and order). --engines (default decimer molnextr molscribe).
 
---client v2 drives backend-v2 (common/client_v2.py) and writes the same run lines (build "v2-<git hash>").
+--client v2 drives backend (common/client_v2.py) and writes the same run lines (build "v2-<git hash>").
 
 Each upload gets a unique file name and unique bytes so every run really segments (see client_v1).
 --reuse-segmentation instead keeps the upload stable per paper: the first engine segments, the next
@@ -91,7 +91,7 @@ def main(argv=None) -> int:
     ap.add_argument("--limit", type=int, default=0, help="at most this many papers (after split and order)")
     ap.add_argument("--engines", nargs="*", default=ENGINES, choices=ENGINES + ["decimer-hand", "molparser"])
     ap.add_argument("--client", choices=["v1", "v2"], default="v1",
-                    help="v1: the current build (default); v2: backend-v2 API (default base URL still needs --base-url)")
+                    help="v1: the current build (default); v2: backend API (default base URL still needs --base-url)")
     ap.add_argument("--retry-failed", action="store_true")
     ap.add_argument("--reuse-segmentation", action="store_true")
     ap.add_argument("--max-segments", type=int, default=None, help="OCSR only the first N segments (smoke tests)")

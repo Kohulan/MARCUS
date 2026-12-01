@@ -17,7 +17,7 @@ from payloads import minimal_pdf, minimal_png
 API = "/api/v2"
 HTTP_TIMEOUT_S = 120
 PAPER_TIMEOUT_S = 300
-# The data root inside the API container (MARCUS_DATA_ROOT in backend-v2/docker-compose.yml).
+# The data root inside the API container (MARCUS_DATA_ROOT in backend/docker-compose.yml).
 DATA_ROOT = "/data"
 MAX_UPLOAD_BYTES = 20 * 1024 * 1024  # global constraints: 20 MB + 1 byte gets 413
 
@@ -38,7 +38,7 @@ class V2Owner:
         self.anonymous = anonymous
         self.cookie: str | None = None
         self.set_cookie_headers: list[str] = []
-        # the client header a new browser owner needs (backend-v2 api/deps.py CLIENT_HEADER)
+        # the client header a new browser owner needs (backend api/deps.py CLIENT_HEADER)
         headers = {"Authorization": f"Bearer {api_key}"} if api_key else {"X-Marcus-Client": "judge"}
         self.http = httpx.Client(
             base_url=base,

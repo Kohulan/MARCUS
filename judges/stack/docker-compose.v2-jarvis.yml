@@ -5,7 +5,7 @@
 # networks, so nothing is shared with production (`marcus`, ports 8080/9000) or with the v1 judge copy
 # (`marcus-judge`, 127.0.0.1:19000).
 #
-#   cd ~/Project_MARCUS/v2-test/backend-v2
+#   cd ~/Project_MARCUS/v2-test/backend
 #   # GPU mode (load, accuracy, robustness): real engines on the V100
 #   docker compose -p marcus-v2-test -f docker-compose.yml -f docker-compose.gpu.yml \
 #       -f ../judges/stack/docker-compose.v2-jarvis.yml up -d

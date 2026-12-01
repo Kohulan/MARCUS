@@ -1,4 +1,4 @@
-"""Drive the v2 API (backend-v2) and return the same run record as ``client_v1.run_paper``.
+"""Drive the v2 API (backend) and return the same run record as ``client_v1.run_paper``.
 
 Flow (one ``httpx.Client`` per paper so the HttpOnly ``marcus_owner`` cookie issued on the upload carries):
 
@@ -80,7 +80,7 @@ from .client_v1 import (
 API = "/api/v2"
 OWNER_COOKIE = "marcus_owner"
 # The API makes a new browser owner only for a request with this header, as the web app sends it
-# (backend-v2 api/deps.py CLIENT_HEADER); a known cookie needs none.
+# (backend api/deps.py CLIENT_HEADER); a known cookie needs none.
 CLIENT_HEADER = "X-Marcus-Client"
 POLL_S = 2.0
 UI_SEGMENT_TIMEOUT_S = 300

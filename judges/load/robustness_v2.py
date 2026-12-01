@@ -45,7 +45,7 @@ from guard_jarvis import Guard, GuardTripped  # noqa: E402
 from v2.helpers import V2Owner, post_paper, wait_paper  # noqa: E402
 
 RESULTS = HERE / "results"
-BACKEND_PDFS = ROOT.parent / "backend-v2" / "tests" / "fixtures" / "pdfs"
+BACKEND_PDFS = ROOT.parent / "backend" / "tests" / "fixtures" / "pdfs"
 
 
 def huge_page_pdf() -> bytes:

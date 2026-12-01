@@ -3,7 +3,7 @@
     uvx --with fonttools --with brotli --with rdkit python docs/assets/readme/build.py
 
 Writes hero-{light,dark}.svg, pipeline-{light,dark}.svg and architecture-{light,dark}.svg
-next to this file. Colours are the UI's tokens (frontend-v2/src/styles/tokens.css); the
+next to this file. Colours are the UI's tokens (frontend/src/styles/tokens.css); the
 fonts are the UI's own (Geist, Geist Mono), subset to the letters each drawing uses and
 embedded, since an SVG shown as an image may load nothing from outside. The motion plays
 once, from the image's first paint, ends on the drawing at rest, and stops under reduced
@@ -25,7 +25,7 @@ from rdkit.Chem import rdDepictor
 from rdkit.Chem.Draw import rdMolDraw2D
 
 HERE = Path(__file__).resolve().parent
-FONTS = HERE.parents[2] / "frontend-v2" / "node_modules" / "@fontsource"
+FONTS = HERE.parents[2] / "frontend" / "node_modules" / "@fontsource"
 FONT_FILES = {
     "g400": FONTS / "geist/files/geist-latin-400-normal.woff2",
     "g700": FONTS / "geist/files/geist-latin-700-normal.woff2",

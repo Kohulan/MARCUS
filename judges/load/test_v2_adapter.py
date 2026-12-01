@@ -310,7 +310,7 @@ def test_jarvis_v2_refuses_a_production_base_url():
 
 # ------------------------------------------------------------------ D3 fix round 1: C1 cold cache
 def test_cache_table_name_is_the_backend_model_table():
-    models = (HERE.parents[1] / "backend-v2" / "src" / "marcus" / "core" / "models.py").read_text()
+    models = (HERE.parents[1] / "backend" / "src" / "marcus" / "core" / "models.py").read_text()
     block = models[models.index("class OcsrCache"):]
     assert f'__tablename__ = "{v2_adapter.OCSR_CACHE_TABLE}"' in block.split("class ", 2)[1]
 

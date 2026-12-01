@@ -2,8 +2,8 @@
 password or token in any log.
 
 COCONUT sends no CORS headers, so the stack's nginx relays exactly three calls to the fixed
-host (backend-v2/docker/nginx.conf, `location ^~ /api/v2/coconut/`). The fake stack puts a fake
-COCONUT under COCONUT's name (backend-v2/tests/fake_coconut/server.py); it records what each
+host (backend/docker/nginx.conf, `location ^~ /api/v2/coconut/`). The fake stack puts a fake
+COCONUT under COCONUT's name (backend/tests/fake_coconut/server.py); it records what each
 relayed request looked like upstream (never a body, never the Authorization value) in
 /tmp/seen.jsonl, which these tests read with `docker exec`. Nothing reaches the real COCONUT.
 

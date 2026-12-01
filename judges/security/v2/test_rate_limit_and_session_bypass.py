@@ -21,7 +21,7 @@ stack. It runs twice: through nginx (the deployed edge, which overwrites X-Forwa
 passes X-Real-IP / Forwarded / ... through), and straight to the API from an untrusted peer
 inside the Docker network (the container's own address), so the API's own trusted-proxy check
 is what must hold, not nginx's header rewrite. The real 300/min, 10 new owners/hour and 6
-active papers per IP are unit-tested in backend-v2/tests/api (test_security_layer.py,
+active papers per IP are unit-tested in backend/tests/api (test_security_layer.py,
 test_owner_auth.py).
 """
 from __future__ import annotations
@@ -47,7 +47,7 @@ from v2.helpers import (
 )
 
 TOOLS_LIMIT_PER_MIN = 60  # global constraints / spec; NOT raised by docker-compose.fake.yml
-ANNOTATE_LIMIT_PER_MIN = 5  # backend-v2 settings rate_limit_annotate_per_min; NOT raised either
+ANNOTATE_LIMIT_PER_MIN = 5  # backend settings rate_limit_annotate_per_min; NOT raised either
 WINDOW_S = 60
 
 
