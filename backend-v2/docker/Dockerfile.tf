@@ -139,7 +139,7 @@ RUN true \
     && DEBIAN_FRONTEND=noninteractive apt-get upgrade -y --no-install-recommends \
     && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends libgomp1 tzdata \
     && rm -rf /var/lib/apt/lists/* \
-    && if "$MARCUS_PYTHON" -m pip --version >/dev/null 2>&1; then "$MARCUS_PYTHON" -m pip uninstall -y -q setuptools; fi \
+    && if "$MARCUS_PYTHON" -m pip --version >/dev/null 2>&1; then "$MARCUS_PYTHON" -m pip uninstall -y -q --break-system-packages setuptools; fi \
     && groupadd --system --gid 10001 marcus \
     && useradd --system --uid 10001 --gid marcus --home-dir /nonexistent --shell /usr/sbin/nologin marcus \
     && mkdir -p /data && chown marcus:marcus /data
