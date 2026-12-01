@@ -1,0 +1,661 @@
+/*
+ * Docs (Read mode, 2026-12-01): the info sheet with a wider reading side. Left: the title cell
+ * over a sticky question index. Right: groups of questions, each answer next to a screenshot
+ * plate. Survey Sheet only: paper, 1px line and hair rules, Geist / Geist Mono, no new colour.
+ * Contract: Docs.tsx header (seed key 97eabdfb).
+ */
+
+.info.docs {
+  grid-template-columns: minmax(270px, 4fr) minmax(0, 8fr);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :root:has(.docs) {
+    scroll-behavior: smooth;
+  }
+}
+
+/* --- left cell: title, then the index that stays in view ------------------------------- */
+
+.docs__head {
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
+  padding-bottom: 32px;
+}
+
+.info.docs .docs__title h1 {
+  max-width: 9ch;
+}
+
+.docs__open {
+  align-self: flex-start;
+  margin-top: 24px;
+  padding: 12px 16px;
+}
+
+/* only the index sticks; Docs.tsx sets --docs-index-max to the room down to the footer */
+.docs-index {
+  position: sticky;
+  top: 20px;
+  max-height: var(--docs-index-max, calc(100vh - 96px));
+  overflow-y: auto;
+  /* rows fade at the edges where the list scrolls on, never cut hard */
+  mask-image: linear-gradient(to bottom, transparent, var(--ink) 10px, var(--ink) calc(100% - 28px), transparent);
+  overscroll-behavior: contain;
+  border-top: 1px solid var(--line);
+  scrollbar-width: thin;
+  scrollbar-color: var(--tick) transparent;
+}
+
+.info .docs-index__head {
+  padding: 12px 0 4px;
+}
+
+.docs-index ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.docs-index__groups > li {
+  padding: 10px 0 12px;
+  border-bottom: 1px solid var(--hair);
+}
+
+.docs-index__groups > li:last-child {
+  border-bottom: 0;
+}
+
+.docs-index a {
+  text-decoration: none;
+}
+
+.docs-index__fold > summary {
+  list-style: none;
+  cursor: pointer;
+}
+
+.docs-index__fold > summary::-webkit-details-marker {
+  display: none;
+}
+
+.docs-index__group {
+  display: block;
+  padding: 2px 0 6px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink);
+}
+
+.docs-index__items a {
+  position: relative;
+  display: block;
+  padding: 3px 0 3px 16px;
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--text-2);
+  transition: color 300ms var(--ease);
+}
+
+/* the mark: a tick on the ruler, filled green for the question being read */
+.docs-index__items a::before {
+  position: absolute;
+  top: 0.78em;
+  left: 2px;
+  width: 7px;
+  height: 1px;
+  background-color: var(--tick);
+  content: "";
+  transition:
+    width 300ms var(--ease),
+    height 300ms var(--ease),
+    background-color 300ms var(--ease);
+}
+
+.docs-index__items a:hover {
+  color: var(--ink);
+}
+
+.docs-index__items a[aria-current="true"] {
+  font-weight: 700;
+  color: var(--green);
+}
+
+.docs-index__items a[aria-current="true"]::before {
+  top: calc(0.78em - 3px);
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background-color: var(--green);
+}
+
+/* --- right side: groups and questions ------------------------------------------------- */
+
+.docs__body {
+  padding-top: 0;
+}
+
+.docs-group + .docs-group {
+  border-top: 1px solid var(--line);
+}
+
+.info .docs-group__title {
+  padding: 30px 32px 6px;
+  font-size: 30px;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  color: var(--green);
+}
+
+.docs-q {
+  padding: 22px 32px 30px;
+  scroll-margin-top: 16px;
+}
+
+.docs-q + .docs-q {
+  border-top: 1px solid var(--hair);
+}
+
+.info .docs-q h3 {
+  margin-bottom: 12px;
+  font-size: 20px;
+  line-height: 1.15;
+}
+
+.docs-q > p,
+.docs-q > ul > li {
+  max-width: 64ch;
+}
+
+.docs-q > p + p,
+.docs-q > p + ul,
+.docs-q > ul + p,
+.docs-q > dl + p,
+.docs-q > p + dl,
+.docs-q > ul + ul {
+  margin-top: 12px;
+}
+
+.docs-q > ul {
+  margin: 0;
+  padding-left: 1.2em;
+}
+
+.docs-q > ul > li + li {
+  margin-top: 6px;
+}
+
+.docs-q > ul > li::marker {
+  color: var(--muted);
+}
+
+/* one small plate beside its answer, on screens wide enough for both */
+@media (min-width: 1180px) {
+  .docs-q--side {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 32px;
+    align-items: start;
+  }
+
+  .docs-q--side > * {
+    grid-column: 1;
+  }
+
+  .docs-q--side > .plate {
+    grid-row: 1 / span 8;
+    grid-column: 2;
+    margin-top: 4px;
+  }
+}
+
+/* a label as the tool prints it: control-label mono, uppercase, on a white chip */
+.docs-ui {
+  padding: 1px 5px;
+  border: 1px solid var(--hair);
+  border-radius: 2px;
+  background-color: var(--surface);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--ink);
+}
+
+/* a machine string keeps its case */
+.docs-ui--data {
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.docs-q .kbd {
+  vertical-align: 0.1em;
+}
+
+/* --- specimen tables: a charcoal title bar over ruled rows ---------------------------- */
+
+.docs-spec {
+  max-width: 72ch;
+  margin: 16px 0 0;
+  border: 1px solid var(--line);
+  background-color: var(--surface);
+}
+
+.docs-q > .docs-spec + p,
+.docs-q > .docs-spec + .docs-spec {
+  margin-top: 16px;
+}
+
+.info .docs-spec__head {
+  padding: 6px 10px;
+  background-color: var(--charcoal);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 1.5;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--on-charcoal);
+}
+
+.docs-table,
+.docs-states,
+.docs-keys {
+  margin: 0;
+}
+
+/* the card's badges, drawn as the card draws them (grid.css .card__agree, .card__reason) */
+.docs-agree {
+  color: var(--accepted);
+}
+
+.docs-states .docs-same {
+  font-family: var(--font-text);
+  letter-spacing: 0;
+  text-transform: none;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--text-2);
+}
+
+.docs-table > div,
+.docs-states > div {
+  display: grid;
+  grid-template-columns: 116px minmax(0, 1fr);
+  border-top: 1px solid var(--hair);
+}
+
+.docs-states > div {
+  grid-template-columns: 176px minmax(0, 1fr);
+}
+
+/* in the legend the R-groups tag shows in full (the ellipsis belongs to the card only) */
+.docs-states .tag--rgroups {
+  max-width: none;
+  overflow: visible;
+}
+
+.docs-table > div:first-child,
+.docs-states > div:first-child,
+.docs-keys > div:first-child {
+  border-top: 0;
+}
+
+.docs-table dt,
+.docs-states dt {
+  padding: 9px 12px;
+  border-right: 1px solid var(--hair);
+  background-color: var(--paper);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 1.6;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-2);
+}
+
+.docs-states dt {
+  display: flex;
+  align-items: center;
+  background-color: var(--surface);
+}
+
+.docs-table dd,
+.docs-states dd {
+  margin: 0;
+  padding: 9px 14px;
+  font-size: 15px;
+  line-height: 1.45;
+}
+
+.docs-keys {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.docs-keys > div {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 9px 12px;
+  border-top: 1px solid var(--hair);
+  border-left: 1px solid var(--hair);
+}
+
+.docs-keys > div:nth-child(-n + 3) {
+  border-top: 0;
+}
+
+.docs-keys > div:nth-child(3n + 1) {
+  border-left: 0;
+}
+
+.docs-keys dt {
+  min-width: 34px;
+}
+
+.docs-keys dd {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.35;
+}
+
+/* --- annotation colours: the six families as the Paper view marks them ---------------- */
+
+.docs-ann {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 24px;
+  max-width: 72ch;
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 15px;
+  line-height: 1.4;
+}
+
+.docs-ann li {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+}
+
+/* ink on the family's tint (AA at 11px), the family's deep colour in the underline */
+.docs-ann__chip {
+  flex: none;
+  min-width: 92px;
+  padding: 1px 6px;
+  border-bottom: 2px solid;
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 1.5;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.docs-ann__chip--organism {
+  border-bottom-color: var(--ann-organism);
+  background-color: var(--ann-organism-tint);
+}
+
+.docs-ann__chip--part {
+  border-bottom-color: var(--ann-part);
+  background-color: var(--ann-part-tint);
+}
+
+.docs-ann__chip--place {
+  border-bottom-color: var(--ann-place);
+  background-color: var(--ann-place-tint);
+}
+
+.docs-ann__chip--name {
+  border-bottom-color: var(--ann-name);
+  background-color: var(--ann-name-tint);
+}
+
+.docs-ann__chip--class {
+  border-bottom-color: var(--ann-class);
+  background-color: var(--ann-class-tint);
+}
+
+.docs-ann__chip--systematic {
+  border-bottom-color: var(--ann-systematic);
+  background-color: var(--ann-systematic-tint);
+}
+
+/* --- plates: a screenshot on a white plate, "+" marks at two corners, a mono caption ---- */
+
+.plate {
+  position: relative;
+  margin: 20px 0 0;
+  border: 1px solid var(--line);
+  background-color: var(--surface);
+}
+
+/* as wide as its image (its width attribute); the caption takes that width, never sets it */
+.plate--narrow {
+  width: fit-content;
+  max-width: 100%;
+}
+
+.plate--narrow .plate__caption {
+  box-sizing: border-box;
+  width: 0;
+  min-width: 100%;
+}
+
+.plate::before,
+.plate::after {
+  position: absolute;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  line-height: 1;
+  color: var(--tick);
+  content: "+";
+  pointer-events: none;
+}
+
+.plate::before {
+  top: -15px;
+  left: -14px;
+}
+
+.plate::after {
+  right: -14px;
+  bottom: -15px;
+}
+
+.plate__frame {
+  display: block;
+  cursor: zoom-in;
+}
+
+.plate__frame img {
+  display: block;
+  height: auto;
+}
+
+/* a wide plate fills the column; a narrow one keeps its width attribute (its own size) */
+.plate:not(.plate--narrow) .plate__frame img {
+  width: 100%;
+}
+
+.plate__caption {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  justify-content: space-between;
+  padding: 7px 10px;
+  border-top: 1px solid var(--hair);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 1.5;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.plate__caption span:first-child {
+  color: var(--text-2);
+}
+
+.plate__caption a {
+  color: var(--green);
+}
+
+/* --- code and short answers ----------------------------------------------------------- */
+
+.docs-code {
+  max-width: 100%;
+  margin: 14px 0 0;
+  padding: 14px 16px;
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  background-color: var(--surface);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.7;
+  white-space: pre;
+  color: var(--ink);
+}
+
+.docs-short {
+  max-width: 72ch;
+  margin: 0;
+}
+
+.docs-short > div {
+  padding: 14px 0;
+  border-top: 1px solid var(--hair);
+}
+
+.docs-short > div:first-child {
+  padding-top: 2px;
+  border-top: 0;
+}
+
+.docs-short dt {
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.docs-short dd {
+  margin: 4px 0 0;
+  color: var(--text-2);
+}
+
+/* --- below the tool's minimum width: one column, the index as group links -------------- */
+
+@media (max-width: 859.98px) {
+  .info.docs {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .docs__head {
+    gap: 20px;
+    padding-bottom: 20px;
+  }
+
+  .docs-index {
+    position: static;
+    max-height: none;
+    overflow: visible;
+    mask-image: none;
+  }
+
+  .docs-index__groups > li {
+    padding: 0;
+  }
+
+  /* on a phone each group folds: the summary is a 44 px row with + / - */
+  .docs-index__group {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    min-height: 44px;
+    padding: 0;
+    color: var(--green);
+  }
+
+  .docs-index__group::after {
+    font-size: 16px;
+    color: var(--muted);
+    content: "+";
+  }
+
+  .docs-index__fold[open] > .docs-index__group::after {
+    content: "\2212";
+  }
+
+  .docs-index__items {
+    padding-bottom: 12px;
+  }
+
+  .docs-index__items a {
+    padding-top: 6px;
+    padding-bottom: 6px;
+  }
+
+  .info .docs-group__title {
+    padding: 26px 16px 4px;
+    font-size: 24px;
+  }
+
+  .docs-q {
+    padding: 20px 16px 26px;
+  }
+
+  .docs-keys {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .docs-keys > div:nth-child(-n + 3) {
+    border-top: 1px solid var(--hair);
+  }
+
+  .docs-keys > div:nth-child(-n + 2) {
+    border-top: 0;
+  }
+
+  .docs-keys > div:nth-child(3n + 1) {
+    border-left: 1px solid var(--hair);
+  }
+
+  .docs-keys > div:nth-child(2n + 1) {
+    border-left: 0;
+  }
+
+  .plate::before,
+  .plate::after {
+    display: none;
+  }
+}
+
+@media (max-width: 559.98px) {
+  .docs-table > div,
+  .docs-states > div {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .docs-table dt,
+  .docs-states dt {
+    border-right: 0;
+    border-bottom: 1px solid var(--hair);
+  }
+
+  .docs-ann {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .docs-ui {
+    white-space: normal;
+  }
+}

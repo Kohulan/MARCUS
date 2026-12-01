@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { Link } from "react-router-dom";
 import caffeine from "../assets/caffeine.svg";
 import chromene from "../assets/chromene.svg";
 import coumarin from "../assets/coumarin.svg";
@@ -304,6 +305,9 @@ export default function About() {
           It is made at the Steinbeck group (Cheminformatics and Computational Metabolomics),
           Friedrich Schiller University Jena, as part of the DECIMER project and NFDI4Chem. It
           runs on the group&apos;s own servers and sends no paper to outside AI services.
+        </p>
+        <p>
+          How to use it, step by step, with every button and key: <Link to="/docs">Docs</Link>.
         </p>
       </InfoSection>
 

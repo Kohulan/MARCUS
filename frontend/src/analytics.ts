@@ -11,6 +11,7 @@ declare global {
 const TEMPLATES: [RegExp, string][] = [
   [/^\/$/, "/"],
   [/^\/about$/, "/about"],
+  [/^\/docs$/, "/docs"],
   [/^\/privacy$/, "/privacy"],
   [/^\/disclaimer$/, "/disclaimer"],
   [/^\/app$/, "/app"],

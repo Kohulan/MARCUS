@@ -27,6 +27,13 @@ const META: Record<string, PageMeta> = {
     description: "How MARCUS works, who makes it, how to cite it, and the publications behind it.",
     preload: BASE,
   },
+  "/docs": {
+    title: "Docs · MARCUS",
+    description:
+      "How to use MARCUS: upload a paper, check and fix each structure, read R-group tables, " +
+      "send to COCONUT and export, with every key and limit.",
+    preload: BASE,
+  },
   "/privacy": {
     title: "Privacy · MARCUS",
     description: "What MARCUS stores, for how long, and the one tracker it uses (Matomo).",

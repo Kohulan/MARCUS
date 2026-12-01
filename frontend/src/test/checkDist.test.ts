@@ -49,6 +49,7 @@ beforeEach(() => {
   write("index.html", page("Home", HOME_H1));
   write("app/index.html", page("App", '<div id="root"></div>'));
   write("about/index.html", page("About"));
+  write("docs/index.html", page("Docs"));
   write("privacy/index.html", page("Privacy"));
   write("disclaimer/index.html", page("Disclaimer"));
   write("404.html", page("Not found"));

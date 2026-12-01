@@ -296,6 +296,11 @@
   .wl__item {
     padding: var(--s-100);
   }
+
+  /* Four items in a phone's width: the words stay, the leading icons go (the arrow stays). */
+  .wl__item .fa:not(.fa--after) {
+    display: none;
+  }
 }
 
 /* Font Awesome icons (Icon.tsx): inline SVG in the text's colour, 1.05 em. */
@@ -450,6 +455,8 @@
    inside. */
 .site-footer--bubbles a {
   display: inline-block;
+  /* 24 px even when the line lands on a sub-pixel (16 px line + 2 x 4 px padding) */
+  min-height: 24px;
   margin: calc(-1 * var(--s-50)) 0;
   padding: var(--s-50) 0;
   color: var(--text-2);

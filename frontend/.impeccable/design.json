@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-11-19T13:00:00+00:00",
+  "generatedAt": "2026-12-01T12:00:00+00:00",
   "title": "Design System: MARCUS",
   "extensions": {
     "colorMeta": {
@@ -466,6 +466,10 @@
         "value": "1024px"
       },
       {
+        "name": "docs-plate-side",
+        "value": "1180px"
+      },
+      {
         "name": "landing-wide",
         "value": "1200px"
       },
@@ -508,8 +512,8 @@
       "name": "Waterline Nav",
       "kind": "nav",
       "refersTo": "nav-waterline",
-      "description": "A clear glass pill of three mono items with green icons; the current page's item holds a drop of green water that stretches to the item under pointer or focus and settles with a ripple.",
-      "html": "<nav class=\"ds-wl\"><span class=\"ds-wl-drop\"></span><a class=\"ds-wl-item\" href=\"#\" aria-current=\"page\">About</a><a class=\"ds-wl-item\" href=\"#\">GitHub</a><a class=\"ds-wl-item\" href=\"#\">Open the tool &rarr;</a></nav>",
+      "description": "A clear glass pill of four mono items with green icons (About, Docs, GitHub, Open the tool); the current page's item holds a drop of green water that stretches to the item under pointer or focus and settles with a ripple. Below 560px the leading icons hide so four words fit; the tool's arrow stays.",
+      "html": "<nav class=\"ds-wl\"><span class=\"ds-wl-drop\"></span><a class=\"ds-wl-item\" href=\"#\" aria-current=\"page\">About</a><a class=\"ds-wl-item\" href=\"#\">Docs</a><a class=\"ds-wl-item\" href=\"#\">GitHub</a><a class=\"ds-wl-item\" href=\"#\">Open the tool &rarr;</a></nav>",
       "css": ".ds-wl { position: relative; display: inline-flex; padding: 4px; border-radius: 999px; background: linear-gradient(180deg, rgba(255,255,255,.7), rgba(255,255,255,.25)); backdrop-filter: blur(3px) saturate(1.8); box-shadow: inset 0 1.5px 0 rgba(255,255,255,.9), inset 0 -2px 3px rgba(255,255,255,.3), inset 0 0 0 1px rgba(255,255,255,.45), inset 0 -12px 18px -12px rgba(0,0,0,.22), 0 10px 24px -8px rgba(15,30,22,.35); isolation: isolate; } .ds-wl-item { position: relative; z-index: 2; padding: 10px 18px; border-radius: 999px; font-family: 'Geist Mono', monospace; font-weight: 500; font-size: 12px; line-height: 1.4; letter-spacing: 0.06em; text-transform: uppercase; color: #1C211D; text-decoration: none; } .ds-wl-item:focus-visible { outline: 2px solid #1E4D33; outline-offset: 1px; } .ds-wl-drop { position: absolute; z-index: 1; top: 4px; bottom: 4px; left: 4px; width: 88px; border-radius: 999px; background: linear-gradient(180deg, rgba(45,122,70,.14), rgba(30,77,51,.3)); box-shadow: inset 0 1.5px 0 rgba(255,255,255,.9), inset 0 0 0 1px rgba(255,255,255,.35), inset 0 -8px 10px -8px rgba(30,77,51,.55), 0 5px 10px -7px rgba(15,30,22,.45); }"
     },
     {
@@ -567,6 +571,22 @@
       "description": "Square slip from the bottom right; errors invert to charcoal.",
       "html": "<div class=\"ds-toasts\"><div class=\"ds-toast\">Copied SMILES</div><div class=\"ds-toast ds-toast--error\">Could not reach COCONUT</div></div>",
       "css": ".ds-toasts { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; } .ds-toast { padding: 10px 16px; border: 1px solid #B9BCB2; background: #FFFFFF; color: #1C211D; font-family: 'Geist Mono', monospace; font-size: 12px; line-height: 1.4; letter-spacing: 0.05em; text-transform: uppercase; box-shadow: 0 10px 24px -8px rgba(15,30,22,0.35); } .ds-toast--error { border-color: #1C211D; background: #1C211D; color: #F4F3EA; }"
+    },
+    {
+      "name": "Docs Plate",
+      "kind": "custom",
+      "refersTo": "plate",
+      "description": "A screenshot printed on the sheet: surface plate in a 1px line frame, '+' corner marks in tick at two corners, mono uppercase caption bar with the source and licence on the right. No shadow.",
+      "html": "<figure class=\"ds-plate\"><div class=\"ds-plate-img\"></div><figcaption class=\"ds-plate-cap\"><span>The review grid</span><span>BJOC 18/23 · CC BY 4.0</span></figcaption></figure>",
+      "css": ".ds-plate { position: relative; margin: 20px; border: 1px solid var(--line, #B9BCB2); background: var(--surface, #FFFFFF); } .ds-plate::before, .ds-plate::after { position: absolute; font-family: 'Geist Mono', monospace; font-size: 13px; line-height: 1; color: var(--tick, #9FA398); content: '+'; } .ds-plate::before { top: -15px; left: -14px; } .ds-plate::after { right: -14px; bottom: -15px; } .ds-plate-img { height: 140px; background: var(--sunken, #ECEBE1); } .ds-plate-cap { display: flex; justify-content: space-between; gap: 4px 16px; padding: 7px 10px; border-top: 1px solid var(--hair, #D9DACF); font-family: 'Geist Mono', monospace; font-size: 11px; line-height: 1.5; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted, #5E625B); } .ds-plate-cap span:first-child { color: var(--text-2, #3F443D); }"
+    },
+    {
+      "name": "UI Label Chip",
+      "kind": "chip",
+      "refersTo": "docs-ui",
+      "description": "How Docs prose names a control: control-label mono 12px/500 uppercase on a white chip with a hair border and 2px radius; the data variant keeps case.",
+      "html": "<p>Press <span class=\"ds-ui\">Accept</span> or copy <span class=\"ds-ui ds-ui--data\">C1=CC=CC=C1</span>.</p>",
+      "css": ".ds-ui { padding: 1px 5px; border: 1px solid var(--hair, #D9DACF); border-radius: 2px; background: var(--surface, #FFFFFF); font-family: 'Geist Mono', monospace; font-size: 12px; font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase; white-space: nowrap; color: var(--ink, #1C211D); } .ds-ui--data { font-weight: 400; letter-spacing: 0; text-transform: none; }"
     }
   ],
   "narrative": {

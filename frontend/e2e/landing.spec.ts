@@ -4,7 +4,7 @@
 import { expect, test } from "@playwright/test";
 import { collectCspViolations, expectNoA11yViolations, routeMatomo, routeNoHistory } from "./helpers";
 
-const INFO_PAGES = ["/", "/about", "/privacy", "/disclaimer"];
+const INFO_PAGES = ["/", "/about", "/docs", "/privacy", "/disclaimer"];
 const HEADLINE = "Molecular Annotation and Recognition for Curating Unravelled Structures";
 
 test.describe("landing and info pages @mocked", () => {
@@ -268,7 +268,7 @@ test.describe("landing and info pages @mocked", () => {
     // arrow keys walk the items
     await nav.getByRole("link", { name: "About" }).focus();
     await page.keyboard.press("ArrowRight");
-    await expect(nav.getByRole("link", { name: /^GitHub/ })).toBeFocused();
+    await expect(nav.getByRole("link", { name: "Docs" })).toBeFocused();
     await page.keyboard.press("End");
     await expect(nav.getByRole("link", { name: "Open the tool" })).toBeFocused();
   });
@@ -291,7 +291,7 @@ test.describe("landing and info pages @mocked", () => {
   });
 
   // WCAG 2.4.11: Tab never puts focus under the sticky footer bubbles.
-  for (const url of ["/about", "/disclaimer"]) {
+  for (const url of ["/about", "/docs", "/disclaimer"]) {
     test(`${url}: tabbing through the page, focus is never under the footer`, async ({ page }) => {
       await page.setViewportSize({ width: 1440, height: 900 });
       await page.goto(url, { waitUntil: "networkidle" });

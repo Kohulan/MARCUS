@@ -427,7 +427,7 @@ describe("Header and Footer", () => {
       </MemoryRouter>,
     );
 
-  it("header has the wordmark and the Waterline nav: About, GitHub, Open the tool", () => {
+  it("header has the wordmark and the Waterline nav: About, Docs, GitHub, Open the tool", () => {
     const { container } = headerAt("/");
     expect(screen.getByRole("link", { name: "MARCUS" })).toHaveAttribute("href", "/");
     const nav = screen.getByRole("navigation", { name: "Main" });
@@ -435,10 +435,12 @@ describe("Header and Footer", () => {
     const links = [...nav.querySelectorAll("a")];
     expect(links.map((a) => a.textContent)).toEqual([
       "About",
+      "Docs",
       "GitHub (opens in a new tab)",
       "Open the tool",
     ]);
     expect(screen.getByRole("link", { name: "About" })).toHaveAttribute("href", "/about");
+    expect(screen.getByRole("link", { name: "Docs" })).toHaveAttribute("href", "/docs");
     const github = screen.getByRole("link", { name: "GitHub (opens in a new tab)" });
     expect(github).toHaveAttribute("href", "https://github.com/Kohulan/MARCUS");
     expect(github).toHaveAttribute("target", "_blank");
@@ -446,7 +448,7 @@ describe("Header and Footer", () => {
     expect(screen.getByRole("link", { name: "Open the tool" })).toHaveAttribute("href", "/app");
     // one decorative icon per item, the tool's arrow after its label
     for (const a of links) expect(a.querySelectorAll("svg.fa[aria-hidden='true']")).toHaveLength(1);
-    expect(links[2]?.lastElementChild).toHaveClass("fa", "fa--after");
+    expect(links[3]?.lastElementChild).toHaveClass("fa", "fa--after");
     // no anchors on the landing any more
     expect(container.querySelector('a[href^="/#"]')).toBeNull();
   });
@@ -454,6 +456,7 @@ describe("Header and Footer", () => {
   it.each([
     ["/about", "About"],
     ["/about/", "About"],
+    ["/docs", "Docs"],
     ["/app", "Open the tool"],
   ])("on %s, %s is the current page and holds the drop", (path, name) => {
     headerAt(path);
@@ -487,15 +490,15 @@ describe("Header and Footer", () => {
 
   it("arrow keys, Home and End move focus along the items", () => {
     headerAt("/");
-    const [about, github, tool] = [
+    const [about, docs, tool] = [
       screen.getByRole("link", { name: "About" }),
-      screen.getByRole("link", { name: "GitHub (opens in a new tab)" }),
+      screen.getByRole("link", { name: "Docs" }),
       screen.getByRole("link", { name: "Open the tool" }),
     ];
     about.focus();
     fireEvent.keyDown(about, { key: "ArrowRight" });
-    expect(document.activeElement).toBe(github);
-    fireEvent.keyDown(github, { key: "End" });
+    expect(document.activeElement).toBe(docs);
+    fireEvent.keyDown(docs, { key: "End" });
     expect(document.activeElement).toBe(tool);
     fireEvent.keyDown(tool, { key: "ArrowRight" }); // stays at the end
     expect(document.activeElement).toBe(tool);
