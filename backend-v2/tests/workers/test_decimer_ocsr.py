@@ -24,6 +24,7 @@ import pytest
 from marcus.core.enums import Engine, StepKind
 from marcus.core.queues import TIME_LIMITS, time_limits_for
 from marcus.core.storage import image_job_path
+from marcus.workers import runtime
 
 pytestmark = pytest.mark.ml
 
@@ -61,9 +62,9 @@ def test_preload_hook_loads_only_the_normal_model(monkeypatch, ocsr_modules):
     monkeypatch.setenv("MARCUS_OCSR_ENGINES", "decimer,decimer-hand")
     ocsr.register_configured_engines()
     assert {"decimer", "decimer-hand"} <= set(base.FACTORIES)
-    monkeypatch.setattr(base, "in_pool_process", lambda: True)
+    monkeypatch.setattr(runtime, "in_pool_process", lambda: True)
     aborted = []
-    monkeypatch.setattr(base, "abort_worker", lambda: aborted.append(True))
+    monkeypatch.setattr(runtime, "abort_worker", lambda: aborted.append(True))
 
     start = time.monotonic()
     base.preload_engines(sender=None)

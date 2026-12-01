@@ -105,11 +105,15 @@ ADD --checksum=sha256:6f0df56fa32b5ffc21f8c7f311ef333da522f590bf5622e966c6bcb1f2
 RUN chmod -R a+rX /opt/pystow
 
 FROM python:3.11-slim-bookworm AS runtime
+# Security fixes released after the base image was built: apt-get upgrade. The system
+# setuptools is unused (the app runs in /app/.venv, no system site-packages): removed.
 # libgomp1: OpenMP; libxrender1 / libxext6 / libx11-6 / libexpat1: RDKit 2024.9.5's drawing
 # module (rdMolDraw2D, Cairo), which the warm-up imports.
 RUN apt-get update \
+    && apt-get upgrade -y --no-install-recommends \
     && apt-get install -y --no-install-recommends libgomp1 libxrender1 libxext6 libx11-6 libexpat1 \
     && rm -rf /var/lib/apt/lists/* \
+    && python -m pip uninstall -y -q setuptools \
     && groupadd --system --gid 10001 marcus \
     && useradd --system --uid 10001 --gid marcus --home-dir /nonexistent --shell /usr/sbin/nologin marcus \
     && mkdir -p /data && chown marcus:marcus /data
