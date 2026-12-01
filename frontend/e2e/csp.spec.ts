@@ -58,7 +58,7 @@ const PAGES: [url: string, file: string][] = [
   ["/about/", "about/index.html"],
   ["/docs", "docs/index.html"],
   ["/docs/", "docs/index.html"],
-  ["/privacy","privacy/index.html"],
+  ["/privacy", "privacy/index.html"],
   ["/privacy/", "privacy/index.html"],
   ["/disclaimer", "disclaimer/index.html"],
   ["/disclaimer/", "disclaimer/index.html"],

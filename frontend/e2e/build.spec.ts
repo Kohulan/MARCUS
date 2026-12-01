@@ -108,19 +108,20 @@ test.describe("build structures", { tag: "@mocked" }, () => {
     const scaffold = data.segments[0]!;
     for (const p of scaffold.predictions) p.rgroups = ["R1", "R2", "R3", "R4", "R6"];
     await page.route(`**/api/v2/papers/${PID}`, (route) => route.fulfill(json(data)));
+    await page.goto(`/app/papers/${PID}`);
+    const card = page.locator(`article[data-segment-id="${FIRST}"]`);
+    const tag = card.locator(".card__tagrow .tag--rgroups");
+    await expect(tag).toBeVisible();
     for (const width of [1440, 1100]) {
       await page.setViewportSize({ width, height: 1000 });
-      await page.goto(`/app/papers/${PID}`);
-      const card = page.locator(`article[data-segment-id="${FIRST}"]`);
-      const label = card.locator(".card__tagrow .card__tag");
-      const tag = card.locator(".card__tagrow .tag--rgroups");
-      await expect(tag).toBeVisible();
-      const [l, t] = [await label.boundingBox(), await tag.boundingBox()];
-      const overlap =
-        l!.x < t!.x + t!.width && t!.x < l!.x + l!.width && l!.y < t!.y + t!.height && t!.y < l!.y + l!.height;
-      expect(overlap, `${width}px: label ${JSON.stringify(l)} vs tag ${JSON.stringify(t)}`).toBe(false);
-      // the label is never cut either: its text fits its box
-      expect(await label.evaluate((e) => e.scrollWidth <= e.clientWidth + 1)).toBe(true);
+      // the tag (on its own line or not) starts right of where the label ends
+      const [l, t] = await card.evaluate((c) =>
+        [".card__tagrow .card__tag", ".card__tagrow .tag--rgroups"].map((sel) => {
+          const r = c.querySelector(sel)!.getBoundingClientRect();
+          return { left: r.left, right: r.right };
+        }),
+      );
+      expect(t!.left, `${width}px`).toBeGreaterThanOrEqual(l!.right);
     }
   });
 

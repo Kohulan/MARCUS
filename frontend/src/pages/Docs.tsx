@@ -184,40 +184,48 @@ function Spec({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-/** The question the reader is at: the first one in the band under the top line, or at the
- * page's end (where the last questions can never reach that line) the last one in the band. */
+/** The question the reader is at: the one the address names (#data) while it is on screen,
+ * else the last one whose heading has passed the reading line. The line sits 96 px down the
+ * window and slides to its bottom over the page's last screen, so the last questions (which
+ * can never scroll up to 96 px) are reached too. */
 function useCurrentQuestion(): string | null {
   const [current, setCurrent] = useState<string | null>(null);
   useEffect(() => {
-    const ids = DOC_GROUPS.flatMap((g) => g.items.map((i) => i.id));
-    const sections = ids
-      .map((id) => document.getElementById(id))
+    const sections = DOC_GROUPS.flatMap((g) => g.items)
+      .map((i) => document.getElementById(i.id))
       .filter((el): el is HTMLElement => el !== null);
-    if (sections.length === 0 || typeof IntersectionObserver === "undefined") return;
-    const seen = new Set<string>();
+    if (sections.length === 0) return;
+    let frame = 0;
     const pick = () => {
-      const atEnd =
-        window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2;
-      const inBand = sections.filter((s) => seen.has(s.id));
-      const next = (atEnd ? inBand.at(-1) : inBand[0])?.id ?? null;
+      frame = 0;
+      const view = window.innerHeight;
+      const left = document.documentElement.scrollHeight - view - window.scrollY;
+      const line = 96 + (view - 96) * Math.max(0, 1 - left / view);
+      const named = sections.find((s) => `#${s.id}` === window.location.hash);
+      const top = named?.getBoundingClientRect().top;
+      let next = sections[0]!.id;
+      if (named && top !== undefined && top >= 0 && top < view - 48) {
+        next = named.id;
+      } else {
+        for (const s of sections) {
+          if (s.getBoundingClientRect().top > line) break;
+          next = s.id;
+        }
+      }
       setCurrent((prev) => (prev === next ? prev : next));
     };
-    const io = new IntersectionObserver(
-      (entries) => {
-        for (const e of entries) {
-          if (e.isIntersecting) seen.add(e.target.id);
-          else seen.delete(e.target.id);
-        }
-        pick();
-      },
-      { rootMargin: "-96px 0px -55% 0px" },
-    );
-    sections.forEach((s) => io.observe(s));
-    // reaching the end crosses no section edge, so the observer alone would not notice it
-    window.addEventListener("scroll", pick, { passive: true });
+    const later = () => {
+      if (!frame) frame = requestAnimationFrame(pick);
+    };
+    later();
+    window.addEventListener("scroll", later, { passive: true });
+    window.addEventListener("resize", later);
+    window.addEventListener("hashchange", later);
     return () => {
-      io.disconnect();
-      window.removeEventListener("scroll", pick);
+      window.removeEventListener("scroll", later);
+      window.removeEventListener("resize", later);
+      window.removeEventListener("hashchange", later);
+      if (frame) cancelAnimationFrame(frame);
     };
   }, []);
   return current;

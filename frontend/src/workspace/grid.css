@@ -198,19 +198,14 @@
   min-width: 0;
 }
 
+/* Never shrinks below its short [nn] · page text: a long R-groups tag takes the room left
+   and ends in its ellipsis instead of covering the label. */
 .card__pick {
   display: inline-flex;
+  flex: none;
   align-items: center;
   gap: 8px;
-  min-width: 0;
   cursor: pointer;
-}
-
-/* The [nn] · page label is short and never shrinks: a long R-groups tag takes the room left
-   and ends in its ellipsis, instead of squeezing the label under it. */
-.card__tagrow > .card__pick,
-.card__tagrow > .card__tag {
-  flex: none;
 }
 
 .card__check {

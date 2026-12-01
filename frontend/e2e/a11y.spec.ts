@@ -264,11 +264,11 @@ test.describe("accessibility at phone width", { tag: "@mocked" }, () => {
       await page.goto(url);
       await expect(page.getByRole("navigation", { name: "Footer" })).toBeVisible();
       // the footer band stacks: every link in it is at least a 24 by 24 px target
+      // to the browser's layout unit (1/64 px): far down a page the float subtraction of two
+      // positions gives 23.99994 for a box laid out at exactly 24 px (min-height: 24px)
+      const unit = (v: number | undefined) => Math.round((v ?? 0) * 64) / 64;
       for (const link of await page.getByRole("contentinfo").getByRole("link").all()) {
         const box = await link.boundingBox();
-        // to the browser's layout unit (1/64 px): far down a page the float subtraction of two
-        // positions gives 23.99994 for a box laid out at exactly 24 px (min-height: 24px)
-        const unit = (v: number | undefined) => Math.round((v ?? 0) * 64) / 64;
         expect(unit(box?.width)).toBeGreaterThanOrEqual(24);
         expect(unit(box?.height)).toBeGreaterThanOrEqual(24);
       }
