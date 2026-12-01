@@ -7,9 +7,9 @@
       "prerelease": false,
       "include-component-in-tag": false,
       "extra-files": [
-        { "type": "toml", "path": "backend-v2/pyproject.toml", "jsonpath": "$.project.version" },
-        { "type": "generic", "path": "backend-v2/src/marcus/__init__.py" },
-        { "type": "json", "path": "frontend-v2/package.json", "jsonpath": "$.version" },
+        { "type": "toml", "path": "backend/pyproject.toml", "jsonpath": "$.project.version" },
+        { "type": "generic", "path": "backend/src/marcus/__init__.py" },
+        { "type": "json", "path": "frontend/package.json", "jsonpath": "$.version" },
         { "type": "generic", "path": "CITATION.cff" }
       ]
     }

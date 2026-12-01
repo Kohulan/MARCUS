@@ -88,8 +88,8 @@ V1_TO_V2 = {
                          "adapter": "page_errors_of"},
 }
 
-OCSR_CACHE_TABLE = "ocsr_cache"  # backend-v2 marcus.core.models.OcsrCache.__tablename__ (tested)
-PG_USER = PG_DB = "marcus"  # backend-v2 docker-compose.yml POSTGRES_USER / POSTGRES_DB
+OCSR_CACHE_TABLE = "ocsr_cache"  # backend marcus.core.models.OcsrCache.__tablename__ (tested)
+PG_USER = PG_DB = "marcus"  # backend docker-compose.yml POSTGRES_USER / POSTGRES_DB
 _REFUSED_CONTAINER_PARTS = ("marcus-backend", "marcus-frontend", "judge", "prod")
 TEST_PROJECT_PREFIX = "marcus-v2-test"  # the only project whose Postgres may be cleared on jarvis or a remote docker
 _LOCAL_DOCKER_SCHEMES = ("unix://", "npipe://")

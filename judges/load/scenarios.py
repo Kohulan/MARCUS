@@ -25,7 +25,7 @@ S5 script user   steady calls of /latest/ocsr/generate_smiles with an uploaded P
                  during S2: latency p50/p95/max. Own rate-limit bucket (X-Session-ID) so the backend's
                  20 requests/min per client limit does not mix into the latency.
 
---client v2 (backend-v2, through nginx; the calls are mapped in load/v2_adapter.py): same scenarios, same result
+--client v2 (backend, through nginx; the calls are mapped in load/v2_adapter.py): same scenarios, same result
 fields, plus v2-only numbers. Result files are named <target>_v2_<scenario>_<time>.json.
   S1  same; the warm-up is one image job per engine (v2 workers preload their model at start).
   S2  the big paper runs FULL OCSR (--big-cap is ignored, with a log line): v2 has no reason to cap, and the spec
@@ -73,7 +73,7 @@ RESULTS = HERE / "results"
 TARGETS = {"local": "http://localhost:19100", "jarvis": "http://localhost:29000"}
 TARGETS_V2 = {"local": "http://localhost:18090", "jarvis": "http://localhost:29090"}  # jarvis: pass --base-url
 ENGINES = ["decimer", "molnextr", "molscribe"]
-V2_ONLY_ENGINES = ["fake", "molparser"]  # fake: backend-v2 fake stack only; molparser: v2 only
+V2_ONLY_ENGINES = ["fake", "molparser"]  # fake: backend fake stack only; molparser: v2 only
 BIG_TIMEOUTS = dict(segment_timeout_s=3600, ocsr_timeout_s=900)  # long: we want to MEASURE the wait, not time out
 
 
@@ -929,7 +929,7 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0], formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--target", choices=list(TARGETS), required=True)
     ap.add_argument("--client", choices=["v1", "v2"], default="v1",
-                    help="v1 = current build (client_v1); v2 = backend-v2 through nginx (load/v2_adapter.py)")
+                    help="v1 = current build (client_v1); v2 = backend through nginx (load/v2_adapter.py)")
     ap.add_argument("--base-url", default=None)
     ap.add_argument("--scenarios", nargs="+", default=["S1"], choices=list(SCENARIOS))
     ap.add_argument("--engines", nargs="+", default=ENGINES, choices=ENGINES + V2_ONLY_ENGINES, help="S1 engines")

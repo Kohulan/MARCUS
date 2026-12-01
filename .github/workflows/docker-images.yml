@@ -5,29 +5,29 @@ name: docker-images
 # variants (nvidia/cuda bases, CUDA torch wheels, a llama.cpp CUDA compile) run to tens of GB
 # and over the runner's disk; the CPU variants still fetch GBs of model weights at build time
 # (DECIMER; MolScribe 1.1 GB) and would blow the 10 GB GHA cache.
-# Those images and their ML tests stay a local gate (backend-v2/README.md).
+# Those images and their ML tests stay a local gate (backend/README.md).
 
 on:
   pull_request:
     paths:
-      - "backend-v2/docker/**"
-      - "backend-v2/pyproject.toml"
-      - "backend-v2/uv.lock"
-      - "backend-v2/.dockerignore"
-      - "frontend-v2/Dockerfile"
-      - "frontend-v2/.dockerignore"
-      - "frontend-v2/package-lock.json"
+      - "backend/docker/**"
+      - "backend/pyproject.toml"
+      - "backend/uv.lock"
+      - "backend/.dockerignore"
+      - "frontend/Dockerfile"
+      - "frontend/.dockerignore"
+      - "frontend/package-lock.json"
       - ".github/workflows/docker-images.yml"
   push:
     branches: [main, v2-backend]
     paths:
-      - "backend-v2/docker/**"
-      - "backend-v2/pyproject.toml"
-      - "backend-v2/uv.lock"
-      - "backend-v2/.dockerignore"
-      - "frontend-v2/Dockerfile"
-      - "frontend-v2/.dockerignore"
-      - "frontend-v2/package-lock.json"
+      - "backend/docker/**"
+      - "backend/pyproject.toml"
+      - "backend/uv.lock"
+      - "backend/.dockerignore"
+      - "frontend/Dockerfile"
+      - "frontend/.dockerignore"
+      - "frontend/package-lock.json"
       - ".github/workflows/docker-images.yml"
   workflow_dispatch:
 
@@ -48,22 +48,22 @@ jobs:
       matrix:
         include:
           - image: api
-            context: backend-v2
-            file: backend-v2/docker/Dockerfile.api
+            context: backend
+            file: backend/docker/Dockerfile.api
             cache-mode: max
           - image: tools
-            context: backend-v2
-            file: backend-v2/docker/Dockerfile.tools
+            context: backend
+            file: backend/docker/Dockerfile.tools
             cache-mode: max
           - image: nginx
-            context: frontend-v2
-            file: frontend-v2/Dockerfile
+            context: frontend
+            file: frontend/Dockerfile
             cache-mode: max
           # CPU torch + docling models: several GB. Only the final layers go to the GHA
           # cache (10 GB per repo), and the runner's preinstalled SDKs are removed first.
           - image: cpu
-            context: backend-v2
-            file: backend-v2/docker/Dockerfile.cpu
+            context: backend
+            file: backend/docker/Dockerfile.cpu
             cache-mode: min
             free-disk: true
     steps:
