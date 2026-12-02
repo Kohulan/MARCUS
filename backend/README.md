@@ -88,9 +88,9 @@ card in compute mode DEFAULT (four processes share it). The boot unit
 nvidia-persistenced and before Docker starts, then reads the mode back (`ExecStartPost`), so a
 switch that did not take fails the unit. It is not installed by anything here. On switch day:
 
-1. Find what sets Exclusive_Process at boot (the GPU server's card goes back to it on reboot; the driver's
-   own default is Default), read-only, and disable it (or, if it is a systemd unit that must stay,
-   add `After=<that unit>` to the boot unit):
+1. Find what sets Exclusive_Process at boot (the GPU server's card goes back to it on reboot; the
+   driver's own default is Default), read-only, and disable it (or, if it is a systemd unit that
+   must stay, add `After=<that unit>` to the boot unit):
 
    ```bash
    systemctl list-unit-files | grep -i nvidia
@@ -100,8 +100,8 @@ switch that did not take fails the unit. It is not installed by anything here. O
    systemctl cat nvidia-persistenced.service    # nvidia-persistenced options
    ```
 
-   **Found on the GPU server (D4 GPU session, 2026-11-17, read-only; nothing changed).** The setter is
-   `nvidia-v100-setup.service` (`/etc/systemd/system/`, enabled, `Type=oneshot`,
+   **Found on the GPU server (D4 GPU session, 2026-11-17, read-only; nothing changed).** The setter
+   is `nvidia-v100-setup.service` (`/etc/systemd/system/`, enabled, `Type=oneshot`,
    `After=multi-user.target`), which runs `/usr/local/bin/nvidia-v100-setup.sh` (root, dated
    2025-03-19). The script loads the modules, makes the device nodes, then runs
    `nvidia-smi -pm 1` and `nvidia-smi -c 3` (`# Set compute mode to COMPUTE_EXCLUSIVE_PROCESS`).
@@ -133,7 +133,7 @@ switch that did not take fails the unit. It is not installed by anything here. O
 
 ### Switch day: open items (from the D4 GPU session, 2026-11-17)
 
-- **Outer reverse proxy (141.35.136.10) not read yet: no access.** Production `marcus.decimer.ai`
+- **Outer reverse proxy not read yet: no access.** Production `marcus.decimer.ai`
   sits behind it. Before v2 takes public traffic, read its setup (read only) and write the values
   here: the address it connects from (that is what `MARCUS_TRUSTED_PROXIES` / nginx must trust for
   `X-Forwarded-For`, never a CIDR), its body size limit (must allow 20 MB uploads; v2's nginx caps at
@@ -143,8 +143,9 @@ switch that did not take fails the unit. It is not installed by anything here. O
 - **Client addresses behind the outer proxy (nginx `real_ip`, off by default).** Without it every
   user is the proxy's address: one per-IP budget for the world (rate limit, new owners, active
   papers, nginx `limit_conn`). Once the proxy is read: put the address(es) nginx sees it connect
-  from (every proxy hop in front of nginx, e.g. a proxy on the GPU server and 141.35.136.10;
-  comma-separated single addresses, no names, no ranges) in `.env` as `MARCUS_REAL_IP_FROM=...`,
+  from (every proxy hop in front of nginx, e.g. a proxy on the GPU server and the outer reverse
+  proxy; comma-separated single addresses, no names, no ranges) in `.env` as
+  `MARCUS_REAL_IP_FROM=...`,
   run `docker compose -p marcus-v2 ... up -d nginx`, and check that `docker compose logs nginx`
   shows real client addresses (first field of each access line). `MARCUS_TRUSTED_PROXIES` (the
   API) stays nginx's own address. A bad value stops nginx at start. **A blocker for the COCONUT
