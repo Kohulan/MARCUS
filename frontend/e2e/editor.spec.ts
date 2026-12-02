@@ -201,8 +201,10 @@ test("the editor shows the crop, and Find on paper shows its page", { tag: "@moc
   await expect(crop).toBeVisible();
   await expect(dialog.locator('iframe[title="Structure editor"]')).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(1024);
-  // A phone: no horizontal scroll either.
+  // A phone: the note hides the tool (on the media query's change event, a frame after the
+  // resize, so wait for it), and no horizontal scroll either.
   await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.getByRole("heading", { name: "MARCUS is made for a desktop screen" })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 
   await page.setViewportSize({ width: 1440, height: 1000 });
