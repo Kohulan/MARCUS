@@ -5,7 +5,7 @@
 #
 # NOT installed by anything in this repository. Applied on switch day only (owner's rule).
 #
-# 1. jarvis's card goes back to Exclusive_Process on reboot, so something sets that mode at boot
+# 1. The GPU server's card goes back to Exclusive_Process on reboot, so something sets that mode at boot
 #    (the driver's own default is Default). Find it first (read-only):
 #      systemctl list-unit-files | grep -i nvidia
 #      grep -rnE "compute-mode|-c 3|-c EXCLUSIVE|EXCLUSIVE_PROCESS" /etc/systemd /etc/rc.local \

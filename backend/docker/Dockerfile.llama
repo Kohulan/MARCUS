@@ -7,7 +7,7 @@
 # server-cuda*) was b12464, older than that. The source is fetched by its full commit hash and
 # checked after the checkout.
 #
-# VARIANT=cuda (CUDA 12.8, the jarvis driver's version; the V100 is compute capability 7.0):
+# VARIANT=cuda (CUDA 12.8, the GPU server's driver version; the V100 is compute capability 7.0):
 # device code is compiled for CUDA_ARCH (default 70, real SASS: no PTX JIT at start). CUDA 13
 # dropped Volta, so the CUDA major version must stay 12 for the V100. VARIANT=cpu builds the
 # same server without CUDA (a CPU check run, e.g. ops/annotate_smoke.sh --cpu).

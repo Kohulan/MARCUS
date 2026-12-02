@@ -88,7 +88,7 @@ card in compute mode DEFAULT (four processes share it). The boot unit
 nvidia-persistenced and before Docker starts, then reads the mode back (`ExecStartPost`), so a
 switch that did not take fails the unit. It is not installed by anything here. On switch day:
 
-1. Find what sets Exclusive_Process at boot (jarvis's card goes back to it on reboot; the driver's
+1. Find what sets Exclusive_Process at boot (the GPU server's card goes back to it on reboot; the driver's
    own default is Default), read-only, and disable it (or, if it is a systemd unit that must stay,
    add `After=<that unit>` to the boot unit):
 
@@ -100,7 +100,7 @@ switch that did not take fails the unit. It is not installed by anything here. O
    systemctl cat nvidia-persistenced.service    # nvidia-persistenced options
    ```
 
-   **Found on jarvis (D4 GPU session, 2026-11-17, read-only; nothing changed).** The setter is
+   **Found on the GPU server (D4 GPU session, 2026-11-17, read-only; nothing changed).** The setter is
    `nvidia-v100-setup.service` (`/etc/systemd/system/`, enabled, `Type=oneshot`,
    `After=multi-user.target`), which runs `/usr/local/bin/nvidia-v100-setup.sh` (root, dated
    2025-03-19). The script loads the modules, makes the device nodes, then runs
@@ -143,7 +143,7 @@ switch that did not take fails the unit. It is not installed by anything here. O
 - **Client addresses behind the outer proxy (nginx `real_ip`, off by default).** Without it every
   user is the proxy's address: one per-IP budget for the world (rate limit, new owners, active
   papers, nginx `limit_conn`). Once the proxy is read: put the address(es) nginx sees it connect
-  from (every proxy hop in front of nginx, e.g. a proxy on jarvis and 141.35.136.10;
+  from (every proxy hop in front of nginx, e.g. a proxy on the GPU server and 141.35.136.10;
   comma-separated single addresses, no names, no ranges) in `.env` as `MARCUS_REAL_IP_FROM=...`,
   run `docker compose -p marcus-v2 ... up -d nginx`, and check that `docker compose logs nginx`
   shows real client addresses (first field of each access line). `MARCUS_TRUSTED_PROXIES` (the
