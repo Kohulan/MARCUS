@@ -15,8 +15,8 @@ const SEG: SegmentOut = {
   curation: { status: "accepted", smiles: null, molfile: null, note: null }, predictions: [pred],
 };
 const PAPER = {
-  id: "3f2a9c1e-7b4d-4e8a-9c2f-1a2b3c4d5e6f", doi: "10.1021/acs.jnatprod.6c00411",
-  title: "Prenylated Isoflavones", display_name: "jnp.pdf", engine: "decimer",
+  id: "3f2a9c1e-7b4d-4e8a-9c2f-1a2b3c4d5e6f", doi: "10.3762/bjoc.18.23",
+  title: "Prenylated Isoflavones", display_name: "paper.pdf", engine: "decimer",
   first_author: "Fang", year: 2026,
 } as unknown as PaperDetail;
 const START = {
@@ -102,7 +102,7 @@ describe("COCONUT side form", () => {
     show();
     expect(screen.getByLabelText("Name")).toHaveValue("Compound 20a");
     expect(screen.getByLabelText("Structural comments")).toHaveValue("Built from [01]: R1 = OMe (row 20a)");
-    expect(screen.getByLabelText("DOI")).toHaveValue("10.1021/acs.jnatprod.6c00411");
+    expect(screen.getByLabelText("DOI")).toHaveValue("10.3762/bjoc.18.23");
     const login = screen.getByRole("heading", { name: "Log in to COCONUT" });
     const download = screen.getByRole("button", { name: "Download JSON" });
     // the login comes after every field

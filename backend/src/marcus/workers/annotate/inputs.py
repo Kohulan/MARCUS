@@ -277,7 +277,7 @@ def build(d: dict) -> dict:
                 notes.append("intro:header")
             break
     if not intro_parts and a_end is not None and a_end < len(body) and not bound[a_end]:
-        # JNP style: the introduction has no heading and runs to the next section heading
+        # Some journals: the introduction has no heading and runs to the next section heading
         intro_parts = texts(a_end, next_boundary(a_end))
         if intro_parts:
             notes.append("intro:implicit_after_abstract")

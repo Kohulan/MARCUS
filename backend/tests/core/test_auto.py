@@ -271,7 +271,7 @@ def _read_by(s, segment_id, engine, result):
 
 
 def test_the_shown_scaffold_of_another_engine_is_read_by_itself(db_session):
-    """JNP live case: DECIMER could not read the drawing (invalid), MolScribe could: the card
+    """Live case (PMC13200251): DECIMER could not read the drawing (invalid), MolScribe could: the card
     shows MolScribe's scaffold, and that one is read."""
     s = db_session
     paper, scaffold, _ = done_paper(s)

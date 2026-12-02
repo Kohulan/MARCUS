@@ -1,7 +1,7 @@
 """A scaffold drawing's own series (owner 2026-11-26, "Fix the reader").
 
 The R-group reader reads the whole page (image and text), so several scaffolds on one page with
-the same labels got the same rows: JNP PMC13200251, page 4, four drawings all got 20a-f; on page
+the same labels got the same rows: PMC13200251, page 4, four drawings all got 20a-f; on page
 5 the 22 and 24 drawings got the 21 drawing's 21c and 21e. A scheme prints the series with each
 drawing, as a range ("20a-f", "3a–c") or one label per compound ("21a (R = OH)",
 "17: R = CH3"). Docling reads that text with its box; the labels of a drawing say which
@@ -14,7 +14,7 @@ compound). The lines of one legend (a column of labels) go together, and a legen
 the nearest drawing of the page only, so two drawings never share one.
 
 Measured on three papers (live data 2026-11-26, tests/fixtures/rgroup_series/papers.json; truth
-written down from the pages): JNP PMC13200251 stays as it was, BJOC 22/57 page 3 loses the rows
+written down from the pages): PMC13200251 stays as it was, BJOC 22/57 page 3 loses the rows
 17-22 on the 4-11 and 23-28 drawings, BJOC 18/23 (tables, no series label) is unchanged.
 Standard library only.
 """
@@ -166,7 +166,7 @@ def keep_bare_id(rows: list[dict], compound_id: str | None) -> list[dict]:
 
 
 # --- a caption's own values ("21a (R = OH)") ------------------------------------------------
-# Curator test 2026-11-30 (JNP PMC13200251 page 5): a drawing captioned "21a (R = OH)" and
+# Curator test 2026-11-30 (PMC13200251 page 5): a drawing captioned "21a (R = OH)" and
 # "21b (R = OCH3)" is one structure with its values printed under it. The model read none of
 # them for 6 of 8 such drawings ("No R-group definitions found"), and for 22b/22c/22e it missed
 # R1, which only the captions give ("22c (R1 = OCH3, R² = H)"). The caption is the paper's own

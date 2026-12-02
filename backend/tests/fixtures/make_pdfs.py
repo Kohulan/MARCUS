@@ -2,7 +2,7 @@
 
 Run: python tests/fixtures/make_pdfs.py   (outputs go to tests/fixtures/pdfs/)
 
-The two adversarial files mirror judges/security/payloads.py: `garbage_pdf_bytes()` (a %PDF-
+The two adversarial files mirror the security tests' payloads: `garbage_pdf_bytes()` (a %PDF-
 header with no structure) and `xss_pdf_bytes()` (real text carrying an HTML/JS payload),
 rebuilt here with PyMuPDF instead of reportlab so the test environment needs no extra package.
 """
@@ -13,7 +13,7 @@ import pymupdf
 
 OUT = Path(__file__).parent / "pdfs"
 XSS = '<img src=x onerror="window.__judge_xss_fired=true">'
-# Same bytes as judges/security/payloads.py garbage_pdf_bytes().
+# Same bytes as the security tests' garbage_pdf_bytes().
 GARBAGE = b"%PDF-1.4\n%judge-security-probe, not a real PDF\n"
 ZERO_PAGE = (
     b"%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n"

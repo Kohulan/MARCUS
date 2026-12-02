@@ -205,7 +205,7 @@ def build_row(scaffold: Scaffold, groups: dict[str, str]) -> tuple[str, str] | s
     for lab in order:
         values.setdefault(lab, "")
     # One drawn label without a value and one row value for a label the drawing lacks, of the
-    # same kind: the engine misread the label's number (MolScribe read R1 as "R7" on JNP
+    # same kind: the engine misread the label's number (MolScribe read R1 as "R7" on
     # PMC13200251's 22b/c/e; curator test 2026-11-30), and the value is that label's. Only
     # rows that could not be built before change.
     missing = [lab for lab in order if not values[lab]]

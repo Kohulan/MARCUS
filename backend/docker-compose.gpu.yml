@@ -22,8 +22,7 @@
 #                     (MARCUS_MOLSCRIBE_DEVICE cuda here; v1 and the CPU stack run it on cpu).
 #                     Spec §3 allows the move only without loss on the fixture judge: D4 (jarvis
 #                     V100, 2026-11-17) gave the same SMILES on 205 of 205 fixture crops as cpu,
-#                     the same exact matches, and 0.66 s instead of 1.08 s per structure
-#                     (judges/results/2026-11-17-gpu-session.md).
+#                     the same exact matches, and 0.66 s instead of 1.08 s per structure.
 #   llama-server      the one MARCUS model (nuextract3-marcus-multi-v1: Q8_0 GGUF 4.5 GB + its f16
 #                     vision projector 0.7 GB) fully on the GPU, two slots of 10240 tokens
 #                     (--parallel 2, ctx 20480): about 6.5 GB (6.33 GB after load, 6.46 GB peak,

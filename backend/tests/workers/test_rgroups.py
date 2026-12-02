@@ -276,7 +276,7 @@ def _captioned(*captions: str) -> dict:
 
 
 def test_a_captions_values_are_its_rows_over_the_models(stub):
-    """Curator test 2026-11-30 (JNP PMC13200251 page 5): "22c (R1 = OCH3, R² = H)" printed under
+    """Curator test 2026-11-30 (PMC13200251 page 5): "22c (R1 = OCH3, R² = H)" printed under
     the drawing gives 22c's values; the model missed R1 (not asked: the drawing's misread "R7"
     is no label of the page) and 22e. The caption wins; its label R1 joins the labels."""
     stub.content = _answer(("22c", {"R2": "OH"}))
