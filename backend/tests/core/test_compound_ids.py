@@ -169,7 +169,7 @@ def test_a_page_without_crops():
         ("the new salsubstolin A (1)", {"1": "salsubstolin A"}),
         ("8-O-methylsterigmatocystin (3)", {"3": "8-O-methylsterigmatocystin"}),
         ("isopolisin B (4) and isopolisin B (4)", {"4": "isopolisin B"}),
-        # curator test, J. Nat. Prod. 10.1021/acs.jnatprod.6c00411
+        # curator test, PMC13200251
         ("Psoralea corylifolia gave 8-prenyldaidzein (28)", {"28": "8-prenyldaidzein"}),
         ("and 4′,7-dihydroxy-3′,5′-diprenylisoflavone (25b)", {"25b": "4′,7-dihydroxy-3′,5′-diprenylisoflavone"}),
         ("7-methoxy-3-(4-methoxyphenyl)-4H-chromen-4-one (23)", {"23": "7-methoxy-3-(4-methoxyphenyl)-4H-chromen-4-one"}),

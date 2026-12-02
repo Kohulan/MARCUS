@@ -1,5 +1,5 @@
 """Scaffold + R-group row -> the full molecule (marcus.core.enumeration, Markush Phase 3). The
-expected structures are written by hand from the paper (JNP 10.1021/acs.jnatprod.6c00411,
+expected structures are written by hand from the paper (PMC13200251,
 Table 1) and compared as InChIKeys computed by RDKit at test time."""
 
 import pytest
@@ -56,7 +56,7 @@ def aliased_molfile(smiles: str, alias: dict[int, str] | None = None) -> str:
     return Chem.MolToMolBlock(mol)
 
 
-def test_jnp_table_1_rows_build_the_right_molecules():
+def test_pmc13200251_table_1_rows_build_the_right_molecules():
     out = build_rows(SCAFFOLD_20, None, ROWS_20)
     assert {o["compound"]: o.get("inchikey") for o in out} == {
         c: key(s) for c, s in FULL_20.items()

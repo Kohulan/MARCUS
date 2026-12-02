@@ -29,9 +29,9 @@ const seg = (over: Partial<SegmentOut> = {}): SegmentOut => ({
 
 const PAPER = {
   id: "3f2a9c1e-7b4d-4e8a-9c2f-1a2b3c4d5e6f",
-  doi: "10.1021/acs.jnatprod.6c00411",
+  doi: "10.3762/bjoc.18.23",
   title: "Prenylated Isoflavones",
-  display_name: "jnp.pdf",
+  display_name: "paper.pdf",
   engine: "decimer",
   first_author: "Fang",
   year: 2026,
@@ -52,7 +52,7 @@ describe("sideStart", () => {
     const { paper } = sideStart(seg(), PAPER, null, null);
     expect(paper).toEqual({
       title: "MARCUS_Submission Fang 2026",
-      doi: "10.1021/acs.jnatprod.6c00411",
+      doi: "10.3762/bjoc.18.23",
       evidence: "Prenylated Isoflavones",
       comment: "",
       organisms: [],
@@ -92,7 +92,7 @@ describe("marcusJson", () => {
     const { structure } = sideStructure(s, 2, PAPER.engine);
     expect(marcusJson(PAPER, s, structure!, shown, start.fields, BUILT, ROW)).toEqual({
       format: "marcus-coconut-1",
-      paper: { id: PAPER.id, doi: PAPER.doi, title: PAPER.title, display_name: "jnp.pdf" },
+      paper: { id: PAPER.id, doi: PAPER.doi, title: PAPER.title, display_name: "paper.pdf" },
       structure: {
         segment_id: "s2",
         tag: "[02]",
@@ -110,7 +110,7 @@ describe("marcusJson", () => {
         comment: "",
         organisms: [ORGANISM],
         structural_comments: "Built from [01]: R1 = OMe, R2 = H (row 20a)",
-        reference_id: "10.1021/acs.jnatprod.6c00411",
+        reference_id: "10.3762/bjoc.18.23",
         link: "",
       },
     });

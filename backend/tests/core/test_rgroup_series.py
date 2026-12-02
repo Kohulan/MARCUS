@@ -1,5 +1,5 @@
 """A scaffold drawing's own series (owner 2026-11-26, "Fix the reader"): the R-group reader reads
-the whole page, so several scaffolds on one page got the same rows (JNP PMC13200251: four
+the whole page, so several scaffolds on one page got the same rows (PMC13200251: four
 drawings on page 4 all got 20a-f; the 22 and 24 drawings on page 5 got 21c/21e). The series
 label printed with the drawing ("20a-f", "21a (R = OH)") says which rows are its own.
 
@@ -87,7 +87,7 @@ def test_the_label_under_a_drawing_names_its_compounds():
 
 
 def test_a_label_inside_the_drawings_box_counts():
-    """The segmenter's crop often holds the label printed under the structure (JNP page 4:
+    """The segmenter's crop often holds the label printed under the structure (PMC13200251 page 4:
     "3a-f" sits in the bottom quarter of its drawing's box); a label in the upper half does not
     count (it is another drawing's, above)."""
     boxes = series_boxes(doc(text("3a-f", 275, 107, 290, 116), text("9a-b", 275, 78, 290, 84)))[3]
@@ -167,7 +167,7 @@ def test_a_long_legend_under_a_drawing_is_one_list():
 
 
 def test_a_label_belongs_to_the_nearest_drawing_of_the_page():
-    """JNP page 4: "3a-f" sits in its own drawing's box and beside the drawing to its left; with
+    """PMC13200251 page 4: "3a-f" sits in its own drawing's box and beside the drawing to its left; with
     the page's drawings, only its own drawing gets it. A drawing without rows counts too."""
     boxes = series_boxes(doc(text("3a-f", 275, 107, 290, 116)))[3]
     own, left = (1111, 312, 1333, 486), (828, 368, 1090, 600)
@@ -235,8 +235,8 @@ def test_caption_groups(text, expected):
     assert caption_groups(text) == expected
 
 
-def test_each_page5_drawing_of_the_jnp_paper_gets_its_own_captions():
-    """JNP PMC13200251 page 5 (live data): every captioned drawing gets the values printed under
+def test_each_page5_drawing_of_pmc13200251_gets_its_own_captions():
+    """PMC13200251 page 5 (live data): every captioned drawing gets the values printed under
     it, 22b/c/e with R1 (which the model missed), none another drawing's."""
     paper = PAPERS["PMC13200251"]
     segs = [s for s in paper["segments"] if s["page"] == 4]

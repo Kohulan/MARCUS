@@ -15,7 +15,7 @@ R-group rows: the scaffold prediction the card shows (agreement.shown_prediction
 one, the majority's, the paper engine's valid one, else the newest), whichever engine made it,
 when it has a label the model can be asked for (not only unlabelled points, `*`). Until
 2026-11-25 only the paper engine's prediction was read: a scaffold DECIMER could not read but
-MolScribe could got no rows (live test, JNP 10.1021/acs.jnatprod.6c00411). SQL narrows (one
+MolScribe could got no rows (live test, PMC13200251). SQL narrows (one
 prediction per segment, ordered as the pick would be without a majority); Python decides
 (shown_only). Built structures (Markush Phase 3) are never candidates.
 """
