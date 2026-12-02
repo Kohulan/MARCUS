@@ -22,7 +22,7 @@ with the fewest bonds of different order. Marked in an answer are then
   - both ends of a bond that the other answer has with another order or not at all,
   - an atom whose charge differs.
 An answer's marks are the union over the other answers. Two stereoisomers have no marks here.
-The trust-agreement branch (docs/superpowers/specs/2026-11-26-trust-agreement-design.md) owns
+The trust-agreement branch owns
 the stereo-aware differences and the Compare switch: it can replace `differences` (same
 signature: SMILES in, per answer a sorted list of atom indices or None, and whether every pair
 was compared) without touching the rest.

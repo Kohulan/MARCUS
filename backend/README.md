@@ -153,7 +153,7 @@ switch that did not take fails the unit. It is not installed by anything here. O
 - The Exclusive_Process setter (`nvidia-v100-setup.sh`, above) must be changed before the reboot test.
 - **Wipe the v2 data volumes before deploying c69cdbc** (or anything after it) over an older v2 stack: crops
   stored before it are already red/blue swapped, and the OCSR handler would swap them a second time.
-- GPU finding to close before the switch (judges/results/2026-11-17-gpu-session.md):
+- GPU finding to close before the switch:
   dcgm-exporter exports no GPU metrics as configured (its DCGM host engine refuses to watch fields
   when not root). (Fixed in D4 fix round 1: worker-segment now keeps its TensorFlow budget,
   measured at 2048 MiB; MolScribe runs on cuda.)
@@ -162,7 +162,7 @@ switch that did not take fails the unit. It is not installed by anything here. O
 
 - **One GPU slot each** for segmentation (q.segment) and DECIMER OCSR (q.decimer). The Throughput gate (two papers
   at once faster than one after the other) stays FAIL as a known limit: 0.99× at 1 slot; 2 slots measured 1.02×,
-  about the size of the 1-slot run-to-run spread (judges/results/2026-11-17-gpu-session.md).
+  about the size of the 1-slot run-to-run spread.
 - **Crops are stored in true colour** (what `GET /segments/{id}/image` serves). v1 saved crops with red and blue
   swapped (`cv2.imwrite` of an RGB array) and its engines read them that way, so for v1-identical accuracy the OCSR
   handler gives every engine that swapped image (`marcus.workers.ocsr.handler.v1_engine_input`; segment crops only,

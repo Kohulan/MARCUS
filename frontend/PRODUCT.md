@@ -8,7 +8,7 @@ web
 
 ## Stack
 
-Decided with the owner on 2026-11-17: Vite + React + TypeScript, React Router with the static pages (landing, about, privacy, disclaimer) pre-rendered to HTML at build time, TanStack Query for server state. Served as static files by the MARCUS v2 nginx on the same domain as the API (`/api/v2`). Full product design: `../docs/superpowers/specs/2026-11-17-marcus-frontend-design.md`.
+Decided with the owner on 2026-11-17: Vite + React + TypeScript, React Router with the static pages (landing, about, privacy, disclaimer) pre-rendered to HTML at build time, TanStack Query for server state. Served as static files by the MARCUS v2 nginx on the same domain as the API (`/api/v2`).
 
 ## Users
 
@@ -52,7 +52,7 @@ The whole pipeline in one open tool: segment, recognise with several engines (DE
 ## Evidence on Hand
 
 - Publication to cite: Rajan K., Weißenborn V., Lederer L., Zielesny A., Steinbeck C. "MARCUS: molecular annotation and recognition for curating unravelled structures." Digital Discovery 2025, 4(11), 3137–3148. https://doi.org/10.1039/d5dd00313j
-- Example material for the landing page: our own synthetic fixture pages (`../judges/load/data`, synth_015, 15 structures), free of copyright.
+- Example material for the landing page: our own synthetic fixture pages (synth_015, 15 structures), free of copyright.
 - Source code: https://github.com/Kohulan/MARCUS (MIT).
 - No user testimonials, usage numbers or benchmark claims are on hand. Do not invent any. Accuracy numbers may be shown only from the paper or from our own judge results, with their source.
 
