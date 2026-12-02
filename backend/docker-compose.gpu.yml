@@ -12,7 +12,7 @@
 #
 # GPU memory budgets (one card, four processes; tests/deploy keeps the sum under 20 GB):
 #   worker-segment    TensorFlow  MARCUS_GPU_MEM_MB 2048 (one logical device, memory_limit). Measured on the
-#                     jarvis V100 (D4 fix round 1): TF allocator peak 896-982 MiB over 44 pages at 300 dpi
+#                     GPU server V100 (D4 fix round 1): TF allocator peak 896-982 MiB over 44 pages at 300 dpi
 #                     (synth_015, synth_190, two gold-set papers), the same speed and segments with a 1024 MiB
 #                     cap; 2048 is about twice the peak (the spec's first guess was 6 GB).
 #   worker-decimer    TensorFlow  MARCUS_GPU_MEM_MB 4096
@@ -20,7 +20,7 @@
 #                     model, fp16 on CUDA; it replaced worker-molnextr's 0.09 on 2026-11-25)
 #   worker-molscribe  torch       MARCUS_TORCH_MEM_FRACTION 0.09, on the GPU
 #                     (MARCUS_MOLSCRIBE_DEVICE cuda here; v1 and the CPU stack run it on cpu).
-#                     Spec §3 allows the move only without loss on the fixture judge: D4 (jarvis
+#                     Spec §3 allows the move only without loss on the fixture judge: D4 (GPU server
 #                     V100, 2026-11-17) gave the same SMILES on 205 of 205 fixture crops as cpu,
 #                     the same exact matches, and 0.66 s instead of 1.08 s per structure.
 #   llama-server      the one MARCUS model (nuextract3-marcus-multi-v1: Q8_0 GGUF 4.5 GB + its f16
@@ -151,7 +151,7 @@ services:
   dcgm-exporter:
     <<: *gpu
     # Pinned at 4.2.3: 4.5.2 stops collecting GPU metrics unless it runs as root ("Host engine
-    # is running as non-root", seen on jarvis 2026-11-21), and this container runs without root.
+    # is running as non-root", seen on the GPU server 2026-11-21), and this container runs without root.
     image: nvcr.io/nvidia/k8s/dcgm-exporter:4.2.3-4.1.1-ubuntu22.04
     restart: unless-stopped
     security_opt:

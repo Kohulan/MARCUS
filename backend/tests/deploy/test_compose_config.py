@@ -689,7 +689,7 @@ def test_nvidia_compute_default_unit_fails_when_the_mode_is_not_default():
 
 
 def test_switch_day_steps_find_the_boot_time_setter_and_check_after_a_reboot():
-    """jarvis's card goes back to Exclusive_Process on reboot, so something sets it at boot: the
+    """The GPU server's card goes back to Exclusive_Process on reboot, so something sets it at boot: the
     switch-day steps (unit header and README) find and disable it, then reboot once and check."""
     readme = (ROOT / "README.md").read_text()
     for text in (UNIT.read_text(), readme):
