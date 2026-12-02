@@ -15,9 +15,9 @@ jobs:
   release-please:
     runs-on: ubuntu-latest
     steps:
-      # v4 reads its settings from release-please-config.json and the last released version
-      # from .release-please-manifest.json (v3 took them as inputs).
-      - uses: googleapis/release-please-action@v4
+      # Reads its settings from release-please-config.json and the last released version from
+      # .release-please-manifest.json. v5 runs on Node 24 (v4 ran on the deprecated Node 20).
+      - uses: googleapis/release-please-action@v5
         with:
           token: ${{ secrets.RELEASE_PLEASE_TOKEN }}
           config-file: release-please-config.json
