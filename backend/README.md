@@ -143,9 +143,8 @@ switch that did not take fails the unit. It is not installed by anything here. O
 - **Client addresses behind the outer proxy (nginx `real_ip`, off by default).** Without it every
   user is the proxy's address: one per-IP budget for the world (rate limit, new owners, active
   papers, nginx `limit_conn`). Once the proxy is read: put the address(es) nginx sees it connect
-  from (every proxy hop in front of nginx, e.g. a proxy on the GPU server and the outer reverse
-  proxy; comma-separated single addresses, no names, no ranges) in `.env` as
-  `MARCUS_REAL_IP_FROM=...`,
+  from (every proxy hop in front of nginx, e.g. a proxy on the GPU server and the outer proxy;
+  comma-separated single addresses, no names, no ranges) in `.env` as `MARCUS_REAL_IP_FROM=...`,
   run `docker compose -p marcus-v2 ... up -d nginx`, and check that `docker compose logs nginx`
   shows real client addresses (first field of each access line). `MARCUS_TRUSTED_PROXIES` (the
   API) stays nginx's own address. A bad value stops nginx at start. **A blocker for the COCONUT
