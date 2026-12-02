@@ -53,7 +53,7 @@ USER_AGENT = "marcus-judges/0.1"
 # ---- selection parameters ---------------------------------------------------
 SEED = 20261116
 BINS = [(1, 1), (2, 5), (6, 15), (16, 60)]  # number of COCONUT ids per DOI
-PER_BIN = 25          # 4 bins x 25 = 100 papers
+PER_BIN = 25          # 4 bins x 25 = 100 papers, then LEFT_OUT drops 1 (99)
 QUERY_CHUNK = 1000      # DOIs looked up in Europe PMC per round
 MIN_QUERY_PER_BIN = 3000  # at least this many per bin (bigger pool for long PDFs)
 POOL_MARGIN = 5         # keep querying until PER_BIN + margin OA PDFs are in the pool
@@ -61,6 +61,7 @@ EPMC_BATCH = 40       # DOIs per Europe PMC query
 LONG_PER_BIN = 2      # largest open-access PDFs forced into each bin
 N_LOAD_TEST = 5       # largest selected PDFs flagged as load-test candidates
 CONCURRENCY = 3
+LEFT_OUT = {"PMC2646755"}  # selected, then left out of the set (2026-12-02)
 
 log = logging.getLogger("goldset.build")
 
@@ -469,6 +470,9 @@ def main() -> None:
                      stats["bins"][-1]["stratum"], len(queried), stats["bins"][-1]["found_in_epmc"],
                      len(oa), len(reviews), len(with_pdf), len(picked))
 
+    left_out = [p for p in selected if p["paper_id"] in LEFT_OUT]
+    selected = [p for p in selected if p["paper_id"] not in LEFT_OUT]
+
     # load-test candidates: largest PDFs by bytes and by pages
     by_bytes = sorted(selected, key=lambda p: (-p["bytes"], p["paper_id"]))[:N_LOAD_TEST]
     by_pages = sorted(selected, key=lambda p: (-p["pages"], p["paper_id"]))[:N_LOAD_TEST]
@@ -518,6 +522,7 @@ def main() -> None:
             "expected_structures_coconut_ids": sum(p["n_coconut_ids"] for p in selected),
             "rdkit_unparsable": len(unparsable_log),
             "doi_found_in_first_pages": sum(p["doi_in_first_pages"] for p in selected),
+            "left_out": len(left_out),
         },
         "distributions": {
             "n_coconut_ids": dist([p["n_coconut_ids"] for p in selected]),

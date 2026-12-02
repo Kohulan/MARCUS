@@ -126,9 +126,9 @@
   ]
  },
  "counts": {
-  "papers": 100,
+  "papers": 99,
   "dev": 50,
-  "test": 50,
+  "test": 49,
   "per_split_stratum": {
    "dev": {
     "1-1": 13,
@@ -139,54 +139,55 @@
    "test": {
     "1-1": 12,
     "2-5": 13,
-    "6-15": 12,
+    "6-15": 11,
     "16-60": 13
    }
   },
-  "expected_structures_coconut_ids": 865,
+  "expected_structures_coconut_ids": 859,
   "rdkit_unparsable": 0,
-  "doi_found_in_first_pages": 94
+  "doi_found_in_first_pages": 93,
+  "left_out": 1
  },
  "distributions": {
   "n_coconut_ids": {
-   "n": 100,
+   "n": 99,
    "min": 1,
-   "p25": 2,
-   "median": 6,
-   "p75": 15,
+   "p25": 1,
+   "median": 5,
+   "p75": 16,
    "p95": 28,
    "max": 40,
-   "sum": 865
+   "sum": 859
   },
   "n_expected_full_keys": {
-   "n": 100,
+   "n": 99,
    "min": 1,
-   "p25": 2,
-   "median": 6,
+   "p25": 1,
+   "median": 5,
    "p75": 15,
    "p95": 28,
    "max": 40,
-   "sum": 861
+   "sum": 855
   },
   "pages": {
-   "n": 100,
+   "n": 99,
    "min": 3,
    "p25": 10,
    "median": 12,
    "p75": 15,
    "p95": 19,
    "max": 33,
-   "sum": 1234
+   "sum": 1230
   },
   "bytes": {
-   "n": 100,
+   "n": 99,
    "min": 120633,
    "p25": 699802,
    "median": 1468914,
-   "p75": 2474667,
+   "p75": 2604758,
    "p95": 8741841,
    "max": 48676837,
-   "sum": 275623596
+   "sum": 275380835
   }
  },
  "load_test_candidates": [

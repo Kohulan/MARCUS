@@ -38,7 +38,7 @@ docker compose -p marcus-judge-load -f load/docker-compose.local-private.yml up 
 uv run python load/make_fixtures.py                      # synth_015 / synth_190 / synth_2020 (.pdf + .json)
 uv run python load/make_fixtures.py --check 15 --base-url http://localhost:19100   # segments v1 finds, no OCSR
 
-# 2. gold set. The full run is the lead's to launch: --split all = 100 papers x 3 engines.
+# 2. gold set. The full run is the lead's to launch: --split all = 99 papers x 3 engines.
 uv run python load/run_goldset.py --name v1-local-smoke --papers PMC3229060 PMC7689812 --base-url http://localhost:19100 --reuse-segmentation
 uv run python goldset/score.py runs/v1-local-smoke.jsonl --out /tmp/score.json --md /tmp/score.md
 uv run python load/run_goldset.py --name v1-jarvis --base-url http://localhost:29000 --split dev   # guarded, resumable

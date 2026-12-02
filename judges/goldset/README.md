@@ -85,6 +85,10 @@ retrieval date is in each record's `provenance`.
   years 2008-2022. 94 of 100 PDFs contain the DOI string in their first
   three pages; the other 6 (BMC/Springer 2011-2014 and one Braz. J.
   Microbiol.) were not checked by hand.
+- 2026-12-02: one selected paper left out (`LEFT_OUT` in `build.py`): 99
+  papers, dev 50 / test 49 (test 6-15: 11), 859 COCONUT ids, 93 of 99 with
+  the DOI in the first three pages. The other numbers above are from the
+  100-paper build. Scores in `judges/results/` before this date used 100.
 
 ## Standardisation (`chem.py`)
 
