@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.0.1](https://github.com/Kohulan/MARCUS/compare/v2.0.0...v2.0.1) (2026-12-09)
+
+
+### Bug Fixes
+
+* **security:** filelock 4.3.0 in the torch and molparser images ([09189d5](https://github.com/Kohulan/MARCUS/commit/09189d5e1dff9677c343db471fe489d95e1b3ba9))
+* **security:** filelock 4.3.0 in the torch and molparser images ([45117a8](https://github.com/Kohulan/MARCUS/commit/45117a8882264bad1d5048960c38d55d33c6b5b4))
+
 ## [2.0.0](https://github.com/Kohulan/MARCUS/compare/v0.1.0...v2.0.0) (2026-12-01)
 
 
