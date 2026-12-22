@@ -134,12 +134,25 @@ the CUDA libraries are the torch image's. On the 140 phase-B crops (MARCUS-train
 review-feedback/molparser-eval) this pinned stack gives the same SMILES as the library's own
 `MolParser.parse(..., rec_only=True)` on all 140 (CPU).
 
+Security update 2026-12-22: transformers 5.22.2 -> 5.25.0 (CVE-2026-145808, in the
+`transformers serve` command, which MARCUS never runs). Resolved the same way, with
+`--exclude-newer 2026-12-08` and the old pins as preferences: only transformers moved, plus its
+two new dependencies kernels 0.19.1 and tomlkit 0.15.3. transformers 5.25 passes a 5th argument
+(`config`) to `get_init_context`, which the model code's override (revision 6ee7c0f, no newer
+revision upstream) does not take: the Dockerfile patches only that signature to forward any
+arguments (sed; the patched `modeling_molparser_mobile.py` is pinned by its own sha256
+`30b85136e8d30bd5351064c6141612cc671693dc622c7808e9434a7778bce325`). Checked on CPU: the old
+image (5.22.2) and the new one give the same SMILES and molfiles on 429 crops (the 140 phase-B
+crops and 289 other crops); the ml tests pass. The engine version stays
+`f8f1e21+6ee7c0f`.
+
 | package | version / commit | source |
 |---|---|---|
 | molparser (engine `molparser`, version `f8f1e21+6ee7c0f`: library commit + model revision) | git `dptech-corp/MolParser` @ `f8f1e2138de92218992772b6699e7c43867f3585`, `--no-deps` (Apache-2.0; only the recognizer and E-SMILES post-processing are imported: no ultralytics, pypdfium2, modelscope or cairosvg) | GitHub |
-| MolParser-Mobile-V2 model | Hugging Face `UniParser/MolParser-Mobile-V2` revision `6ee7c0f7e03cde6e5f871f7a764ad4462bb59797`: `model.safetensors` sha256 `2204a871f7975780ead6eee8ac354de11f859c4eccc8863c3462e6f9eb110f02` (20,037,304 bytes), its configs, vocabulary and the 4 remote-code files, each with its sha256 in the Dockerfile; baked at `/opt/models/molparser-mobile-v2`. **Weights licence: CC BY-NC-SA 4.0 (non-commercial)** | Hugging Face |
+| MolParser-Mobile-V2 model | Hugging Face `UniParser/MolParser-Mobile-V2` revision `6ee7c0f7e03cde6e5f871f7a764ad4462bb59797`: `model.safetensors` sha256 `2204a871f7975780ead6eee8ac354de11f859c4eccc8863c3462e6f9eb110f02` (20,037,304 bytes), its configs, vocabulary and the 4 remote-code files, each with its sha256 in the Dockerfile (`modeling_molparser_mobile.py` then patched, see above); baked at `/opt/models/molparser-mobile-v2`. **Weights licence: CC BY-NC-SA 4.0 (non-commercial)** | Hugging Face |
 | torch / torchvision | 2.10.0 / 0.25.0 (cpu or CUDA 12.8, as the torch image) | torch image |
-| transformers / tokenizers / huggingface-hub / safetensors | 5.22.2 / 0.23.3 / 2.4.0 / 0.8.0 (the model's remote code needs transformers 5) | uv pip compile |
+| transformers / tokenizers / huggingface-hub / safetensors | 5.25.0 / 0.23.3 / 2.4.0 / 0.8.0 (the model's remote code needs transformers 5) | uv pip compile |
+| kernels / tomlkit | 0.19.1 / 0.15.3 (needed by transformers 5.25) | uv pip compile |
 | timm / opencv-python-headless / regex | 1.0.31 / 5.0.0.93 / 2026.11.9 | uv pip compile |
 | rdkit / numpy / pillow / pydantic | from the extra's lock (uv.lock) | uv.lock |
 | rest of the closure (hf-xet, pyyaml, tqdm, sympy, networkx, typer, rich, ...) | as listed in the Dockerfile | uv pip compile |
