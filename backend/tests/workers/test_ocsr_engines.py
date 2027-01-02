@@ -1,8 +1,8 @@
-"""OCSR engine configuration, preload hook and the DECIMER engine wrapper (no TensorFlow).
+"""OCSR engine configuration, preload hook and the DECIMER engine wrapper (no torch, no DECIMER).
 
-The DECIMER tests run the real `marcus.workers.ocsr.decimer` against a stub `tensorflow` and a
-stub `DECIMER` package that, like decimer 2.8.0, loads both SavedModels and turns on GPU memory
-growth when `DECIMER.decimer` is imported.
+The DECIMER tests run the real `marcus.workers.ocsr.decimer` against a stub `torch` and a stub
+`DECIMER` package with decimer 3.1.1's interface (`load_models`, `predict_SMILES` with `model`,
+`output`, `backend`) that returns CXSMILES.
 """
 
 import sys
@@ -25,7 +25,6 @@ def _registry(monkeypatch):
     monkeypatch.setattr(base, "PRELOAD", set(base.PRELOAD))
     monkeypatch.setattr(base, "_ENGINES", {})
     monkeypatch.delenv("MARCUS_OCSR_ENGINES", raising=False)
-    monkeypatch.delenv("MARCUS_PRELOAD_DECIMER_HAND", raising=False)
 
 
 # --- configuration -----------------------------------------------------------------------
@@ -54,28 +53,12 @@ def test_unbuilt_engine_is_refused_at_start(monkeypatch):
         ocsr.register_configured_engines()
 
 
-def test_decimer_worker_registers_both_but_preloads_only_normal(monkeypatch):
+def test_decimer_worker_registers_and_preloads_both(monkeypatch):
+    """DECIMER 3: one model for both engines, loaded at worker start."""
     monkeypatch.setenv("MARCUS_OCSR_ENGINES", "decimer,decimer-hand")
     assert ocsr.register_configured_engines() == [Engine.DECIMER, Engine.DECIMER_HAND]
     assert {"decimer", "decimer-hand"} <= set(base.FACTORIES)
-    assert "decimer" in base.PRELOAD
-    assert "decimer-hand" not in base.PRELOAD
-
-
-@pytest.mark.parametrize("value", ["1", "true", "YES"])
-def test_preload_decimer_hand_switch_preloads_both(monkeypatch, value):
-    monkeypatch.setenv("MARCUS_PRELOAD_DECIMER_HAND", value)
-    monkeypatch.setenv("MARCUS_OCSR_ENGINES", "decimer,decimer-hand")
-    ocsr.register_configured_engines()
     assert {"decimer", "decimer-hand"} <= base.PRELOAD
-
-
-@pytest.mark.parametrize("value", ["", "0", "false"])
-def test_preload_decimer_hand_switch_off(monkeypatch, value):
-    monkeypatch.setenv("MARCUS_PRELOAD_DECIMER_HAND", value)
-    monkeypatch.setenv("MARCUS_OCSR_ENGINES", "decimer,decimer-hand")
-    ocsr.register_configured_engines()
-    assert "decimer-hand" not in base.PRELOAD
 
 
 def test_only_configured_engines_are_registered(monkeypatch):
@@ -168,173 +151,185 @@ def test_preload_does_nothing_outside_a_pool_process(monkeypatch):
     assert called == []
 
 
-# --- DecimerEngine against stub tensorflow / DECIMER ---------------------------------------
+# --- DecimerEngine against stub torch / DECIMER --------------------------------------------
 
 FAKE_DECIMER = textwrap.dedent(
     """
-    import tensorflow as tf
-
-    for gpu in tf.config.experimental.list_physical_devices("GPU"):
-        tf.config.experimental.set_memory_growth(gpu, True)
-
-    DECIMER_V2 = tf.saved_model.load("{root}/DECIMER_model")
-    DECIMER_Hand_drawn = tf.saved_model.load("{hand}")
+    LOADS = []
+    CALLS = []
+    ANSWER = {"cx": "CCO"}
 
 
-    def predict_SMILES(image_input, confidence=False, hand_drawn=False):
-        model = DECIMER_Hand_drawn if hand_drawn else DECIMER_V2
-        return model(image_input) + "|" + str(confidence)
+    def load_models(printed=True, hand_drawn=False, v2=False, *, backend="onnx"):
+        LOADS.append((printed, hand_drawn, v2, backend))
+
+
+    def predict_SMILES(image_input, confidence=False, hand_drawn=False, *, model="auto",
+                       output="smiles", postprocess=True, backend="onnx", coordinates=False,
+                       second_look=True):
+        CALLS.append(dict(image=image_input, hand_drawn=hand_drawn, model=model, output=output,
+                          backend=backend, confidence=confidence, second_look=second_look))
+        return ANSWER["cx"]
     """
 )
 
 
-class StubTF(types.ModuleType):
-    def __init__(self):
-        super().__init__("tensorflow")
-        self.loads, self.growth = [], []
-        self.saved_model = types.SimpleNamespace(load=self._load)
-        self.config = types.SimpleNamespace(
-            experimental=types.SimpleNamespace(
-                list_physical_devices=lambda kind: ["GPU:0"],
-                set_memory_growth=lambda dev, on: self.growth.append((dev, on)),
-            )
-        )
-        self.real_load = self.saved_model.load
-        self.real_growth = self.config.experimental.set_memory_growth
-
-    def _load(self, path):
-        name = path.rstrip("/").rsplit("/", 1)[-1]
-        self.loads.append(name)
-        return lambda image: f"{name}:{image}"
+def _stub_torch(cuda: bool, allocated: int) -> types.ModuleType:
+    torch = types.ModuleType("torch")
+    torch.cuda = types.SimpleNamespace(
+        is_available=lambda: cuda, memory_allocated=lambda *a: allocated
+    )
+    return torch
 
 
 @pytest.fixture
 def fake_decimer(monkeypatch, tmp_path):
-    """Stub tensorflow + DECIMER package; returns a function that writes DECIMER and the stub."""
-    tf = StubTF()
-    monkeypatch.setitem(sys.modules, "tensorflow", tf)
+    """Stub torch + DECIMER package and a baked model folder; returns the stub module setup."""
     for name in ("DECIMER", "DECIMER.decimer"):
         monkeypatch.delitem(sys.modules, name, raising=False)
-    monkeypatch.syspath_prepend(str(tmp_path))
+    pkg = tmp_path / "pkg" / "DECIMER"
+    pkg.mkdir(parents=True)
+    (pkg / "__init__.py").write_text("")
+    (pkg / "decimer.py").write_text(FAKE_DECIMER)
+    monkeypatch.syspath_prepend(str(tmp_path / "pkg"))
+    models = tmp_path / "models"
+    (models / decimer.MODEL_FOLDER).mkdir(parents=True)
+    (models / decimer.MODEL_FOLDER / "model.safetensors").write_bytes(b"w")
+    # setenv first, so the variables the engine sets are removed again after the test
+    monkeypatch.setenv(decimer.MODEL_DIR_ENV, str(models))
+    monkeypatch.setenv(decimer.DEVICE_ENV, "x")
+    monkeypatch.delenv(decimer.DEVICE_ENV)
+    monkeypatch.delenv(decimer.SECOND_LOOK_ENV, raising=False)
     monkeypatch.setattr(decimer, "_predict", None)
-    monkeypatch.setattr(decimer, "_hand", None)
-    monkeypatch.setitem(decimer._warm, "done", False)
-    monkeypatch.setattr(decimer, "decimer_version", lambda: "2.8.0")
-    limits = []
+    monkeypatch.setitem(decimer._device, "name", None)
+    monkeypatch.setattr(decimer, "decimer_version", lambda: "3.1.1")
     from marcus.workers import gpu
 
-    monkeypatch.setattr(gpu, "limit_tf_threads", lambda a, b: limits.append(("threads", a, b)))
-    monkeypatch.setattr(gpu, "gpu_mem_mb_from_env", lambda: None)
-    monkeypatch.setattr(gpu, "limit_tf_memory", lambda mb: limits.append(("mem", mb)) or False)
-    tf.limits = limits
+    prepared = []
+    monkeypatch.setattr(gpu, "prepare_torch", lambda: prepared.append(True))
 
-    def write(hand_dir=None):
-        pkg = tmp_path / "DECIMER"
-        pkg.mkdir(exist_ok=True)
-        (pkg / "__init__.py").write_text("")
-        root = "/opt/pystow/DECIMER-V2"
-        hand = hand_dir or f"{root}/DECIMER_HandDrawn_model"
-        (pkg / "decimer.py").write_text(FAKE_DECIMER.format(root=root, hand=hand))
-        return tf
+    def setup(cuda=False, allocated=0):
+        monkeypatch.setitem(sys.modules, "torch", _stub_torch(cuda, allocated))
+        import DECIMER.decimer as module
 
-    yield write
+        module.prepared = prepared
+        return module
+
+    yield setup
     for name in ("DECIMER", "DECIMER.decimer"):
         sys.modules.pop(name, None)
 
 
-def test_normal_engine_loads_only_the_normal_model(fake_decimer):
-    tf = fake_decimer()
+def test_engine_loads_the_model_once_and_warms_up(fake_decimer):
+    module = fake_decimer()
     engine = decimer.DecimerEngine(hand_drawn=False)
-    assert engine.name == Engine.DECIMER and engine.version == "2.8.0"
+    assert engine.name == Engine.DECIMER and engine.version == "3.1.1"
     engine.load()
 
-    assert tf.loads == ["DECIMER_model"]
-    assert decimer.hand_model_loaded() is False
-    assert decimer._warm["done"] is True  # one prediction at load: the first step pays no warm-up
-    assert tf.limits[0][0] == "threads"  # caps before the import
-    # the import-time patches are undone
-    assert tf.saved_model.load == tf.real_load
-    assert tf.config.experimental.set_memory_growth == tf.real_growth
+    assert module.prepared == [True]  # thread caps and GPU share before the model loads
+    assert module.LOADS == [(True, False, False, "torch")]
+    assert len(module.CALLS) == 1  # one warm-up prediction: the first step pays no warm-up
+    assert module.CALLS[0]["model"] == "v3" and module.CALLS[0]["backend"] == "torch"
+    assert decimer._device["name"] == "cpu"
 
-    result = engine.predict("/data/crop.png")
-    assert result == OcsrResult("DECIMER_model:/data/crop.png|False", None)
-    assert tf.loads == ["DECIMER_model"]
+    engine.load()
+    assert module.LOADS == [(True, False, False, "torch")]
 
 
-def test_hand_engine_loads_the_hand_model_on_first_request(fake_decimer, tmp_path):
-    tf = fake_decimer()
+def test_hand_engine_shares_the_model_and_asks_for_hand_drawn(fake_decimer, tmp_path):
+    module = fake_decimer()
     decimer.DecimerEngine(hand_drawn=False).load()
     hand = decimer.DecimerEngine(hand_drawn=True)
-    assert hand.name == Engine.DECIMER_HAND and hand.version == "2.8.0-hand"
-    assert decimer.hand_model_loaded() is False  # constructing loads nothing
-
+    assert hand.name == Engine.DECIMER_HAND and hand.version == "3.1.1-hand"
     hand.load()
+    assert len(module.LOADS) == 1  # the same model
 
-    assert tf.loads == ["DECIMER_model", "DECIMER_HandDrawn_model"]
-    assert decimer.hand_model_loaded() is True
-    out = hand.predict(tmp_path / "x.png")  # Path in, str to predict_SMILES
-    assert out.smiles == f"DECIMER_HandDrawn_model:{tmp_path / 'x.png'}|False"
-    hand.load()
-    assert tf.loads.count("DECIMER_HandDrawn_model") == 1
+    hand.predict(tmp_path / "x.png")  # Path in, str to predict_SMILES
+    call = module.CALLS[-1]
+    assert call == dict(image=str(tmp_path / "x.png"), hand_drawn=True, model="v3",
+                        output="cxsmiles", backend="torch", confidence=False, second_look=True)  # fmt: skip
 
 
-def test_hand_model_also_loads_when_called_directly(fake_decimer):
-    tf = fake_decimer()
+def test_hand_engine_alone_loads_the_model(fake_decimer):
+    module = fake_decimer()
+    decimer.DecimerEngine(hand_drawn=True).load()
+    assert module.LOADS == [(True, False, False, "torch")]
+
+
+def test_predict_keeps_the_smiles_and_the_r_group_labels(fake_decimer):
+    from marcus.core.rgroups import rgroup_labels
+
+    module = fake_decimer()
     engine = decimer.DecimerEngine(hand_drawn=False)
     engine.load()
-    decimer._hand("img")  # predict_SMILES(hand_drawn=True) calls the model object
-    assert tf.loads == ["DECIMER_model", "DECIMER_HandDrawn_model"]
+
+    module.ANSWER["cx"] = "CO* |$;;R1$|"
+    labelled = engine.predict("/data/crop.png")
+    assert labelled.smiles == "CO*"
+    assert labelled.molfile is not None
+    assert rgroup_labels(labelled.smiles, labelled.molfile) == ["R1"]
+
+    module.ANSWER["cx"] = "CC(=O)Oc1ccccc1C(=O)O"
+    assert engine.predict("/data/crop.png") == OcsrResult("CC(=O)Oc1ccccc1C(=O)O", None)
 
 
-def test_memory_growth_skipped_only_with_a_gpu_budget(fake_decimer, monkeypatch):
-    from marcus.workers import gpu
+def test_second_look_off_is_passed_and_named_in_the_version(fake_decimer, monkeypatch):
+    monkeypatch.setenv(decimer.SECOND_LOOK_ENV, "0")
+    module = fake_decimer()
+    engine = decimer.DecimerEngine(hand_drawn=False)
+    assert engine.version == "3.1.1+sl0"  # the OCSR cache never mixes the two settings
+    assert decimer.DecimerEngine(hand_drawn=True).version == "3.1.1+sl0-hand"
+    engine.load()
+    engine.predict("/data/crop.png")
+    assert [c["second_look"] for c in module.CALLS] == [False, False]  # warm-up and the call
 
-    tf = fake_decimer()
+
+@pytest.mark.parametrize(
+    "value, on",
+    [("", True), ("1", True), ("true", True), ("0", False), ("false", False), ("OFF", False),
+     ("no", False)],
+)  # fmt: skip
+def test_second_look_switch(monkeypatch, value, on):
+    monkeypatch.setenv(decimer.SECOND_LOOK_ENV, value)
+    assert decimer.second_look() is on
+
+
+def test_model_on_the_gpu_when_cuda_is_visible(fake_decimer):
+    fake_decimer(cuda=True, allocated=1024)
     decimer.DecimerEngine(hand_drawn=False).load()
-    assert tf.growth == [("GPU:0", True)]  # no budget: decimer's own setting stays
-
-    monkeypatch.setattr(decimer, "_predict", None)
-    monkeypatch.setattr(decimer, "_hand", None)
-    sys.modules.pop("DECIMER.decimer", None)
-    sys.modules.pop("DECIMER", None)
-    tf.growth.clear()
-    monkeypatch.setattr(gpu, "gpu_mem_mb_from_env", lambda: 3072)
-    monkeypatch.setattr(gpu, "limit_tf_memory", lambda mb: True)
-    decimer.DecimerEngine(hand_drawn=False).load()
-    assert tf.growth == []
-    assert tf.config.experimental.set_memory_growth == tf.real_growth
+    assert decimer._device["name"] == "cuda"
 
 
-def test_eager_hand_model_is_refused(fake_decimer):
-    """If decimer ever loads the hand-drawn model from another directory, fail loudly rather
-    than silently keep two models in memory."""
-    fake_decimer(hand_dir="/elsewhere/hand_model")
-    with pytest.raises(RuntimeError, match="eagerly"):
+def test_model_left_on_the_cpu_with_cuda_visible_is_refused(fake_decimer):
+    fake_decimer(cuda=True, allocated=0)
+    with pytest.raises(RuntimeError, match="not on the GPU"):
         decimer.DecimerEngine(hand_drawn=False).load()
+    assert decimer._predict is None
+
+
+def test_missing_model_is_refused(fake_decimer, tmp_path, monkeypatch):
+    module = fake_decimer()
+    monkeypatch.setenv(decimer.MODEL_DIR_ENV, str(tmp_path / "nothing"))
+    with pytest.raises(RuntimeError, match="missing"):
+        decimer.DecimerEngine(hand_drawn=False).load()
+    assert module.LOADS == []
 
 
 def test_predict_before_load_fails(monkeypatch):
     monkeypatch.setattr(decimer, "_predict", None)
-    monkeypatch.setattr(decimer, "decimer_version", lambda: "2.8.0")
+    monkeypatch.setattr(decimer, "decimer_version", lambda: "3.1.1")
     with pytest.raises(RuntimeError, match="load"):
         decimer.DecimerEngine(hand_drawn=False).predict("/x.png")
 
 
-def test_decimer_module_does_not_import_tensorflow():
+def test_decimer_module_does_not_import_torch_or_decimer():
     import subprocess
 
     code = (
         "import sys, marcus.workers.ocsr.decimer; "
-        "assert 'tensorflow' not in sys.modules and 'DECIMER' not in sys.modules"
+        "assert 'torch' not in sys.modules and 'DECIMER' not in sys.modules"
     )
     subprocess.run([sys.executable, "-c", code], check=True)
-
-
-def test_hand_engine_alone_does_not_warm_up_the_normal_model(fake_decimer):
-    fake_decimer()
-    decimer.DecimerEngine(hand_drawn=True).load()
-    assert decimer.hand_model_loaded() is True
-    assert decimer._warm["done"] is False
 
 
 # --- recycle the pool process after an interrupted model load ------------------------------
@@ -346,29 +341,6 @@ def no_recycle(monkeypatch):
 
     monkeypatch.setattr(runtime, "_recycle_reason", None)
     return runtime
-
-
-def test_interrupted_hand_load_marks_the_process_for_recycling(no_recycle):
-    from celery.exceptions import SoftTimeLimitExceeded
-
-    calls = []
-
-    def slow_load(path):
-        calls.append(path)
-        raise SoftTimeLimitExceeded()
-
-    lazy = decimer.LazySavedModel(slow_load, "/m/DECIMER_HandDrawn_model")
-    with pytest.raises(SoftTimeLimitExceeded):
-        lazy.ensure_loaded()
-    assert lazy.loaded is False
-    assert no_recycle._recycle_reason is not None
-
-
-def test_successful_hand_load_does_not_recycle(no_recycle):
-    lazy = decimer.LazySavedModel(lambda path: object(), "/m/DECIMER_HandDrawn_model")
-    lazy.ensure_loaded()
-    assert lazy.loaded is True
-    assert no_recycle._recycle_reason is None
 
 
 def test_recycle_handler_connected_to_task_postrun():
@@ -409,11 +381,11 @@ def test_recycle_handler_never_exits_outside_a_pool_process(no_recycle, monkeypa
 
 def test_engine_version_without_loading_the_model(fake_decimer):
     """The OCSR cache lookup needs the version only: reading it never loads a model."""
-    tf = fake_decimer()
+    module = fake_decimer()
     decimer.register(Engine.DECIMER_HAND)
-    assert base.engine_version(Engine.DECIMER_HAND) == "2.8.0-hand"
-    assert base.engine_version("decimer-hand") == "2.8.0-hand"  # cached per process
-    assert tf.loads == [] and decimer._predict is None and decimer.hand_model_loaded() is False
+    assert base.engine_version(Engine.DECIMER_HAND) == "3.1.1-hand"
+    assert base.engine_version("decimer-hand") == "3.1.1-hand"  # cached per process
+    assert module.LOADS == [] and decimer._predict is None
     assert "decimer-hand" not in base._ENGINES
 
 

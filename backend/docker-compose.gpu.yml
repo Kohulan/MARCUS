@@ -7,15 +7,17 @@
 #
 # Images: the CUDA variants (build arg VARIANT=cuda) under their own tags, so the CPU images
 # (:local) stay as they are. marcus-v2-tf:cuda is v1's runtime (nvidia/cuda:11.8.0-cudnn8 base,
-# CUDA 12.x wheels, cuDNN 8.9.6); marcus-v2-torch:cuda is torch 2.10.0+cu128 as v1
-# (docker/MODEL_PINS.md).
+# CUDA 12.x wheels, cuDNN 8.9.6); marcus-v2-torch:cuda is torch 2.10.0+cu128 as v1, and
+# marcus-v2-molparser:cuda and marcus-v2-decimer:cuda the same torch build (docker/MODEL_PINS.md).
 #
 # GPU memory budgets (one card, four processes; tests/deploy keeps the sum under 20 GB):
 #   worker-segment    TensorFlow  MARCUS_GPU_MEM_MB 2048 (one logical device, memory_limit). Measured on the
 #                     GPU server's V100 (D4 fix round 1): TF allocator peak 896-982 MiB over 44 pages
 #                     at 300 dpi (synth_015, synth_190, two gold-set papers), the same speed and segments
 #                     with a 1024 MiB cap; 2048 is about twice the peak (the spec's first guess was 6 GB).
-#   worker-decimer    TensorFlow  MARCUS_GPU_MEM_MB 4096
+#   worker-decimer    torch       MARCUS_TORCH_MEM_FRACTION 0.06 (about 1.9 GB of 32 GB; DECIMER 3 since
+#                     2027-01-02, allocator peak 950 MiB measured on a V100 over 266 crops, second
+#                     look on and off; DECIMER 2 on TensorFlow had MARCUS_GPU_MEM_MB 4096)
 #   worker-molparser  torch       MARCUS_TORCH_MEM_FRACTION 0.03 (about 1 GB of 32 GB; a 10M-parameter
 #                     model, fp16 on CUDA; it replaced worker-molnextr's 0.09 on 2026-11-25)
 #   worker-molscribe  torch       MARCUS_TORCH_MEM_FRACTION 0.09, on the GPU
@@ -112,6 +114,15 @@ x-torch-cuda: &torch-cuda
       VARIANT: cuda
   image: marcus-v2-torch:cuda
 
+x-decimer-cuda: &decimer-cuda
+  build:
+    context: .
+    dockerfile: docker/Dockerfile.decimer
+    target: runtime
+    args:
+      VARIANT: cuda
+  image: marcus-v2-decimer:cuda
+
 x-molparser-cuda: &molparser-cuda
   build:
     context: .
@@ -128,11 +139,9 @@ services:
       MARCUS_GPU_MEM_MB: ${MARCUS_SEGMENT_GPU_MEM_MB:-2048}
 
   worker-decimer:
-    <<: [*gpu, *tf-cuda]
+    <<: [*gpu, *decimer-cuda]
     environment:
-      MARCUS_GPU_MEM_MB: ${MARCUS_DECIMER_GPU_MEM_MB:-4096}
-      # Hand-drawn model at start too: its first request then answers in seconds, not ~28 s.
-      MARCUS_PRELOAD_DECIMER_HAND: ${MARCUS_PRELOAD_DECIMER_HAND:-1}
+      MARCUS_TORCH_MEM_FRACTION: ${MARCUS_DECIMER_TORCH_MEM_FRACTION:-0.06}
 
   worker-molparser:
     <<: [*gpu, *molparser-cuda]

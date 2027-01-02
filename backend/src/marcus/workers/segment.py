@@ -110,7 +110,7 @@ class DecimerSegmenter:
         # Importing decimer_segmentation builds, loads and warms up the model (module level),
         # so the thread caps and the GPU budget must be set first. Weights come from
         # PYSTOW_HOME (baked into the image). The import also runs mrcnn/model.py's
-        # configure_gpu(memory_growth=True): skipped while a budget is set (as worker-decimer).
+        # configure_gpu(memory_growth=True): skipped while a budget is set.
         with gpu.skip_memory_growth(gpu.prepare_tf(), "decimer_segmentation"):
             from decimer_segmentation import segment_chemical_structures
 

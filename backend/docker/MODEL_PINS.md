@@ -2,6 +2,10 @@
 
 ## TF image (`docker/Dockerfile.tf`)
 
+Since 2027-01-02 worker-decimer runs DECIMER 3 in its own image (section "DECIMER image" below).
+The decimer 2.8.0 rows stay in this table while the TF image still installs them: worker-segment
+never loads them, and no worker registers the DECIMER engines from this image.
+
 Controller ruling R10: the model stack is pinned to what the shipped v1 image (`marcus-backend:latest`,
 Python 3.10.12) actually runs, from its `pip freeze`. v2 runs Python 3.11; the transitive closure was
 resolved for 3.11 with the v1 freeze as constraints (`uv pip compile`), and every package of it is
@@ -40,9 +44,9 @@ paper's segmentation under `<segmenter version>|dpi300` and reuses it for the sa
 while `MARCUS_SEG_VERSION` names the running segmenter: change it together with the pin above
 (`tests/deploy/test_compose_config.py` checks they match). Unset = the cache is never used.
 
-Runtime difference from v1 (same weights, same calls): v1 loads both DECIMER OCSR models when
-`DECIMER` is imported; v2 loads the hand-drawn model on its first `decimer-hand` request
-(`marcus.workers.ocsr.decimer`).
+Runtime difference from v1 (same weights, same calls), until 2027-01-02: v1 loaded both DECIMER
+OCSR models when `DECIMER` was imported; v2 loaded the hand-drawn model on its first
+`decimer-hand` request.
 
 
 ## Torch image (`docker/Dockerfile.torch`)
@@ -156,6 +160,32 @@ crops and 289 other crops); the ml tests pass. The engine version stays
 | timm / opencv-python-headless / regex | 1.0.31 / 5.0.0.93 / 2026.11.9 | uv pip compile |
 | rdkit / numpy / pillow / pydantic | from the extra's lock (uv.lock) | uv.lock |
 | rest of the closure (hf-xet, pyyaml, tqdm, sympy, networkx, typer, rich, ...) | as listed in the Dockerfile | uv pip compile |
+
+## DECIMER image (`docker/Dockerfile.decimer`)
+
+The engines `decimer` and `decimer-hand` on DECIMER 3 (owner decision 2027-01-02: it replaces
+DECIMER 2, decimer 2.8.0 on TensorFlow). Model "DECIMER v3 open" (weights MIT) on the package's
+PyTorch backend: `predict_SMILES(path, hand_drawn=..., model="v3", output="cxsmiles",
+backend="torch")`, the package's defaults otherwise (post-processing and `second_look` on).
+DECIMER 3 reads printed and hand-drawn drawings with the same model, so both engines share it;
+`decimer-hand` keeps its own name and version (`3.1.1-hand`). Engine versions: `3.1.1` and
+`3.1.1-hand` (the package version; older results keep `2.8.0` / `2.8.0-hand`, and the OCSR
+cache never mixes them). 3.1.1, not 3.1.0: in 3.1.0 the second look could read a picture that is
+no molecule (a text strip, a table, a plot the segmenter cut out) up to 7 times to the model's
+length limit; in 3.1.1 a reading that reaches the limit ends the second look (same model files). Not a v1 engine, so no v1 freeze: the stack is resolved for Python 3.11
+with `uv pip compile --exclude-newer 2026-12-19 --exclude-newer-package decimer=2027-01-03`
+against the `torch` extra's lock (the worker's own dependencies, as the torch image); torch and
+the CUDA libraries are the molparser image's.
+
+| package | version / commit | source |
+|---|---|---|
+| decimer (engines `decimer`, `decimer-hand`, version `3.1.1` / `3.1.1-hand`) | 3.1.1 from PyPI, `--no-deps` (MIT); `onnxruntime`, which it requires, is not installed (only its ONNX backend imports it) | owner decision 2027-01-02 |
+| DECIMER 3 weights `decimer_v3_torch/` | Zenodo record 25454666 `decimer_v3_torch.zip`, sha256 `21801872cb3950c23610b87d47879471e5ebef16dc2112e16e73a8130be1b4b4` (the checksum decimer 3.1.1 checks, `V3_TORCH_MODEL_SPEC`), unpacked at `/opt/models/decimer/` (`model.safetensors` 844,378,352 bytes, `decimer3.json`, LICENSE, README); `DECIMER_MODEL_DIR=/opt/models/decimer` | decimer 3.1.1 |
+| torch | 2.10.0 (cpu or CUDA 12.8, as the molparser image) | molparser image |
+| safetensors / pillow-heif / pystow | 0.8.0 / 1.9.0 / 0.10.6 | uv pip compile |
+| rdkit / numpy / pillow | from the extra's lock (uv.lock) | uv.lock |
+| rest of the closure (filelock, fsspec, jinja2, sympy, networkx, tqdm, backports-zstd, ...) | as listed in the Dockerfile | uv pip compile |
+
 
 ## CUDA libraries of the `cuda` variants (Task C4)
 

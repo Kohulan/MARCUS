@@ -564,14 +564,15 @@ def test_gpu_override_budget_under_20gb():
     services = config["services"]
     env = {name: services[name]["environment"] for name in GPU_SERVICES}
     assert env["worker-segment"]["MARCUS_GPU_MEM_MB"] == "2048"  # D4: peak < 1 GB
-    assert env["worker-decimer"]["MARCUS_GPU_MEM_MB"] == "4096"
+    # DECIMER 3 (torch, 2027-01-02): allocator peak 950 MiB on a V100, about twice that
+    assert env["worker-decimer"]["MARCUS_TORCH_MEM_FRACTION"] == "0.06"
+    assert "MARCUS_GPU_MEM_MB" not in env["worker-decimer"]
     assert env["worker-molparser"]["MARCUS_TORCH_MEM_FRACTION"] == "0.03"  # 10M-parameter model
     assert env["worker-molscribe"]["MARCUS_TORCH_MEM_FRACTION"] == "0.09"
     # D4: no loss on the fixture judge, so MolScribe runs on the GPU in the GPU stack
     assert env["worker-molscribe"]["MARCUS_MOLSCRIBE_DEVICE"] == "cuda"
     budget = int(env["worker-segment"]["MARCUS_GPU_MEM_MB"])
-    budget += int(env["worker-decimer"]["MARCUS_GPU_MEM_MB"])
-    for name in ("worker-molparser", "worker-molscribe"):
+    for name in ("worker-decimer", "worker-molparser", "worker-molscribe"):
         budget += float(env[name]["MARCUS_TORCH_MEM_FRACTION"]) * GPU_TOTAL_MIB
     budget += CUDA_CONTEXT_MIB * len(GPU_SERVICES)
     assert budget <= BUDGET_LIMIT_MIB, budget
@@ -614,7 +615,7 @@ def test_gpu_override_builds_the_cuda_images():
     services = _compose_config("docker-compose.yml", GPU)["services"]
     expected = {
         "worker-segment": ("docker/Dockerfile.tf", "marcus-v2-tf:cuda"),
-        "worker-decimer": ("docker/Dockerfile.tf", "marcus-v2-tf:cuda"),
+        "worker-decimer": ("docker/Dockerfile.decimer", "marcus-v2-decimer:cuda"),
         "worker-molparser": ("docker/Dockerfile.molparser", "marcus-v2-molparser:cuda"),
         "worker-molscribe": ("docker/Dockerfile.torch", "marcus-v2-torch:cuda"),
     }
@@ -646,13 +647,31 @@ def test_dcgm_exporter_is_internal_only_and_scraped():
     assert "dcgm-exporter" not in base
 
 
-@pytest.mark.parametrize("name", ["worker-segment", "worker-decimer"])
+@pytest.mark.parametrize("name", ["worker-segment"])
 def test_tf_workers_cap_blas_threads(compose, name):
     """OpenMP / OpenBLAS read their variables when numpy is first imported (before TF's own
     thread settings apply), so compose sets them for the TF workers too."""
     env = compose["services"][name]["environment"]
     for var in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS"):
         assert env[var] == "${MARCUS_TF_INTRA_THREADS:-4}", (name, var)
+
+
+def test_decimer_worker_passes_the_second_look_switch(compose):
+    """MARCUS_DECIMER_SECOND_LOOK reaches the worker (default on), so it can be turned off from
+    the environment without a rebuild."""
+    env = compose["services"]["worker-decimer"]["environment"]
+    assert env["MARCUS_DECIMER_SECOND_LOOK"] == "${MARCUS_DECIMER_SECOND_LOOK:-1}"
+    assert env["MARCUS_OCSR_ENGINES"] == "decimer,decimer-hand"
+
+
+@pytest.mark.parametrize("name", ["worker-decimer", "worker-molparser", "worker-molscribe"])
+def test_torch_workers_cap_blas_threads(compose, name):
+    """The torch workers (DECIMER 3 since 2027-01-02) set the OpenMP / MKL / OpenBLAS variables
+    before numpy or torch is first imported."""
+    env = compose["services"][name]["environment"]
+    names = ("MARCUS_TORCH_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS")
+    for var in names:
+        assert env[var] == "${MARCUS_TORCH_THREADS:-4}", (name, var)
 
 
 # --- boot unit --------------------------------------------------------------------------------

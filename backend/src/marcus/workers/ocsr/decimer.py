@@ -1,27 +1,33 @@
-"""DECIMER OCSR engines `decimer` and `decimer-hand` (TensorFlow, q.decimer worker).
+"""DECIMER OCSR engines `decimer` and `decimer-hand` (DECIMER 3, PyTorch, q.decimer worker).
 
-Called exactly as v1 (`backend/app/modules/ocsr_wrapper.py` get_decimer_prediction):
-`predict_SMILES(str(path), confidence=False, hand_drawn=hand_drawn)`; no molfile.
+DECIMER 3 replaced DECIMER 2 (decimer 2.8.0 on TensorFlow) on the owner's decision of 2027-01-02.
+Model: "DECIMER v3 open" (decimer 3.1.1, weights MIT, Zenodo record 25454666
+`decimer_v3_torch.zip`), run with the package's PyTorch backend:
 
-The hand-drawn model loads on its first request only, unless MARCUS_PRELOAD_DECIMER_HAND is on
-(the GPU compose override sets it), then it loads at worker start as well. decimer itself loads BOTH SavedModels
-when `DECIMER.decimer` is imported (module level `get_models`), so the import runs with
-`tf.saved_model.load` wrapped: the hand-drawn model directory gets a `LazySavedModel` that
-loads the real model when first asked (`DecimerEngine(hand_drawn=True).load()`, or a call).
-`predict_SMILES` uses it unchanged (`DECIMER_Hand_drawn(tf.constant(...))`).
+    predict_SMILES(path, hand_drawn=..., model="v3", output="cxsmiles", backend="torch")
 
-Measured on CPU (4 TF threads): import + normal model load 73 s, hand-drawn model load 76 s; the
-first call of each model costs ~10 s more than later ones (3-12 s per structure). The normal
-engine therefore warms up with one prediction at load (worker start, base.preload_engines);
-decimer-hand's first request pays load and warm-up, under its own longer time limit
-(queues.ENGINE_TIME_LIMITS).
+with the package's defaults otherwise (post-processing on). `second_look` (decimer 3.1.1: an
+unsure reading is read again without the caption and in two more versions, the best reading
+kept) follows MARCUS_DECIMER_SECOND_LOOK; off, the readings are decimer 3.0's, and the engine
+version says so (`3.1.1+sl0`), so the OCSR cache never mixes the two.
+`model="v3"`, never "auto": nothing can route to the DECIMER 2 models, which are not in the
+image. DECIMER 3 reads printed and hand-drawn drawings with the same model (decimer 3.1.1: 78.0 %
+against 72.5 % for the DECIMER 2 hand-drawn model on its 5,088-image hand-drawn benchmark), so
+`decimer-hand` runs the same model; it keeps its own name and version (`3.1.1-hand`), so stored
+results and the OCSR cache stay apart and the user's choice stays as it was.
 
-Before the import: TensorFlow thread caps and the GPU memory budget (marcus.workers.gpu), as in
-the segment worker. decimer's import also turns on memory growth for every GPU, which
-TensorFlow refuses for a GPU with a memory limit; with a budget that call is skipped.
+Output: CXSMILES. R groups are `*` atoms in the SMILES with their labels in the extension
+(`CO* |$;;R1$|`); as for MolParser, the stored SMILES is the part before the extension and a
+molfile is written only when a `*` atom has a label (marcus.workers.ocsr.cxsmiles), so the
+labels reach marcus.core.rgroups. DECIMER 2's bracket tokens ([R1], [X]) now come only from
+results stored before the change.
 
-Weights come from PYSTOW_HOME/DECIMER-V2 (baked into the image, docker/Dockerfile.tf). This
-module does not import TensorFlow or decimer at import time.
+Weights are baked into the image (docker/Dockerfile.decimer) at DECIMER_MODEL_DIR: the package
+never downloads. Before the model loads: torch thread caps and the GPU memory share
+(marcus.workers.gpu.prepare_torch); the device is CUDA when torch sees a GPU, else the CPU
+(DECIMER_DEVICE). The model loads and warms up once per process when the pool process starts
+(base.preload_engines); both engines share it. This module imports neither torch nor DECIMER
+at import time.
 """
 
 import logging
@@ -33,141 +39,113 @@ from importlib.metadata import version as package_version
 from pathlib import Path
 
 from marcus.core.enums import Engine
-from marcus.workers import runtime
 from marcus.workers.ocsr.base import OcsrResult, register_engine
+from marcus.workers.ocsr.cxsmiles import labelled_molfile, smiles_part
 from marcus.workers.ocsr.torch_common import warm_up
 
 log = logging.getLogger(__name__)
 
-HAND_MODEL_DIR = "DECIMER_HandDrawn_model"  # decimer's `<name>_model` for DECIMER_HandDrawn
-
-
-class LazySavedModel:
-    """Stands in for a SavedModel; loads it with `load_fn(path)` on first use."""
-
-    def __init__(self, load_fn: Callable[[str], object], path: str) -> None:
-        self._load_fn = load_fn
-        self.path = path
-        self._model: object | None = None
-        self._lock = threading.Lock()
-        self.load_seconds: float | None = None
-
-    @property
-    def loaded(self) -> bool:
-        return self._model is not None
-
-    def ensure_loaded(self) -> object:
-        with self._lock:
-            if self._model is None:
-                start = time.monotonic()
-                try:
-                    self._model = self._load_fn(self.path)
-                except BaseException:
-                    # An interrupted load (soft time limit) leaves the half-built graph's
-                    # memory behind (+1.4 GB per interruption measured): replace the process
-                    # after this task; the next one loads in a clean process.
-                    runtime.request_recycle(f"interrupted load of {self.path}")
-                    raise
-                self.load_seconds = time.monotonic() - start
-                log.info("loaded %s in %.1f s", self.path, self.load_seconds)
-            return self._model
-
-    def __call__(self, *args, **kwargs):
-        return self.ensure_loaded()(*args, **kwargs)
-
+MODEL_DIR_ENV = "DECIMER_MODEL_DIR"  # read by the package (DECIMER.runtime.model_dir)
+DEFAULT_MODEL_DIR = "/opt/models/decimer"
+MODEL_FOLDER = "decimer_v3_torch"  # decimer 3.1.1 V3_TORCH_MODEL_SPEC.folder
+DEVICE_ENV = "DECIMER_DEVICE"  # read by the package when the model loads
+SECOND_LOOK_ENV = "MARCUS_DECIMER_SECOND_LOOK"
+# How the package is called; the image (path), hand_drawn and second_look come per call.
+PREDICT_OPTIONS = {"model": "v3", "output": "cxsmiles", "backend": "torch"}
 
 _lock = threading.Lock()
-_predict: Callable | None = None  # DECIMER.decimer.predict_SMILES
-_hand: LazySavedModel | None = None  # DECIMER.decimer.DECIMER_Hand_drawn
-
-
-def _import_decimer() -> None:
-    """Import DECIMER once per process: tokenizer and normal model load now, hand-drawn later."""
-    global _predict, _hand
-    with _lock:
-        if _predict is not None:
-            return
-        from marcus.workers import gpu
-
-        budget = gpu.prepare_tf()
-
-        import tensorflow as tf
-
-        real_load = tf.saved_model.load
-
-        def load(export_dir, *args, **kwargs):
-            if os.path.basename(os.path.normpath(str(export_dir))) == HAND_MODEL_DIR:
-                return LazySavedModel(lambda p: real_load(p, *args, **kwargs), str(export_dir))
-            return real_load(export_dir, *args, **kwargs)
-
-        start = time.monotonic()
-        tf.saved_model.load = load
-        try:
-            with gpu.skip_memory_growth(budget, "decimer"):
-                import DECIMER.decimer as module
-        finally:
-            tf.saved_model.load = real_load
-        if not isinstance(module.DECIMER_Hand_drawn, LazySavedModel):
-            raise RuntimeError("decimer loaded the hand-drawn model eagerly (library changed?)")
-        _predict = module.predict_SMILES
-        _hand = module.DECIMER_Hand_drawn
-        log.info("decimer %s imported in %.1f s", decimer_version(), time.monotonic() - start)
-
-
-def hand_model_loaded() -> bool:
-    return _hand is not None and _hand.loaded
+_predict: Callable | None = None  # DECIMER.decimer.predict_SMILES, once the model is loaded
+_device: dict = {"name": None}
 
 
 def decimer_version() -> str:
     return package_version("decimer")
 
 
-_warm = {"done": False}  # set once the first prediction has run
+def second_look() -> bool:
+    """MARCUS_DECIMER_SECOND_LOOK: on unless 0 / false / no / off."""
+    raw = os.environ.get(SECOND_LOOK_ENV, "").strip().lower()
+    return raw not in ("0", "false", "no", "off")
 
 
-def _warm_up() -> None:
-    """One prediction on a small drawn structure: the model's first call costs ~10 s more
-    than later ones (measured on CPU), which the first ocsr step would otherwise pay."""
-    if _warm["done"]:
-        return
-    warm_up("decimer", lambda path: _predict(path, confidence=False, hand_drawn=False))
-    _warm["done"] = True
+def engine_version(hand_drawn: bool) -> str:
+    """`3.1.1`, `3.1.1-hand`; with second_look off `3.1.1+sl0`, `3.1.1+sl0-hand`."""
+    return decimer_version() + ("" if second_look() else "+sl0") + ("-hand" if hand_drawn else "")
+
+
+def model_path() -> Path:
+    return Path(os.environ.get(MODEL_DIR_ENV) or DEFAULT_MODEL_DIR) / MODEL_FOLDER
+
+
+def result_of(cxsmiles: str) -> OcsrResult:
+    """The OcsrResult of one DECIMER 3 reading (CXSMILES)."""
+    return OcsrResult(smiles_part(cxsmiles), labelled_molfile(cxsmiles))
+
+
+def _load() -> None:
+    """Load the DECIMER 3 model once per process, then one warm-up prediction."""
+    global _predict
+    with _lock:
+        if _predict is not None:
+            return
+        from marcus.workers import gpu
+
+        gpu.prepare_torch()
+        path = model_path()
+        if not (path / "model.safetensors").is_file():
+            raise RuntimeError(f"DECIMER 3 model missing at {path} (baked into the image)")
+        os.environ.setdefault(MODEL_DIR_ENV, str(path.parent))
+
+        import torch
+
+        cuda = torch.cuda.is_available()
+        os.environ.setdefault(DEVICE_ENV, "cuda" if cuda else "cpu")
+        start = time.monotonic()
+        from DECIMER import decimer as module
+
+        module.load_models(printed=True, backend="torch")
+        if cuda and os.environ[DEVICE_ENV].startswith("cuda") and not torch.cuda.memory_allocated():
+            raise RuntimeError("DECIMER 3 model is not on the GPU although CUDA is visible")
+        _device["name"] = os.environ[DEVICE_ENV]
+        log.info(
+            "DECIMER %s loaded on %s in %.1f s (second_look %s)",
+            decimer_version(),
+            _device["name"],
+            time.monotonic() - start,
+            "on" if second_look() else "off",
+        )
+        look = second_look()
+
+        def predict(path: str, hand_drawn: bool) -> str:
+            return module.predict_SMILES(
+                path, hand_drawn=hand_drawn, second_look=look, **PREDICT_OPTIONS
+            )
+
+        warm_up("decimer", lambda p: predict(p, hand_drawn=False))
+        _predict = predict
 
 
 class DecimerEngine:
     def __init__(self, hand_drawn: bool) -> None:
         self.hand_drawn = hand_drawn
         self.name = Engine.DECIMER_HAND if hand_drawn else Engine.DECIMER
-        self.version = decimer_version() + ("-hand" if hand_drawn else "")
+        self.version = engine_version(hand_drawn)
 
     def load(self) -> None:
-        _import_decimer()
-        if self.hand_drawn:
-            _hand.ensure_loaded()  # no warm-up: the first request pays it, within its limit
-        else:
-            _warm_up()
+        _load()
 
     def predict(self, image: Path) -> OcsrResult:
         if _predict is None:
             raise RuntimeError("DecimerEngine.predict() called before load()")
-        smiles = _predict(str(image), confidence=False, hand_drawn=self.hand_drawn)
-        return OcsrResult(smiles, None)
-
-
-def preload_hand() -> bool:
-    """MARCUS_PRELOAD_DECIMER_HAND=1: load the hand-drawn model at worker start too (GPU hosts:
-    ~23 s more start time, no extra GPU memory inside the TF budget), so its first request does
-    not wait for the model. Default off: on CPU the load costs ~76 s and most users never ask."""
-    return os.environ.get("MARCUS_PRELOAD_DECIMER_HAND", "").strip().lower() in ("1", "true", "yes")
+        return result_of(_predict(str(image), self.hand_drawn))
 
 
 def register(name: Engine) -> None:
-    """Called by marcus.workers.ocsr for each configured engine of this module."""
+    """Called by marcus.workers.ocsr for each configured engine of this module. Both engines
+    preload: they share one model, so the second load costs nothing."""
     if Engine(name) is Engine.DECIMER:
         register_engine(Engine.DECIMER, lambda: DecimerEngine(hand_drawn=False))
     elif Engine(name) is Engine.DECIMER_HAND:
-        register_engine(
-            Engine.DECIMER_HAND, lambda: DecimerEngine(hand_drawn=True), preload=preload_hand()
-        )
+        register_engine(Engine.DECIMER_HAND, lambda: DecimerEngine(hand_drawn=True))
     else:
         raise ValueError(f"not a DECIMER engine: {name!r}")

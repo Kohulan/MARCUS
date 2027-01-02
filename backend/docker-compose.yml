@@ -21,10 +21,10 @@
 # dispatcher and workers start only after it completed successfully.
 #
 # Images: api (api, api-migrate, dispatcher), cpu (worker-cpu), tools (worker-tools), tf
-# (worker-segment: DECIMER Segmentation; worker-decimer: DECIMER OCSR, normal and hand-drawn),
-# torch (worker-molscribe: MolScribe), molparser (worker-molparser: MolParser, which replaced
-# MolNexTR on 2026-11-25); all weights baked into the
-# images. Every app container runs as uid 10001 with a read-only root filesystem, /tmp on tmpfs
+# (worker-segment: DECIMER Segmentation), decimer (worker-decimer: DECIMER 3 OCSR, normal and
+# hand-drawn, which replaced DECIMER 2 on 2027-01-02), torch (worker-molscribe: MolScribe),
+# molparser (worker-molparser: MolParser, which replaced MolNexTR on 2026-11-25); all weights
+# baked into the images. Every app container runs as uid 10001 with a read-only root filesystem, /tmp on tmpfs
 # and the shared named volume `data` at /data.
 #
 # ML tests in the model images (profile "test", no network, nothing else needed):
@@ -127,6 +127,15 @@ x-torch-image: &torch-image
     args:
       VARIANT: cpu  # cuda (the CUDA 12.8 build v1 runs): docker-compose.gpu.yml
   image: marcus-v2-torch:local
+
+x-decimer-image: &decimer-image
+  build:
+    context: .
+    dockerfile: docker/Dockerfile.decimer
+    target: runtime
+    args:
+      VARIANT: cpu  # cuda: docker-compose.gpu.yml
+  image: marcus-v2-decimer:local
 
 x-molparser-image: &molparser-image
   build:
@@ -324,24 +333,24 @@ services:
     mem_limit: 8g
 
   worker-decimer:
-    <<: [*app, *tf-image]
-    # ocsr steps of the engines decimer and decimer-hand (q.decimer), same TF image. ONE prefork
-    # process (= q.decimer slots). Only the engines in MARCUS_OCSR_ENGINES are registered. The
-    # normal model loads when the pool process starts (hence the long proc-alive timeout; a
-    # failed load stops the container with exit 1); the hand-drawn model loads on its first
-    # request (~76 s on CPU), so decimer-hand steps have their own longer time limit
-    # (marcus.core.queues.ENGINE_TIME_LIMITS).
+    <<: [*app, *decimer-image]
+    # ocsr steps of the engines decimer and decimer-hand (q.decimer): DECIMER 3, one model for
+    # both. ONE prefork process (= q.decimer slots). Only the engines in MARCUS_OCSR_ENGINES are
+    # registered. The model loads when the pool process starts (hence the long proc-alive
+    # timeout); a failed load stops the container (exit 1) and compose restarts it. Device: CUDA
+    # when torch sees a GPU, else CPU.
     command: ["celery", "-A", "marcus.core.celery_app:celery_app", "worker", "-Q", "q.decimer",
               "-c", "1", "--pool", "prefork", "--include", "marcus.workers.ocsr",
               "-n", "decimer@%h", "--loglevel", "INFO"]
     environment:
-      <<: [*env, *tf-threads]
+      <<: [*env, *torch-threads]
       MARCUS_OCSR_ENGINES: decimer,decimer-hand
-      # GPU budget in MiB for TensorFlow, this service only; empty = no limit / CPU only
-      # (docker-compose.gpu.yml sets 4096).
-      MARCUS_GPU_MEM_MB: ${MARCUS_DECIMER_GPU_MEM_MB:-}
+      # DECIMER 3's second look (decimer 3.1.1); 0 turns it off (engine version 3.1.1+sl0).
+      MARCUS_DECIMER_SECOND_LOOK: ${MARCUS_DECIMER_SECOND_LOOK:-1}
+      # Share of the GPU's memory for this process (torch); empty = no limit / CPU only.
+      MARCUS_TORCH_MEM_FRACTION: ${MARCUS_DECIMER_TORCH_MEM_FRACTION:-}
       MARCUS_WORKER_PROC_ALIVE_TIMEOUT: "300"
-    mem_limit: 8g
+    mem_limit: 4g
 
   worker-molparser:
     <<: [*app, *molparser-image]
@@ -380,8 +389,27 @@ services:
     <<: *tf-test
     command: ["pytest", "-m", "ml", "tests/workers/test_decimer_segmenter.py", "-q"]
 
+  # Test-only service of the DECIMER image's `test` target (profile "test"), no network at all.
   worker-decimer-test:
-    <<: *tf-test
+    profiles: ["test"]
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.decimer
+      target: test
+      args:
+        VARIANT: cpu
+    image: marcus-v2-decimer-test:local
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    network_mode: none
+    environment:
+      <<: *torch-threads
+    mem_limit: 8g
     command: ["pytest", "-m", "ml", "tests/workers/test_decimer_ocsr.py", "-q", "-s"]
 
   # Test-only service of the torch image's `test` target (profile "test"), no network at all.
