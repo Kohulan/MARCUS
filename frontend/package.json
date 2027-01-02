@@ -52,7 +52,7 @@
   },
   "overrides": {
     "dpdm": {
-      "glob": "^14.0.2"
+      "glob": "^14.0.9"
     },
     "eslint-plugin-react": {
       "eslint": "$eslint"
