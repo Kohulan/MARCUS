@@ -2,11 +2,14 @@ from datetime import UTC, datetime, timedelta
 
 from marcus.core.enums import StepKind
 from marcus.core.models import Step
-from marcus.core.queues import QUEUE_WAIT_S, TIME_LIMITS
+from marcus.core.queues import QUEUE_WAIT_S, TIME_LIMITS, time_limits_for
 from marcus.dispatcher.pick import GRACE_S, fail_if_stuck, watchdog_once
 from tests.factories import make_image_job, make_paper
 
-OCSR_HARD = TIME_LIMITS[StepKind.OCSR][1]
+# The hard limit of ocsr_step's default engine (decimer: its own limit, queues.ENGINE_TIME_LIMITS),
+# and of the other ocsr engines.
+OCSR_HARD = time_limits_for(StepKind.OCSR, None, "decimer")[1]
+OTHER_OCSR_HARD = TIME_LIMITS[StepKind.OCSR][1]
 DECIMER_WAIT = QUEUE_WAIT_S["q.decimer"]
 
 
@@ -196,40 +199,45 @@ def test_watchdog_does_not_fail_100_page_docling_at_400s(db_session):
     assert s.get(Step, small.id).status != "running"
 
 
-def test_watchdog_gives_decimer_hand_the_ocsr_deadline(db_session):
-    """decimer-hand steps have the ocsr deadline like every engine (DECIMER 3: one model for
-    printed and hand-drawn drawings, loaded at worker start)."""
+def test_watchdog_gives_the_decimer_engines_their_longer_deadline(db_session):
+    """decimer and decimer-hand steps may run up to their own hard limit (DECIMER 3's second
+    look); other ocsr steps keep the ocsr deadline."""
+    assert OCSR_HARD > OTHER_OCSR_HARD
     s = db_session
     paper = make_paper(s)
     hand = ocsr_step(
-        s, paper, seq=0, engine="decimer-hand", status="running",
-        attempts=1, queued_at=ago(OCSR_HARD + GRACE_S + 60),
-        started_at=ago(OCSR_HARD + GRACE_S + 50),
+        s, paper, seq=0, engine="decimer-hand", status="running", attempts=1,
+        queued_at=ago(OTHER_OCSR_HARD + GRACE_S + 60), started_at=ago(OTHER_OCSR_HARD + GRACE_S + 5),
     )  # fmt: skip
     normal = ocsr_step(
-        s, paper, seq=1, status="running", attempts=1, queued_at=ago(OCSR_HARD + GRACE_S + 60),
-        started_at=ago(OCSR_HARD + GRACE_S + 50),
+        s, paper, seq=1, status="running", attempts=1,
+        queued_at=ago(OTHER_OCSR_HARD + GRACE_S + 60), started_at=ago(OTHER_OCSR_HARD + GRACE_S + 5),
     )  # fmt: skip
-    running = ocsr_step(
-        s, paper, seq=2, engine="decimer-hand", status="running", attempts=1,
-        queued_at=ago(OCSR_HARD), started_at=ago(OCSR_HARD - 10),
+    other = ocsr_step(
+        s, paper, seq=2, engine="molparser", status="running", attempts=1,
+        queued_at=ago(OTHER_OCSR_HARD + GRACE_S + 60), started_at=ago(OTHER_OCSR_HARD + GRACE_S + 5),
+    )  # fmt: skip
+    stuck = ocsr_step(
+        s, paper, seq=3, engine="decimer-hand", status="running", attempts=1,
+        queued_at=ago(OCSR_HARD + GRACE_S + 60), started_at=ago(OCSR_HARD + GRACE_S + 5),
     )  # fmt: skip
     s.commit()
 
     assert watchdog_once(s) == 2
     s.expire_all()
-    assert s.get(Step, hand.id).status == "pending"
-    assert s.get(Step, normal.id).status == "pending"
-    assert s.get(Step, running.id).status == "running"
+    assert s.get(Step, hand.id).status == "running"
+    assert s.get(Step, normal.id).status == "running"
+    assert s.get(Step, other.id).status == "pending"
+    assert s.get(Step, stuck.id).status == "pending"
 
 
 def test_queued_step_waits_for_a_worker_restart_not_the_run_limit(db_session):
-    """A q.decimer step queued while the pool process preloads its model (~100 s) is not lost:
-    queued steps get QUEUE_WAIT_S[queue], not hard + grace."""
+    """A q.decimer step queued while the pool process preloads its model, or while a long step
+    runs, is not lost: queued steps get QUEUE_WAIT_S[queue], not hard + grace."""
     s = db_session
     paper = make_paper(s)
-    waiting = ocsr_step(s, paper, seq=0, status="queued", queued_at=ago(100))
-    assert 100 > OCSR_HARD + GRACE_S  # the old allowance would have failed it
+    waiting = ocsr_step(s, paper, seq=0, status="queued", queued_at=ago(150))
+    assert 150 > OCSR_HARD + GRACE_S  # the run allowance would have failed it
     lost = ocsr_step(s, paper, seq=1, status="queued", queued_at=ago(DECIMER_WAIT + 1))
     s.commit()
 

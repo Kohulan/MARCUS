@@ -101,10 +101,16 @@ TIME_LIMITS: dict[StepKind, tuple[int, int]] = {
     StepKind.RGROUPS: (120, 150),
 }
 
-# Per (kind, engine) overrides of TIME_LIMITS; none now. decimer-hand had (180, 210) while it
-# loaded DECIMER 2's hand-drawn model on its first request; DECIMER 3 (2027-01-02) reads both with
-# one model, loaded at worker start, so decimer-hand keeps the ocsr limit like every engine.
-ENGINE_TIME_LIMITS: dict[tuple[StepKind, Engine], tuple[int, int]] = {}
+# Per (kind, engine) overrides of TIME_LIMITS. DECIMER 3 (2027-01-02; one model for decimer and
+# decimer-hand, loaded at worker start) reads an unsure picture up to three times (second look):
+# on an idle V100 over 266 crops 3.9 s a crop on average, at most 20.6 s (decimer 3.1.1). The
+# production card is shared with the other model workers, and a timeout is retried on the one
+# q.decimer slot, so both engines get twice the ocsr limit. (DECIMER 2 in production: 2.2 s on
+# average, at most 29.6 s; decimer-hand had (180, 210) for its model load on first request.)
+ENGINE_TIME_LIMITS: dict[tuple[StepKind, Engine], tuple[int, int]] = {
+    (StepKind.OCSR, Engine.DECIMER): (60, 75),
+    (StepKind.OCSR, Engine.DECIMER_HAND): (60, 75),
+}
 
 # Docling time scales with the page count (~11 s/page measured): soft = max(300, 60 + 12 x pages).
 DOCLING_MIN_SOFT_S = 300

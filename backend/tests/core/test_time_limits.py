@@ -14,14 +14,17 @@ def test_other_kinds_are_static():
             assert time_limits_for(kind, 100) == limits
 
 
-def test_every_ocsr_engine_has_the_ocsr_limits():
-    """DECIMER 3 reads printed and hand-drawn drawings with one model, loaded at worker start:
-    decimer-hand no longer needs its own longer limit (it had one while DECIMER 2 loaded its
-    hand-drawn model on the first request)."""
+def test_decimer_ocsr_has_its_own_limits():
+    """DECIMER 3's second look reads an unsure picture up to three times (max 20.6 s measured on
+    an idle V100): both DECIMER engines get twice the ocsr limit, the others keep it."""
     from marcus.core.enums import Engine
     from marcus.core.queues import ENGINE_TIME_LIMITS
 
-    assert ENGINE_TIME_LIMITS == {}
-    engines = (None, Engine.DECIMER, Engine.DECIMER_HAND, "decimer-hand", "molnextr", Engine.FAKE)
-    for engine in engines:
+    assert ENGINE_TIME_LIMITS == {
+        (StepKind.OCSR, Engine.DECIMER): (60, 75),
+        (StepKind.OCSR, Engine.DECIMER_HAND): (60, 75),
+    }
+    for engine in (Engine.DECIMER, Engine.DECIMER_HAND, "decimer", "decimer-hand"):
+        assert time_limits_for(StepKind.OCSR, None, engine) == (60, 75)
+    for engine in (None, Engine.MOLPARSER, Engine.MOLSCRIBE, "molnextr", Engine.FAKE):
         assert time_limits_for(StepKind.OCSR, None, engine) == TIME_LIMITS[StepKind.OCSR]

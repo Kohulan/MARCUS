@@ -656,12 +656,21 @@ def test_tf_workers_cap_blas_threads(compose, name):
         assert env[var] == "${MARCUS_TF_INTRA_THREADS:-4}", (name, var)
 
 
+def test_decimer_worker_passes_the_second_look_switch(compose):
+    """MARCUS_DECIMER_SECOND_LOOK reaches the worker (default on), so it can be turned off from
+    the environment without a rebuild."""
+    env = compose["services"]["worker-decimer"]["environment"]
+    assert env["MARCUS_DECIMER_SECOND_LOOK"] == "${MARCUS_DECIMER_SECOND_LOOK:-1}"
+    assert env["MARCUS_OCSR_ENGINES"] == "decimer,decimer-hand"
+
+
 @pytest.mark.parametrize("name", ["worker-decimer", "worker-molparser", "worker-molscribe"])
 def test_torch_workers_cap_blas_threads(compose, name):
     """The torch workers (DECIMER 3 since 2027-01-02) set the OpenMP / MKL / OpenBLAS variables
     before numpy or torch is first imported."""
     env = compose["services"][name]["environment"]
-    for var in ("MARCUS_TORCH_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS"):
+    names = ("MARCUS_TORCH_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS")
+    for var in names:
         assert env[var] == "${MARCUS_TORCH_THREADS:-4}", (name, var)
 
 

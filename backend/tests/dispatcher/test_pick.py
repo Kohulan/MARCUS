@@ -337,9 +337,8 @@ def test_dispatch_sends_the_ocsr_engine(db_session, one_slot):
     assert [e for c, e in zip(sent.calls, sent.engines) if c[0] == "q.cpu"] == [None]
 
 
-def test_celery_send_gives_both_decimer_engines_the_ocsr_limits(monkeypatch):
-    """DECIMER 3: one model for both engines, loaded at worker start (decimer-hand had its own
-    longer limit while DECIMER 2 loaded its hand-drawn model on the first request)."""
+def test_celery_send_uses_the_decimer_limits(monkeypatch):
+    """Both DECIMER engines (DECIMER 3, second look) get their own limits; others the ocsr ones."""
     import marcus.dispatcher.__main__ as main_mod
     from marcus.core import celery_app as ca
 
@@ -348,8 +347,10 @@ def test_celery_send_gives_both_decimer_engines_the_ocsr_limits(monkeypatch):
     seen = {}
     monkeypatch.setattr(ca.celery_app, "send_task", lambda name, **kw: seen.update(kw))
     celery_send()("q.decimer", uuid.uuid4(), StepKind.OCSR, 0, None, "decimer-hand")
-    assert (seen["soft_time_limit"], seen["time_limit"]) == (30, 45)
+    assert (seen["soft_time_limit"], seen["time_limit"]) == (60, 75)
     celery_send()("q.decimer", uuid.uuid4(), StepKind.OCSR, 0, None, "decimer")
+    assert (seen["soft_time_limit"], seen["time_limit"]) == (60, 75)
+    celery_send()("q.molparser", uuid.uuid4(), StepKind.OCSR, 0, None, "molparser")
     assert (seen["soft_time_limit"], seen["time_limit"]) == (30, 45)
 
 
