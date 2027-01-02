@@ -1,6 +1,6 @@
 """DECIMER 3 OCSR engines (normal and hand-drawn) in the DECIMER image.
 
-Runs only in the DECIMER image (needs torch, decimer 3.1.1 and the baked weights), with no
+Runs only in the DECIMER image (needs torch, decimer 3.1.2 and the baked weights), with no
 network:
 
   docker compose -p marcus-v2 run --rm worker-decimer-test
@@ -8,7 +8,7 @@ network:
 
 The three crops are v2's segmenter output for synth_015.pdf; tests/fixtures/v1_decimer.json
 holds their true structures (the PDF's source SMILES) and what DECIMER 2 gave in v1. EXPECTED is
-what DECIMER 3.1.1 gave on them in this image (CPU, 2027-01-02); the truth check (full InChIKey)
+what DECIMER 3.1.1 and 3.1.2 gave on them in this image (CPU, 2027-01-02); the truth check (full InChIKey)
 does not depend on it: DECIMER 3 reads all three right (DECIMER 2: one of three).
 
 The tests share one process and its loaded model, in file order: the preload test runs first
@@ -32,7 +32,7 @@ pytestmark = pytest.mark.ml
 
 FIXTURES = Path(__file__).resolve().parent.parent / "fixtures"
 V1 = json.loads((FIXTURES / "v1_decimer.json").read_text())
-DECIMER_VERSION = "3.1.1"  # docker/MODEL_PINS.md
+DECIMER_VERSION = "3.1.2"  # docker/MODEL_PINS.md
 EXPECTED = {
     "ocsr/synth015_p0_i0.png": (
         "C[C@H](/C=C/[C@H](C)C(C)(C)O)[C@H]1CC[C@@H]2C3=C[C@@H]([C@@]4(C)C[C@H](CC[C@]4(C)"
@@ -129,6 +129,32 @@ def test_r_group_labels_reach_the_molfile(ocsr_modules, tmp_path):
     assert "*" in result.smiles and result.molfile is not None
     assert rgroup_labels(result.smiles, result.molfile) == ["R1"]
 
+
+@pytest.mark.parametrize(
+    "smiles",
+    [
+        "OC[C@@H](NC(=O)C(Cl)Cl)[C@H](O)C1=CC=C([N+]([O-])=O)C=C1",  # green Cl
+        "OC(=O)C1=CC=CS1",  # yellow S
+    ],
+)
+def test_a_dark_mode_drawing_keeps_its_coloured_atoms(ocsr_modules, tmp_path, smiles):
+    """A dark-mode screenshot (RDKit dark mode: coloured atom labels on black). decimer 3.1.1
+    lost the Cl and the S here (dichloro to isopropyl, thiophene to cyclopentadiene); 3.1.2
+    reads both right."""
+    from rdkit import Chem
+    from rdkit.Chem.Draw import rdMolDraw2D
+
+    _, base, _ = ocsr_modules
+    drawer = rdMolDraw2D.MolDraw2DCairo(500, 400)
+    rdMolDraw2D.SetDarkMode(drawer)
+    drawer.DrawMolecule(Chem.MolFromSmiles(smiles))
+    drawer.FinishDrawing()
+    path = tmp_path / "dark.png"
+    path.write_bytes(drawer.GetDrawingText())
+
+    result = base.get_engine(Engine.DECIMER).predict(path)
+    print(f"\ndark-mode drawing: {result.smiles}")
+    assert inchikey(result.smiles) == inchikey(smiles)
 
 def test_ocsr_handler_with_decimer(ocsr_modules):
     """The real handler path (image job input)."""

@@ -8,8 +8,8 @@ from marcus.workers.ocsr import decimer, molparser
 
 DOCKER = Path(__file__).resolve().parents[2] / "docker"
 MOLPARSER_LIB = "f8f1e2138de92218992772b6699e7c43867f3585"
-DECIMER_VERSION = "3.1.1"
-# decimer 3.1.1 DECIMER/decimer.py V3_TORCH_MODEL_SPEC (the checksum the package itself checks)
+DECIMER_VERSION = "3.1.2"
+# decimer 3.1.2 DECIMER/decimer.py V3_TORCH_MODEL_SPEC (the checksum the package itself checks)
 DECIMER_TORCH_ZIP = "21801872cb3950c23610b87d47879471e5ebef16dc2112e16e73a8130be1b4b4"
 DECIMER_TORCH_URL = "https://zenodo.org/records/25454666/files/decimer_v3_torch.zip?download=1"
 

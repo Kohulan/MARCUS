@@ -166,21 +166,25 @@ crops and 289 other crops); the ml tests pass. The engine version stays
 The engines `decimer` and `decimer-hand` on DECIMER 3 (owner decision 2027-01-02: it replaces
 DECIMER 2, decimer 2.8.0 on TensorFlow). Model "DECIMER v3 open" (weights MIT) on the package's
 PyTorch backend: `predict_SMILES(path, hand_drawn=..., model="v3", output="cxsmiles",
-backend="torch")`, the package's defaults otherwise (post-processing and `second_look` on).
-DECIMER 3 reads printed and hand-drawn drawings with the same model, so both engines share it;
-`decimer-hand` keeps its own name and version (`3.1.1-hand`). Engine versions: `3.1.1` and
-`3.1.1-hand` (the package version; older results keep `2.8.0` / `2.8.0-hand`, and the OCSR
-cache never mixes them). 3.1.1, not 3.1.0: in 3.1.0 the second look could read a picture that is
-no molecule (a text strip, a table, a plot the segmenter cut out) up to 7 times to the model's
-length limit; in 3.1.1 a reading that reaches the limit ends the second look (same model files). Not a v1 engine, so no v1 freeze: the stack is resolved for Python 3.11
-with `uv pip compile --exclude-newer 2026-12-19 --exclude-newer-package decimer=2027-01-03`
-against the `torch` extra's lock (the worker's own dependencies, as the torch image); torch and
-the CUDA libraries are the molparser image's.
+backend="torch")`, the package's defaults otherwise (post-processing and `second_look` on). DECIMER
+3 reads printed and hand-drawn drawings with the same model, so both engines share it;
+`decimer-hand` keeps its own name and version (`3.1.2-hand`). Engine versions: `3.1.2` and
+`3.1.2-hand` (the package version; older results keep `2.8.0` / `2.8.0-hand`, and the OCSR cache
+never mixes them). 3.1.1, not 3.1.0: in 3.1.0 the second look could read a picture that is no
+molecule (a text strip, a table, a plot the segmenter cut out) up to 7 times to the model's length
+limit; in 3.1.1 a reading that reaches the limit ends the second look. 3.1.2, not 3.1.1: on a dark
+background (a dark-mode screenshot) 3.1.1 lost coloured lines and atom labels (RDKit dark-mode
+drawings in this image: Cl and S gone from 2 of 8); 3.1.2 changes only that step of the
+preprocessing (DECIMER/v3/prep.py), so a picture on a light background reaches the model as before
+(same model files). Not a v1 engine, so no v1 freeze: the stack is resolved for Python 3.11 with
+`uv pip compile --exclude-newer 2026-12-19 --exclude-newer-package decimer=2027-01-03` against the
+`torch` extra's lock (the worker's own dependencies, as the torch image); torch and the CUDA
+libraries are the molparser image's.
 
 | package | version / commit | source |
 |---|---|---|
-| decimer (engines `decimer`, `decimer-hand`, version `3.1.1` / `3.1.1-hand`) | 3.1.1 from PyPI, `--no-deps` (MIT); `onnxruntime`, which it requires, is not installed (only its ONNX backend imports it) | owner decision 2027-01-02 |
-| DECIMER 3 weights `decimer_v3_torch/` | Zenodo record 25454666 `decimer_v3_torch.zip`, sha256 `21801872cb3950c23610b87d47879471e5ebef16dc2112e16e73a8130be1b4b4` (the checksum decimer 3.1.1 checks, `V3_TORCH_MODEL_SPEC`), unpacked at `/opt/models/decimer/` (`model.safetensors` 844,378,352 bytes, `decimer3.json`, LICENSE, README); `DECIMER_MODEL_DIR=/opt/models/decimer` | decimer 3.1.1 |
+| decimer (engines `decimer`, `decimer-hand`, version `3.1.2` / `3.1.2-hand`) | 3.1.2 from PyPI, `--no-deps` (MIT); `onnxruntime`, which it requires, is not installed (only its ONNX backend imports it) | owner decision 2027-01-02 |
+| DECIMER 3 weights `decimer_v3_torch/` | Zenodo record 25454666 `decimer_v3_torch.zip`, sha256 `21801872cb3950c23610b87d47879471e5ebef16dc2112e16e73a8130be1b4b4` (the checksum decimer 3.1.2 checks, `V3_TORCH_MODEL_SPEC`), unpacked at `/opt/models/decimer/` (`model.safetensors` 844,378,352 bytes, `decimer3.json`, LICENSE, README); `DECIMER_MODEL_DIR=/opt/models/decimer` | decimer 3.1.2 |
 | torch | 2.10.0 (cpu or CUDA 12.8, as the molparser image) | molparser image |
 | safetensors / pillow-heif / pystow | 0.8.0 / 1.9.0 / 0.10.6 | uv pip compile |
 | rdkit / numpy / pillow | from the extra's lock (uv.lock) | uv.lock |

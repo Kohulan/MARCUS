@@ -1,19 +1,19 @@
 """DECIMER OCSR engines `decimer` and `decimer-hand` (DECIMER 3, PyTorch, q.decimer worker).
 
 DECIMER 3 replaced DECIMER 2 (decimer 2.8.0 on TensorFlow) on the owner's decision of 2027-01-02.
-Model: "DECIMER v3 open" (decimer 3.1.1, weights MIT, Zenodo record 25454666
+Model: "DECIMER v3 open" (decimer 3.1.2, weights MIT, Zenodo record 25454666
 `decimer_v3_torch.zip`), run with the package's PyTorch backend:
 
     predict_SMILES(path, hand_drawn=..., model="v3", output="cxsmiles", backend="torch")
 
-with the package's defaults otherwise (post-processing on). `second_look` (decimer 3.1.1: an
+with the package's defaults otherwise (post-processing on). `second_look` (decimer 3.1.2: an
 unsure reading is read again without the caption and in two more versions, the best reading
 kept) follows MARCUS_DECIMER_SECOND_LOOK; off, the readings are decimer 3.0's, and the engine
-version says so (`3.1.1+sl0`), so the OCSR cache never mixes the two.
+version says so (`3.1.2+sl0`), so the OCSR cache never mixes the two.
 `model="v3"`, never "auto": nothing can route to the DECIMER 2 models, which are not in the
 image. DECIMER 3 reads printed and hand-drawn drawings with the same model (decimer 3.1.1: 78.0 %
 against 72.5 % for the DECIMER 2 hand-drawn model on its 5,088-image hand-drawn benchmark), so
-`decimer-hand` runs the same model; it keeps its own name and version (`3.1.1-hand`), so stored
+`decimer-hand` runs the same model; it keeps its own name and version (`3.1.2-hand`), so stored
 results and the OCSR cache stay apart and the user's choice stays as it was.
 
 Output: CXSMILES. R groups are `*` atoms in the SMILES with their labels in the extension
@@ -47,7 +47,7 @@ log = logging.getLogger(__name__)
 
 MODEL_DIR_ENV = "DECIMER_MODEL_DIR"  # read by the package (DECIMER.runtime.model_dir)
 DEFAULT_MODEL_DIR = "/opt/models/decimer"
-MODEL_FOLDER = "decimer_v3_torch"  # decimer 3.1.1 V3_TORCH_MODEL_SPEC.folder
+MODEL_FOLDER = "decimer_v3_torch"  # decimer 3.1.2 V3_TORCH_MODEL_SPEC.folder
 DEVICE_ENV = "DECIMER_DEVICE"  # read by the package when the model loads
 SECOND_LOOK_ENV = "MARCUS_DECIMER_SECOND_LOOK"
 # How the package is called; the image (path), hand_drawn and second_look come per call.
@@ -69,7 +69,7 @@ def second_look() -> bool:
 
 
 def engine_version(hand_drawn: bool) -> str:
-    """`3.1.1`, `3.1.1-hand`; with second_look off `3.1.1+sl0`, `3.1.1+sl0-hand`."""
+    """`3.1.2`, `3.1.2-hand`; with second_look off `3.1.2+sl0`, `3.1.2+sl0-hand`."""
     return decimer_version() + ("" if second_look() else "+sl0") + ("-hand" if hand_drawn else "")
 
 
