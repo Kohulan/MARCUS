@@ -1,5 +1,26 @@
 # Changelog
 
+## [2.1.0](https://github.com/Kohulan/MARCUS/compare/v2.0.1...v2.1.0) (2027-01-02)
+
+
+### Features
+
+* **ocsr:** DECIMER 3 (decimer 3.1.1) replaces DECIMER 2 ([5f57edb](https://github.com/Kohulan/MARCUS/commit/5f57edbf42d1483c77cd5a96949ff7d3a3a98a6e))
+* **ocsr:** DECIMER 3 (decimer 3.1.1) replaces DECIMER 2 ([db4869b](https://github.com/Kohulan/MARCUS/commit/db4869b76f4f22c9db9787f9165881bd4987c72c))
+
+
+### Bug Fixes
+
+* **ocsr:** DECIMER 3 time limit and the second-look switch in compose ([fca19e5](https://github.com/Kohulan/MARCUS/commit/fca19e5d4266934719a943d459d4a283c6957008))
+* **ocsr:** decimer 3.1.2 reads pictures on a dark background ([165aca2](https://github.com/Kohulan/MARCUS/commit/165aca2dcc34ed9c755f00b2c205d7de989cf293))
+* **ocsr:** decimer 3.1.2 reads pictures on a dark background ([f8ce346](https://github.com/Kohulan/MARCUS/commit/f8ce34628dcde73a184caa0a2545c47cbe294096))
+* **security:** glob 14.0.9 for dpdm in the frontend lock ([2ba66ff](https://github.com/Kohulan/MARCUS/commit/2ba66ff7accaaf26c2001e4b3f923360d38a8021))
+* **security:** glob 14.0.9 for dpdm in the frontend lock ([798b38c](https://github.com/Kohulan/MARCUS/commit/798b38ce4d7e1245e5e8c65eae620592f0812ab8))
+* **security:** glob 15 for dpdm in the frontend lock ([aeb2bea](https://github.com/Kohulan/MARCUS/commit/aeb2bea5b1ffdd57be86a08a90729ef82662e868))
+* **security:** glob 15 for dpdm in the frontend lock ([2b64633](https://github.com/Kohulan/MARCUS/commit/2b64633e3be719c6db594770cf81bd1e846f3ecc))
+* **security:** Pillow 13.1.0 in the backend lock ([b9451b0](https://github.com/Kohulan/MARCUS/commit/b9451b0022c1f6867fa810791bce5d94f68deb46))
+* **security:** Pillow 13.1.0 in the backend lock ([ffa3a83](https://github.com/Kohulan/MARCUS/commit/ffa3a83b4514fa9bf8386c3a516ffc0841df0b83))
+
 ## [2.0.1](https://github.com/Kohulan/MARCUS/compare/v2.0.0...v2.0.1) (2026-12-23)
 
 
