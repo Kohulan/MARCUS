@@ -1,7 +1,8 @@
 # syntax=docker/dockerfile:1.7
-# MARCUS v2 TensorFlow worker image (extra "tf"), one image for both TF workers: segment_page
-# with DECIMER Segmentation (worker-segment, the default CMD) and the DECIMER OCSR engines
-# `decimer` and `decimer-hand` (worker-decimer, q.decimer).
+# MARCUS v2 TensorFlow worker image (extra "tf"): segment_page with DECIMER Segmentation
+# (worker-segment, the default CMD). Until 2027-01-02 it also ran the DECIMER 2 OCSR engines
+# `decimer` and `decimer-hand` (worker-decimer); DECIMER 3 replaced them in its own image
+# (docker/Dockerfile.decimer). decimer 2.8.0 and its weights are still installed below, unused.
 #
 # Model stack = what the shipped v1 image runs (its `pip freeze`, controller ruling R10; table
 # in docker/MODEL_PINS.md). The "tf" extra comes from uv.lock; the model stack is installed over

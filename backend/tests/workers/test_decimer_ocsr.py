@@ -1,16 +1,18 @@
-"""DECIMER OCSR engines (normal and hand-drawn) in the TF image.
+"""DECIMER 3 OCSR engines (normal and hand-drawn) in the DECIMER image.
 
-Runs only in the TF image (needs TensorFlow, decimer and the baked weights), with no network:
+Runs only in the DECIMER image (needs torch, decimer 3.1.1 and the baked weights), with no
+network:
 
   docker compose -p marcus-v2 run --rm worker-decimer-test
-  (= pytest -m ml tests/workers/test_decimer_ocsr.py -q)
+  (= pytest -m ml tests/workers/test_decimer_ocsr.py -q -s)
 
-The expected SMILES were recorded once from the local v1 copy on the same three crops (v2's
-segmenter output for synth_015.pdf); command and provenance in tests/fixtures/v1_decimer.json.
-v1 is never called here.
+The three crops are v2's segmenter output for synth_015.pdf; tests/fixtures/v1_decimer.json
+holds their true structures (the PDF's source SMILES) and what DECIMER 2 gave in v1. EXPECTED is
+what DECIMER 3.1.1 gave on them in this image (CPU, 2027-01-02); the truth check (full InChIKey)
+does not depend on it: DECIMER 3 reads all three right (DECIMER 2: one of three).
 
-The tests share one process and its loaded models, in file order: the preload test runs first
-(it is what a worker pool process does at start), the hand-drawn model is asked for last.
+The tests share one process and its loaded model, in file order: the preload test runs first
+(it is what a worker pool process does at start).
 """
 
 import hashlib
@@ -21,8 +23,8 @@ from pathlib import Path
 
 import pytest
 
-from marcus.core.enums import Engine, StepKind
-from marcus.core.queues import TIME_LIMITS, time_limits_for
+from marcus.core.enums import Engine
+from marcus.core.rgroups import rgroup_labels
 from marcus.core.storage import image_job_path
 from marcus.workers import runtime
 
@@ -30,15 +32,23 @@ pytestmark = pytest.mark.ml
 
 FIXTURES = Path(__file__).resolve().parent.parent / "fixtures"
 V1 = json.loads((FIXTURES / "v1_decimer.json").read_text())
-DECIMER_VERSION = "2.8.0"  # docker/MODEL_PINS.md
+DECIMER_VERSION = "3.1.1"  # docker/MODEL_PINS.md
+EXPECTED = {
+    "ocsr/synth015_p0_i0.png": (
+        "C[C@H](/C=C/[C@H](C)C(C)(C)O)[C@H]1CC[C@@H]2C3=C[C@@H]([C@@]4(C)C[C@H](CC[C@]4(C)"
+        "[C@@]3(C)CC[C@]12C)O)O"
+    ),
+    "ocsr/synth015_p1_i1.png": "C1=C(C=CC(=C1)O)/C=C/C(=O)C2=C(C=C(C=C2O)O)O",
+    "ocsr/synth015_p2_i0.png": "CC1(C)[C@H]2CC[C@]1(C)[C@H](C2)O",
+}
 
 
-def canonical(smiles: str) -> str:
+def inchikey(smiles: str) -> str:
     from rdkit import Chem
 
     mol = Chem.MolFromSmiles(smiles)
     assert mol is not None, f"invalid SMILES {smiles!r}"
-    return Chem.MolToSmiles(mol)
+    return Chem.MolToInchiKey(mol)
 
 
 def crop_path(crop: dict) -> Path:
@@ -55,52 +65,73 @@ def ocsr_modules():
     return ocsr, base, decimer
 
 
-def test_preload_hook_loads_only_the_normal_model(monkeypatch, ocsr_modules):
-    """What a q.decimer pool process does at start: both engines registered, only the normal
-    model loaded (the hand-drawn one waits for its first request)."""
+def test_preload_hook_loads_the_model_for_both_engines(monkeypatch, ocsr_modules):
+    """What a q.decimer pool process does at start: both engines registered and loaded, one
+    model between them."""
     ocsr, base, decimer = ocsr_modules
     monkeypatch.setenv("MARCUS_OCSR_ENGINES", "decimer,decimer-hand")
     ocsr.register_configured_engines()
-    assert {"decimer", "decimer-hand"} <= set(base.FACTORIES)
     monkeypatch.setattr(runtime, "in_pool_process", lambda: True)
     aborted = []
     monkeypatch.setattr(runtime, "abort_worker", lambda: aborted.append(True))
 
     start = time.monotonic()
     base.preload_engines(sender=None)
-    print(f"\npreload (normal model): {time.monotonic() - start:.1f} s")
+    seconds = time.monotonic() - start
+    print(f"\npreload (load + warm-up): {seconds:.1f} s on {decimer._device['name']}")
 
     assert not aborted
-    assert "decimer" in base._ENGINES
-    assert "decimer-hand" not in base._ENGINES
-    assert decimer.hand_model_loaded() is False
+    assert {"decimer", "decimer-hand"} <= set(base._ENGINES)
 
 
-def test_same_smiles_as_v1_on_three_fixture_segments(ocsr_modules):
-    _, base, decimer = ocsr_modules
+def test_three_fixture_segments_read_right(ocsr_modules):
+    _, base, _ = ocsr_modules
     engine = base.get_engine(Engine.DECIMER)
     assert len(V1["crops"]) == 3
     for crop in V1["crops"]:
         start = time.monotonic()
         result = engine.predict(crop_path(crop))
         print(f"\n{crop['file']}: {time.monotonic() - start:.1f} s  {result.smiles}")
-        assert result.molfile is None
-        assert result.smiles == crop["v1_smiles"], crop["file"]  # same string as v1
-        assert canonical(result.smiles) == canonical(crop["v1_smiles"]), crop["file"]
-    assert decimer.hand_model_loaded() is False
+        assert result.molfile is None  # no R group: no molfile
+        assert result.smiles == EXPECTED[crop["file"]], crop["file"]
+        assert inchikey(result.smiles) == crop["truth"]["inchikey"], crop["file"]  # independent
+
+
+def test_hand_engine_reads_with_the_same_model(ocsr_modules):
+    _, base, _ = ocsr_modules
+    hand = base.get_engine(Engine.DECIMER_HAND)
+    crop = V1["crops"][1]
+    assert hand.predict(crop_path(crop)).smiles == EXPECTED[crop["file"]]
 
 
 def test_versions_are_the_installed_decimer_package(ocsr_modules):
     _, base, decimer = ocsr_modules
     assert base.get_engine(Engine.DECIMER).version == DECIMER_VERSION
-    hand = decimer.DecimerEngine(hand_drawn=True)  # constructing does not load anything
-    assert hand.name == Engine.DECIMER_HAND
-    assert hand.version == DECIMER_VERSION + "-hand"
-    assert decimer.hand_model_loaded() is False
+    assert decimer.DecimerEngine(hand_drawn=True).version == DECIMER_VERSION + "-hand"
+    assert decimer.decimer_version() == DECIMER_VERSION
+
+
+def test_r_group_labels_reach_the_molfile(ocsr_modules, tmp_path):
+    """A drawing with a labelled R group: the SMILES keeps `*`, the molfile carries the label,
+    so marcus.core.rgroups reads R1 (as from MolParser)."""
+    from rdkit import Chem
+    from rdkit.Chem.Draw import rdMolDraw2D
+
+    _, base, _ = ocsr_modules
+    drawer = rdMolDraw2D.MolDraw2DCairo(400, 300)
+    drawer.DrawMolecule(Chem.MolFromSmiles("*c1ccc(O)cc1 |$R1;;;;;;;$|"))
+    drawer.FinishDrawing()
+    path = tmp_path / "r1.png"
+    path.write_bytes(drawer.GetDrawingText())
+
+    result = base.get_engine(Engine.DECIMER).predict(path)
+    print(f"\nR-group drawing: {result.smiles}")
+    assert "*" in result.smiles and result.molfile is not None
+    assert rgroup_labels(result.smiles, result.molfile) == ["R1"]
 
 
 def test_ocsr_handler_with_decimer(ocsr_modules):
-    """The real handler path (image job input), normal model."""
+    """The real handler path (image job input)."""
     from marcus.workers.ocsr.handler import ocsr
     from tests.workers.helpers import view
 
@@ -115,33 +146,4 @@ def test_ocsr_handler_with_decimer(ocsr_modules):
     assert out["valid"] is True
     assert out["molfile"] is None
     assert out["engine_version"] == DECIMER_VERSION
-    assert out["smiles"] == crop["v1_smiles"]
-    assert canonical(out["smiles"]) == canonical(crop["v1_smiles"])
-
-
-def test_hand_model_not_loaded_until_asked(ocsr_modules):
-    """The hand-drawn model loads on the first decimer-hand request. Its timing (load +
-    prediction, ~80-100 s on CPU; decimer-hand's own limit is 180 s soft) is printed and
-    recorded in the report, not asserted (host load makes it vary)."""
-    _, base, decimer = ocsr_modules
-    assert decimer.hand_model_loaded() is False
-    assert "decimer-hand" not in base._ENGINES
-
-    path = crop_path(V1["crops"][1])
-    start = time.monotonic()
-    engine = base.get_engine(Engine.DECIMER_HAND)
-    loaded_s = time.monotonic() - start
-    assert decimer.hand_model_loaded() is True
-    result = engine.predict(path)
-    first_s = time.monotonic() - start
-    print(f"\nhand-drawn: load {loaded_s:.1f} s, first request {first_s:.1f} s  {result.smiles}")
-
-    assert engine.version == DECIMER_VERSION + "-hand"
-    assert isinstance(result.smiles, str) and result.smiles
-    assert result.molfile is None
-    soft, _ = time_limits_for(StepKind.OCSR, None, Engine.DECIMER_HAND)
-    assert soft > TIME_LIMITS[StepKind.OCSR][0]
-    print(f"decimer-hand soft limit {soft} s; first request used {first_s / soft:.0%} of it")
-
-    # Later requests reuse the loaded model.
-    assert base.get_engine(Engine.DECIMER_HAND) is engine
+    assert out["smiles"] == EXPECTED[crop["file"]]

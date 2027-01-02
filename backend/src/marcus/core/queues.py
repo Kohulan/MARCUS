@@ -67,8 +67,8 @@ def docling_slots() -> int:
 # delivery as lost, in seconds; independent of the step's run limit. The Celery message expires
 # after the same time. On a queue with no live consumer the watchdog instead puts the step back
 # to pending without counting an attempt (marcus.dispatcher.pick.watchdog_once). Model queues cover a worker
-# (re)start: the pool process preloads its model before it takes a step (DECIMER ~85-105 s on
-# CPU), and a hard-killed or recycled process is replaced the same way. Env override:
+# (re)start: the pool process preloads its model before it takes a step (DECIMER 3: ~10 s on a
+# V100, 12-40 s on CPU), and a hard-killed or recycled process is replaced the same way. Env override:
 # MARCUS_QUEUE_WAIT_S_<QUEUE>, e.g. MARCUS_QUEUE_WAIT_S_Q_DECIMER=600.
 _MODEL_QUEUE_WAIT_S = 300
 _DEFAULT_QUEUE_WAIT_S = {
@@ -101,14 +101,10 @@ TIME_LIMITS: dict[StepKind, tuple[int, int]] = {
     StepKind.RGROUPS: (120, 150),
 }
 
-# Per (kind, engine) overrides of TIME_LIMITS. decimer-hand loads its model on its first request
-# (spec: lazy), measured on CPU with 4 TF threads: load 76 s, then graph warm-up plus prediction
-# up to 23 s, ~100 s in all when quiet; steady predictions take 3-12 s. 180 s leaves room for a
-# busy host. Every decimer-hand step gets it (the dispatcher cannot know whether the model is
-# loaded); the normal decimer model loads at worker start and keeps the ocsr limit.
-ENGINE_TIME_LIMITS: dict[tuple[StepKind, Engine], tuple[int, int]] = {
-    (StepKind.OCSR, Engine.DECIMER_HAND): (180, 210),
-}
+# Per (kind, engine) overrides of TIME_LIMITS; none now. decimer-hand had (180, 210) while it
+# loaded DECIMER 2's hand-drawn model on its first request; DECIMER 3 (2027-01-02) reads both with
+# one model, loaded at worker start, so decimer-hand keeps the ocsr limit like every engine.
+ENGINE_TIME_LIMITS: dict[tuple[StepKind, Engine], tuple[int, int]] = {}
 
 # Docling time scales with the page count (~11 s/page measured): soft = max(300, 60 + 12 x pages).
 DOCLING_MIN_SOFT_S = 300

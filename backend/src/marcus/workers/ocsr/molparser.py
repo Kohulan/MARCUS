@@ -14,8 +14,9 @@ Output is E-SMILES: R groups and abbreviations it could not expand are bare `*` 
 their labels in the extension (`<a>0:R[1]</a>`). MolParser reads no atom positions, so there is
 no image molfile. Only when a `*` atom has a label is a molfile written: RDKit's, from the
 CXSMILES (`|$R[1];;...$|`), with the label as the atom's alias (R[1] -> R1) and a computed 2D
-layout, so the R-group labels reach marcus.core.rgroups as they do from the other engines. A
-computed layout is never a template (molparser is not a template engine: api/depiction.py).
+layout (marcus.workers.ocsr.cxsmiles, shared with DECIMER 3), so the R-group labels reach
+marcus.core.rgroups as they do from the other engines. A computed layout is never a template
+(molparser is not a template engine: api/depiction.py).
 
 The model files are baked into the image at MODEL_DIR (pinned revision, sha256 at build time);
 the model code is the repository's own remote code, loaded from there (trust_remote_code) with
@@ -26,12 +27,12 @@ the hub offline. Before the import: torch thread caps and the GPU memory share
 
 import logging
 import os
-import re
 import time
 from pathlib import Path
 
 from marcus.core.enums import Engine
 from marcus.workers.ocsr.base import OcsrResult, register_engine
+from marcus.workers.ocsr.cxsmiles import labelled_molfile
 from marcus.workers.ocsr.torch_common import package_commit, warm_up
 
 log = logging.getLogger(__name__)
@@ -42,43 +43,9 @@ MODEL_DIR_ENV = "MARCUS_MOLPARSER_MODEL_DIR"
 DEFAULT_MODEL_DIR = "/opt/models/molparser-mobile-v2"
 MAX_LENGTH = 256  # the library's default (molparser/models/config.yaml)
 
-_R_LABEL = re.compile(r"^R\[([^\]]+)\]$")  # E-SMILES R[1] / R[1'] -> R1 / R1'
-
 
 def model_dir() -> Path:
     return Path(os.environ.get(MODEL_DIR_ENV, DEFAULT_MODEL_DIR))
-
-
-def alias_of(label: str) -> str:
-    """The molfile alias of an E-SMILES atom label: R[n] -> Rn, any other label as it is."""
-    match = _R_LABEL.match(label)
-    return f"R{match.group(1)}" if match else label
-
-
-def labelled_molfile(cxsmiles: str) -> str | None:
-    """A molfile with each labelled `*` atom's label as its alias and a computed 2D layout, or
-    None when no `*` atom has a label or RDKit cannot read the CXSMILES."""
-    if not cxsmiles or "$" not in cxsmiles:
-        return None
-    from rdkit import Chem
-    from rdkit.Chem import AllChem
-    from rdkit.rdBase import BlockLogs
-
-    with BlockLogs():
-        mol = Chem.MolFromSmiles(cxsmiles)
-        if mol is None:
-            return None
-        labelled = False
-        for atom in mol.GetAtoms():
-            if atom.GetAtomicNum() == 0 and atom.HasProp("atomLabel"):
-                label = atom.GetProp("atomLabel").strip()
-                if label:
-                    atom.SetProp("molFileAlias", alias_of(label))
-                    labelled = True
-        if not labelled:
-            return None
-        AllChem.Compute2DCoords(mol)
-        return Chem.MolToMolBlock(mol)
 
 
 def result_of(caption: str) -> OcsrResult:

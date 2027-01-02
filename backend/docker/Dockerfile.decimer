@@ -1,0 +1,127 @@
+# syntax=docker/dockerfile:1.7
+# MARCUS v2 DECIMER worker image: the OCSR engines `decimer` and `decimer-hand` (worker-decimer,
+# q.decimer) on DECIMER 3, which replaced DECIMER 2 (decimer 2.8.0 on TensorFlow, in the tf image)
+# on the owner's decision of 2027-01-02.
+#
+# Its own image: DECIMER 3 runs on the package's PyTorch backend (on the GPU; its ONNX backend is
+# CPU only), so it needs torch, which the TF image does not have; the torch and molparser images
+# pin their own model stacks. Same torch build as those images (2.10.0, cpu or CUDA 12.8 by
+# VARIANT, docker/MODEL_PINS.md). The worker's own dependencies come from the extra "torch"
+# (the same list the torch image syncs: no model packages).
+#
+# Model stack (docker/MODEL_PINS.md): every package pinned, resolved for Python 3.11 with
+# `uv pip compile --exclude-newer 2026-12-19 --exclude-newer-package decimer=2027-01-03` against
+# the extra's own lock. decimer==3.1.1 (MIT) is installed --no-deps: its required onnxruntime
+# is left out (imported only by the ONNX backend, which MARCUS does not use).
+#
+# VARIANT (build arg) selects the torch wheel build, as docker/Dockerfile.molparser:
+#   cpu  (default) torch==2.10.0+cpu from download.pytorch.org/whl/cpu; no CUDA libraries.
+#   cuda torch==2.10.0 from PyPI (CUDA 12.8), image marcus-v2-decimer:cuda.
+#
+# Model: "DECIMER v3 open" for the PyTorch backend, Zenodo record 25454666
+# `decimer_v3_torch.zip` (weights MIT), downloaded at BUILD time with the sha256 decimer 3.1.1
+# itself checks (V3_TORCH_MODEL_SPEC) and unpacked into /opt/models/decimer/decimer_v3_torch;
+# DECIMER_MODEL_DIR points there, so the package never downloads. Runtime needs no network and
+# the root filesystem stays read-only.
+#
+# Targets: `runtime` (the worker, default for compose) and `test` (+ pytest and tests/, for
+# `pytest -m ml` in this image). Build context: backend/.
+
+ARG VARIANT=cpu
+
+FROM ghcr.io/astral-sh/uv:0.13.9 AS uv
+
+FROM python:3.11-slim-bookworm AS builder
+ARG VARIANT
+COPY --from=uv /uv /usr/local/bin/uv
+ENV UV_COMPILE_BYTECODE=1 UV_COMPILE_BYTECODE_TIMEOUT=600 UV_LINK_MODE=copy UV_PYTHON_DOWNLOADS=never \
+    UV_PROJECT_ENVIRONMENT=/app/.venv
+WORKDIR /app
+RUN --mount=type=cache,target=/root/.cache/uv \
+    --mount=type=bind,source=uv.lock,target=uv.lock \
+    --mount=type=bind,source=pyproject.toml,target=pyproject.toml \
+    uv sync --frozen --no-install-project --no-editable --extra torch
+RUN --mount=type=cache,target=/root/.cache/uv \
+    case "$VARIANT" in \
+      cpu) uv pip install --python /app/.venv/bin/python --no-deps \
+             --index-url https://download.pytorch.org/whl/cpu \
+             torch==2.10.0+cpu ;; \
+      cuda) uv pip install --python /app/.venv/bin/python --no-deps \
+             torch==2.10.0 \
+           && uv pip install --python /app/.venv/bin/python \
+             nvidia-cublas-cu12==12.8.4.1 nvidia-cuda-cupti-cu12==12.8.90 \
+             nvidia-cuda-nvrtc-cu12==12.8.93 nvidia-cuda-runtime-cu12==12.8.90 \
+             nvidia-cudnn-cu12==9.10.2.21 nvidia-cufft-cu12==11.3.3.83 nvidia-cufile-cu12==1.13.1.3 \
+             nvidia-curand-cu12==10.3.9.90 nvidia-cusolver-cu12==11.7.3.90 \
+             nvidia-cusparse-cu12==12.5.8.93 nvidia-cusparselt-cu12==0.7.1 nvidia-nccl-cu12==2.27.5 \
+             nvidia-nvjitlink-cu12==12.8.93 nvidia-nvshmem-cu12==3.4.5 nvidia-nvtx-cu12==12.8.90 \
+             triton==3.6.0 cuda-bindings==12.9.4 cuda-pathfinder==1.3.3 ;; \
+      *) echo "VARIANT must be cpu or cuda" >&2; exit 1 ;; \
+    esac
+# Model stack (the packages the extra's lock does not already pin): torch's own requirements,
+# decimer's (pillow-heif, pystow and its backports-zstd and tqdm, safetensors), then decimer.
+RUN --mount=type=cache,target=/root/.cache/uv \
+    uv pip install --python /app/.venv/bin/python \
+      filelock==4.7.0 fsspec==2026.9.0 jinja2==3.1.6 markupsafe==3.0.4 networkx==3.6.1 \
+      sympy==1.14.0 mpmath==1.3.0 \
+      pillow-heif==1.9.0 pystow==0.10.6 backports-zstd==1.9.0 tqdm==4.70.2 safetensors==0.8.0 \
+    && uv pip install --python /app/.venv/bin/python --no-deps decimer==3.1.1 \
+    && { uv pip check --python /app/.venv/bin/python > /tmp/pip-check.txt 2>&1 || true; } \
+    && cat /tmp/pip-check.txt \
+    && ! grep -E "requires|not installed|incompatib" /tmp/pip-check.txt \
+         | grep -vE "^Found [0-9]+ incompatibilit" \
+         | grep -vE "decimer\` requires \`onnxruntime([<>=!~ ;][^\`]*)?\`, but it's not installed"
+
+# Model files in their own stage: the zip pinned by sha256, unpacked as the package would.
+FROM python:3.11-slim-bookworm AS weights
+ADD --checksum=sha256:21801872cb3950c23610b87d47879471e5ebef16dc2112e16e73a8130be1b4b4 \
+    https://zenodo.org/records/25454666/files/decimer_v3_torch.zip?download=1 /tmp/decimer_v3_torch.zip
+RUN python -m zipfile -e /tmp/decimer_v3_torch.zip /opt/models/decimer/ \
+    && rm /tmp/decimer_v3_torch.zip \
+    && test -s /opt/models/decimer/decimer_v3_torch/model.safetensors \
+    && test -s /opt/models/decimer/decimer_v3_torch/decimer3.json \
+    && chmod -R a+rX /opt/models
+
+FROM python:3.11-slim-bookworm AS runtime
+# Security fixes released after the base image was built: apt-get upgrade. The system
+# setuptools is unused (the app runs in /app/.venv, no system site-packages): removed.
+# libgomp1: OpenMP; libxrender1 / libxext6 / libx11-6 / libexpat1: RDKit's drawing module
+# (rdMolDraw2D, Cairo), which the warm-up imports.
+RUN apt-get update \
+    && apt-get upgrade -y --no-install-recommends \
+    && apt-get install -y --no-install-recommends libgomp1 libxrender1 libxext6 libx11-6 libexpat1 \
+    && rm -rf /var/lib/apt/lists/* \
+    && python -m pip uninstall -y -q setuptools \
+    && groupadd --system --gid 10001 marcus \
+    && useradd --system --uid 10001 --gid marcus --home-dir /nonexistent --shell /usr/sbin/nologin marcus \
+    && mkdir -p /data && chown marcus:marcus /data
+COPY --from=weights /opt/models /opt/models
+COPY --from=builder /app/.venv /app/.venv
+COPY src /app/src
+RUN echo /app/src > /app/.venv/lib/python3.11/site-packages/marcus.pth \
+    && /app/.venv/bin/python -m compileall -q /app/src
+WORKDIR /app
+# HOME under /tmp (tmpfs at runtime): pystow's default folder; DECIMER_MODEL_DIR keeps the
+# package from using it for models.
+ENV PATH=/app/.venv/bin:$PATH PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 \
+    MARCUS_DATA_ROOT=/data HOME=/tmp MPLCONFIGDIR=/tmp/matplotlib \
+    DECIMER_MODEL_DIR=/opt/models/decimer MARCUS_WORKER_PROC_ALIVE_TIMEOUT=300
+USER marcus
+# ONE prefork process per container (= the queue's slots): the model loads when the pool process
+# starts (after the fork), never in the parent; a failed load stops the worker.
+CMD ["celery", "-A", "marcus.core.celery_app:celery_app", "worker", "-Q", "q.decimer", "-c", "1", \
+     "--pool", "prefork", "--include", "marcus.workers.ocsr", "-n", "decimer@%h", \
+     "--loglevel", "INFO"]
+
+FROM runtime AS test
+USER root
+RUN --mount=from=uv,source=/uv,target=/usr/local/bin/uv \
+    uv pip install --python /app/.venv/bin/python --no-cache \
+      pytest==9.2.0 pytest-asyncio==1.5.0 iniconfig==2.3.1 pluggy==1.7.0
+COPY pyproject.toml /app/pyproject.toml
+COPY tests /app/tests
+USER marcus
+ENV PYTEST_ADDOPTS="-p no:cacheprovider"
+CMD ["pytest", "-m", "ml", "tests/workers/test_decimer_ocsr.py", "-q", "-s"]
+
+FROM runtime

@@ -11,7 +11,7 @@ from PIL import Image
 from marcus.core.enums import Engine
 from marcus.core.rgroups import rgroup_labels
 from marcus.workers import gpu
-from marcus.workers.ocsr import base, molparser
+from marcus.workers.ocsr import base, cxsmiles, molparser
 from marcus.workers.orient import image_layout
 
 LABELLED = "*CC1=C[C@@H](C)C(*)C1 |$R[5];;;;;;;R[2];;$|"
@@ -85,13 +85,25 @@ def stubs(monkeypatch, tmp_path):
     "label, alias", [("R[1]", "R1"), ("R[12]", "R12"), ("R[1']", "R1'"), ("OAc", "OAc")]
 )
 def test_alias_of_an_esmiles_label(label, alias):
-    assert molparser.alias_of(label) == alias
+    assert cxsmiles.alias_of(label) == alias
 
 
 def test_labelled_molfile_keeps_the_r_group_labels():
-    molfile = molparser.labelled_molfile(LABELLED)
+    molfile = cxsmiles.labelled_molfile(LABELLED)
     assert molfile is not None
     assert rgroup_labels("*CC1=C[C@@H](C)C(*)C1", molfile) == ["R2", "R5"]
+
+
+def test_labelled_molfile_keeps_plain_labels_as_decimer_3_writes_them():
+    """DECIMER 3 writes R1, not R[1] (decimer 3.1.1 tests: "CO* |$;;R1$|")."""
+    molfile = cxsmiles.labelled_molfile("CO* |$;;R1$|")
+    assert rgroup_labels("CO*", molfile) == ["R1"]
+
+
+def test_smiles_part_drops_the_extension():
+    assert cxsmiles.smiles_part("CO* |$;;R1$|") == "CO*"
+    assert cxsmiles.smiles_part("CCO") == "CCO"
+    assert cxsmiles.smiles_part("") == "" and cxsmiles.smiles_part(None) == ""
 
 
 def test_without_labels_the_r_groups_stay_unlabelled():
@@ -99,15 +111,15 @@ def test_without_labels_the_r_groups_stay_unlabelled():
 
 
 def test_labelled_molfile_has_a_computed_layout_never_a_template():
-    assert not image_layout(molparser.labelled_molfile(LABELLED))
+    assert not image_layout(cxsmiles.labelled_molfile(LABELLED))
 
 
 @pytest.mark.parametrize(
-    "cxsmiles",
+    "text",
     ["", "CCO", "*CCO", "*CC |$;;$|", "C1CC |$R[1];;$|"],  # none, no labels, empty, unreadable
 )
-def test_no_labelled_molfile(cxsmiles):
-    assert molparser.labelled_molfile(cxsmiles) is None
+def test_no_labelled_molfile(text):
+    assert cxsmiles.labelled_molfile(text) is None
 
 
 def test_result_of_a_caption(stubs):

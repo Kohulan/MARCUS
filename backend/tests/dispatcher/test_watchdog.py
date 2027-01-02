@@ -196,15 +196,12 @@ def test_watchdog_does_not_fail_100_page_docling_at_400s(db_session):
     assert s.get(Step, small.id).status != "running"
 
 
-def test_watchdog_gives_decimer_hand_its_longer_deadline(db_session):
-    """decimer-hand steps may run up to their own hard limit (model load on first request)."""
-    from marcus.core.enums import Engine
-    from marcus.core.queues import time_limits_for
-
-    hand_hard = time_limits_for(StepKind.OCSR, None, Engine.DECIMER_HAND)[1]
+def test_watchdog_gives_decimer_hand_the_ocsr_deadline(db_session):
+    """decimer-hand steps have the ocsr deadline like every engine (DECIMER 3: one model for
+    printed and hand-drawn drawings, loaded at worker start)."""
     s = db_session
     paper = make_paper(s)
-    loading = ocsr_step(
+    hand = ocsr_step(
         s, paper, seq=0, engine="decimer-hand", status="running",
         attempts=1, queued_at=ago(OCSR_HARD + GRACE_S + 60),
         started_at=ago(OCSR_HARD + GRACE_S + 50),
@@ -213,17 +210,17 @@ def test_watchdog_gives_decimer_hand_its_longer_deadline(db_session):
         s, paper, seq=1, status="running", attempts=1, queued_at=ago(OCSR_HARD + GRACE_S + 60),
         started_at=ago(OCSR_HARD + GRACE_S + 50),
     )  # fmt: skip
-    stuck = ocsr_step(
+    running = ocsr_step(
         s, paper, seq=2, engine="decimer-hand", status="running", attempts=1,
-        queued_at=ago(hand_hard + GRACE_S + 60), started_at=ago(hand_hard + GRACE_S + 5),
+        queued_at=ago(OCSR_HARD), started_at=ago(OCSR_HARD - 10),
     )  # fmt: skip
     s.commit()
 
     assert watchdog_once(s) == 2
     s.expire_all()
-    assert s.get(Step, loading.id).status == "running"
+    assert s.get(Step, hand.id).status == "pending"
     assert s.get(Step, normal.id).status == "pending"
-    assert s.get(Step, stuck.id).status == "pending"
+    assert s.get(Step, running.id).status == "running"
 
 
 def test_queued_step_waits_for_a_worker_restart_not_the_run_limit(db_session):
