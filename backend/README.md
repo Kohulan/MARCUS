@@ -79,9 +79,9 @@ measured peak 950 MiB), 0.03 for MolParser (about 1 GB) and 0.09 for MolScribe (
 the sum stays under 20 GB (deploy test). Each budget can be overridden from the environment
 (`MARCUS_SEGMENT_GPU_MEM_MB`, `MARCUS_DECIMER_TORCH_MEM_FRACTION`,
 `MARCUS_MOLPARSER_TORCH_MEM_FRACTION`, `MARCUS_MOLSCRIBE_TORCH_MEM_FRACTION`). DECIMER 3's second
-look (decimer 3.1.1) is on; `MARCUS_DECIMER_SECOND_LOOK=0` turns it off (engine version
-`3.1.1+sl0`): on a V100 over 266 crops 1.5 s instead of 3.9 s per crop on average, with fewer
-readings that agree with MolParser and MolScribe. MolScribe runs on
+look (decimer 3.1.2) is on; `MARCUS_DECIMER_SECOND_LOOK=0` turns it off (engine version
+`3.1.2+sl0`): on a V100 over 266 crops (decimer 3.1.1) 1.5 s instead of 3.9 s per crop on
+average, with fewer readings that agree with MolParser and MolScribe. MolScribe runs on
 the GPU here (`MARCUS_MOLSCRIBE_DEVICE=cuda`; v1 and the CPU stack use cpu): the D4 fixture judge
 showed no loss (the same SMILES on 205 of 205 crops).
 CUDA library versions: `docker/MODEL_PINS.md`.

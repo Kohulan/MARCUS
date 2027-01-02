@@ -345,7 +345,7 @@ services:
     environment:
       <<: [*env, *torch-threads]
       MARCUS_OCSR_ENGINES: decimer,decimer-hand
-      # DECIMER 3's second look (decimer 3.1.1); 0 turns it off (engine version 3.1.1+sl0).
+      # DECIMER 3's second look (decimer 3.1.2); 0 turns it off (engine version 3.1.2+sl0).
       MARCUS_DECIMER_SECOND_LOOK: ${MARCUS_DECIMER_SECOND_LOOK:-1}
       # Share of the GPU's memory for this process (torch); empty = no limit / CPU only.
       MARCUS_TORCH_MEM_FRACTION: ${MARCUS_DECIMER_TORCH_MEM_FRACTION:-}
